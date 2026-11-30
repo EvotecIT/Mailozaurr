@@ -39,6 +39,9 @@ public sealed class EmailMessageContent {
     /// </summary>
     /// <param name="renderResult">Renderer result or an existing <see cref="EmailMessageContent"/>.</param>
     /// <returns>Transport-neutral message content.</returns>
+#if NET
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("The renderer and resource types are supplied at run time and must retain their public properties.")]
+#endif
     public static EmailMessageContent FromRenderResult(object renderResult) {
         if (renderResult == null) {
             throw new ArgumentNullException(nameof(renderResult));
@@ -76,6 +79,9 @@ public sealed class EmailMessageContent {
     private static string ReadString(PropertyInfo? property, object source) =>
         property?.GetValue(source)?.ToString() ?? string.Empty;
 
+#if NET
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("The renderer and resource types are supplied at run time and must retain their public properties.")]
+#endif
     private static void AddResources(object? resources, IList<AttachmentDescriptor> destination, bool inline) {
         if (resources == null || resources is string) {
             return;
@@ -114,6 +120,9 @@ public sealed class EmailMessageContent {
         }
     }
 
+#if NET
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("The renderer and resource types are supplied at run time and must retain their public properties.")]
+#endif
     private static void AddHeaders(object? headers, IDictionary<string, string> destination) {
         if (headers is IDictionary dictionary) {
             foreach (DictionaryEntry entry in dictionary) {

@@ -4,7 +4,7 @@
     <Company>Evotec</Company>
     <Authors>Przemyslaw Klys</Authors>
     <VersionPrefix>3.1.1</VersionPrefix>
-    <TargetFrameworks>net472;net8.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <AssemblyName>Mailozaurr.Internet</AssemblyName>
     <RootNamespace>Mailozaurr</RootNamespace>
     <PackageId>Mailozaurr.Internet</PackageId>
@@ -30,7 +30,7 @@
     <UseOfficeIMOProjectReferences Condition=" '$(UseOfficeIMOProjectReferences)' == '' ">false</UseOfficeIMOProjectReferences>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+  <PropertyGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
@@ -83,12 +83,10 @@
     <PackageReference Include="System.Text.Json" Version="11.0.0" />
   </ItemGroup>
 
-  <ItemGroup Condition=" '$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net10.0' ">
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" Condition="'$(TargetFramework)' == 'net8.0'" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" Condition="'$(TargetFramework)' != 'net8.0'" />
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
     <!-- MimeKit's minimum CMS dependency predates the serviced security fixes. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" Condition="'$(TargetFramework)' == 'net8.0'" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" Condition="'$(TargetFramework)' != 'net8.0'" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(TargetFramework)' == 'net472' ">

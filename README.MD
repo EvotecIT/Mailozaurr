@@ -378,7 +378,7 @@ Mailozaurr is no longer only a library and PowerShell module. The repository now
 
 CLI and MCP are intended to sit on top of shared Mailozaurr services instead of duplicating mailbox, draft, queue, send, and message-action behavior independently.
 
-PowerShell 5.1 and PowerShell 7 can use that same profile layer through `Get/New/Set/Remove/Test-MailProfile`, protected `Set/Remove-MailProfileSecret`, and native JMAP discovery, mailbox, email, change, thread, and identity cmdlets. See [Configuration and Usage](Docs/Configuration-and-Usage.md#powershell-profile-and-jmap-usage) for a secure setup example.
+Windows PowerShell 5.1 and PowerShell 7.6 or later can use that same profile layer through `Get/New/Set/Remove/Test-MailProfile`, protected `Set/Remove-MailProfileSecret`, and native JMAP discovery, mailbox, email, change, thread, and identity cmdlets. See [Configuration and Usage](Docs/Configuration-and-Usage.md#powershell-profile-and-jmap-usage) for a secure setup example.
 
 If you want the placement rules and longer-term cross-surface direction, see [Platform Architecture](Docs/Platform-Architecture.md).
 If you want practical profile setup and usage guidance for CLI and MCP, see [Configuration and Usage](Docs/Configuration-and-Usage.md).
@@ -397,8 +397,8 @@ dotnet run --project Sources/Mailozaurr.Cli -- --help
 
 After building, the executable is available at:
 
-- `Sources/Mailozaurr.Cli/bin/Debug/net8.0/mailozaurr.exe` on Windows
-- `Sources/Mailozaurr.Cli/bin/Debug/net8.0/mailozaurr` on macOS/Linux
+- `Sources/Mailozaurr.Cli/bin/Debug/net10.0/mailozaurr.exe` on Windows
+- `Sources/Mailozaurr.Cli/bin/Debug/net10.0/mailozaurr` on macOS/Linux
 
 ### CLI command groups
 

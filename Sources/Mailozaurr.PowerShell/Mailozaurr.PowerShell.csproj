@@ -4,7 +4,7 @@
         <Company>Evotec</Company>
         <Authors>Przemyslaw Klys</Authors>
         <VersionPrefix>3.0.2</VersionPrefix>
-        <TargetFrameworks>net472;net8.0</TargetFrameworks>
+        <TargetFrameworks>net472;net10.0</TargetFrameworks>
         <AssemblyName>Mailozaurr.PowerShell</AssemblyName>
         <Description>PowerShell cmdlet host for Mailozaurr email, mailbox, message-file, offline mail-store, and cryptography workflows.</Description>
         <Nullable>enable</Nullable>
@@ -62,7 +62,7 @@
     Package-owned runtime and crypto dependencies stay in the isolated module payload so older hosts
     do not have to satisfy newer assembly references. -->
     <Target Name="RemoveFilesAfterPublish" AfterTargets="Publish"
-        Condition=" '$(TargetFramework)' == 'net8.0' ">
+        Condition=" '$(TargetFramework)' == 'net10.0' ">
         <ItemGroup>
             <FilesToDelete Include="$(PublishDir)System.Management.Automation.dll" />
             <FilesToDelete Include="$(PublishDir)System.Management.dll" />

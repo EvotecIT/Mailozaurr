@@ -275,7 +275,7 @@ try {
         foreach ($dependencyName in $expectedIsolatedDependencyNames) {
             $dependency = $result.IsolatedDependencies.$dependencyName
             ($dependency.Path -replace '\\', '/') | Should -BeLike "$(($expectedCorePath -replace '\\', '/'))/*"
-            $dependency.Version | Should -Be '10.0.0.0'
+            $dependency.Version | Should -Be '11.0.0.0'
             $dependency.ALC | Should -Be 'Mailozaurr'
             $dependency.ALCIsDefault | Should -BeFalse
         }

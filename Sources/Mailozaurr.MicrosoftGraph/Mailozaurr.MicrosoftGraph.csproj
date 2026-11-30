@@ -4,7 +4,7 @@
     <Company>Evotec</Company>
     <Authors>Przemyslaw Klys</Authors>
     <VersionPrefix>3.1.1</VersionPrefix>
-    <TargetFrameworks>net472;net8.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <AssemblyName>Mailozaurr.MicrosoftGraph</AssemblyName>
     <PackageId>Mailozaurr.MicrosoftGraph</PackageId>
     <Description>Microsoft Graph email transport and mailbox operations for .NET.</Description>
@@ -24,7 +24,7 @@
     <PackageTags>Mail;Email;MicrosoftGraph;GraphApi</PackageTags>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+  <PropertyGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
@@ -61,7 +61,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Identity.Client" Version="4.92.0" />
-    <PackageReference Include="System.Text.Json" Version="11.0.0" Condition=" '$(TargetFramework)' != 'net8.0' " />
+    <PackageReference Include="System.Text.Json" Version="11.0.0" />
     <None Include="..\..\Mailozaurr.png" Pack="true" PackagePath="\" />
     <None Include="..\..\README.MD" Pack="true" PackagePath="\" />
   </ItemGroup>

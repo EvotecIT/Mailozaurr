@@ -4,6 +4,8 @@
 
     [bool] $SignModule = $true,
 
+    [bool] $SkipInstall = $false,
+
     [string] $ProjectBuildConfigPath = 'Build\project.build.json',
 
     [string] $PowerShellGalleryApiKeyPath = 'C:\Support\Important\PowerShellGalleryAPI.txt',
@@ -99,7 +101,7 @@ Build-Module -ModuleName 'Mailozaurr' {
         NETProjectPath                    = 'Sources\Mailozaurr.PowerShell\Mailozaurr.PowerShell.csproj'
         NETProjectName                    = 'Mailozaurr.PowerShell'
         NETConfiguration                  = 'Release'
-        NETFramework                      = 'net8.0', 'net472'
+        NETFramework                      = 'net10.0', 'net472'
         NETHandleAssemblyWithSameName     = $true
         NETAssemblyLoadContext            = $true
         NETAssemblyTypeAcceleratorMode    = 'AllowList'
@@ -214,4 +216,4 @@ Build-Module -ModuleName 'Mailozaurr' {
     New-ConfigurationPublish -Type GitHub -FilePath $GitHubApiKeyPath -UserName 'EvotecIT' -Enabled:$false -RepositoryName 'Mailozaurr' -GenerateReleaseNotes -OverwriteTagName '{ModuleName}-v{ModuleVersionWithPreRelease}'
 
     New-ConfigurationGate -Mode $ConfigurationGateMode
-} -ExitCode
+} -SkipInstall:$SkipInstall -ExitCode
