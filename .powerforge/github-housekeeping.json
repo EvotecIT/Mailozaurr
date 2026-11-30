@@ -4,6 +4,9 @@
   "TokenEnvName": "GITHUB_TOKEN",
   "Artifacts": {
     "Enabled": true,
+    "IncludeNames": [
+      "*"
+    ],
     "KeepLatestPerName": 3,
     "MaxAgeDays": 3,
     "MaxDelete": 800
