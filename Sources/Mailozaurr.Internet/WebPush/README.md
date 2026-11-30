@@ -1,6 +1,6 @@
 # Browser Web Push
 
-Mailozaurr.Internet provides Web Push encryption, VAPID signing, and HTTP delivery on .NET 8 or later. The older .NET Framework and .NET Standard targets retain their existing APIs; they do not expose Web Push.
+The .NET 10 build of Mailozaurr.Internet provides Web Push encryption, VAPID signing, and HTTP delivery.
 
 Create a VAPID key pair once with `WebPush.NewKeyPair()`. Keep the private key in protected application storage and include it in recovery backups. Browsers subscribe using the public key and return an endpoint, `p256dh`, and `auth` values.
 
