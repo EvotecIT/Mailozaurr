@@ -4,7 +4,7 @@
     <Company>Evotec</Company>
     <Authors>Przemyslaw Klys</Authors>
     <VersionPrefix>3.1.1</VersionPrefix>
-    <TargetFrameworks>net472;net8.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <AssemblyName>Mailozaurr.Jmap</AssemblyName>
     <PackageId>Mailozaurr.Jmap</PackageId>
     <Description>RFC 8620 and RFC 8621 JMAP mail discovery, synchronization, and mailbox operations for .NET.</Description>
@@ -24,7 +24,7 @@
     <PackageTags>Mail;Email;JMAP;RFC8620;RFC8621</PackageTags>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+  <PropertyGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 

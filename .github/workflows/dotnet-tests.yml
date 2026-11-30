@@ -24,9 +24,7 @@ concurrency:
 env:
   MSBUILDDISABLENODEREUSE: '1'
   DOTNET_CLI_USE_MSBUILD_SERVER: '0'
-  DOTNET_VERSION: |
-    8.0.x
-    10.0.x
+  DOTNET_VERSION: '10.0.x'
   BUILD_CONFIGURATION: 'Debug'
   TEST_VERBOSITY: minimal # set to 'detailed' to restore full test output
   SUMMARIZE_FAILURES: true # set to 'false' to disable summarizing failing tests
@@ -113,14 +111,11 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj
 
-      - name: Build .NET 8 tests
-        run: dotnet build Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net8.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
-
-      - name: Run tests
-        run: dotnet test --project Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net8.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity ${{ env.TEST_VERBOSITY }} --results-directory TestResults --report-xunit-trx
+      - name: Build .NET 10 tests
+        run: dotnet build Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net10.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
 
       - name: Run .NET 10 tests
-        run: dotnet test --project Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net10.0 --configuration ${{ env.BUILD_CONFIGURATION }} --verbosity ${{ env.TEST_VERBOSITY }} --results-directory TestResults/net10 --report-xunit-trx
+        run: dotnet test --project Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net10.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity ${{ env.TEST_VERBOSITY }} --results-directory TestResults/net10 --report-xunit-trx
 
       - name: Summarize failing tests
         if: failure() && env.SUMMARIZE_FAILURES == 'true'
@@ -180,14 +175,11 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj
 
-      - name: Build .NET 8 tests
-        run: dotnet build Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net8.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
-
-      - name: Run tests
-        run: dotnet test --project Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net8.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity ${{ env.TEST_VERBOSITY }} --results-directory TestResults --report-xunit-trx
+      - name: Build .NET 10 tests
+        run: dotnet build Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net10.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
 
       - name: Run .NET 10 tests
-        run: dotnet test --project Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net10.0 --configuration ${{ env.BUILD_CONFIGURATION }} --verbosity ${{ env.TEST_VERBOSITY }} --results-directory TestResults/net10 --report-xunit-trx
+        run: dotnet test --project Sources/Mailozaurr.Tests/Mailozaurr.Tests.csproj --framework net10.0 --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity ${{ env.TEST_VERBOSITY }} --results-directory TestResults/net10 --report-xunit-trx
 
       - name: Summarize failing tests
         if: failure() && env.SUMMARIZE_FAILURES == 'true'
