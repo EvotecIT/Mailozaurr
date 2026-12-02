@@ -270,6 +270,21 @@ public class GraphTokenCachingTests {
         Assert.DoesNotContain(marker, error.ToString());
     }
 
+    [Fact]
+    public async Task Connect_RejectionWithUnreadableBody_KeepsStatusCode() {
+        using var handler = new TokenHandler((_, _) => {
+            var content = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("{\"error\":\"invalid_client\"}"));
+            content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json; charset=not-a-charset");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = content });
+        });
+        using var graph = Session(handler);
+        graph.ErrorAction = ActionPreference.Stop;
+
+        GraphApiException error = await Assert.ThrowsAsync<GraphApiException>(() => graph.ConnectO365GraphAsync());
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+        Assert.Equal("Microsoft Graph authentication failed.", error.Message);
+    }
+
     [Theory]
     [InlineData("{\"error\":\"synthetic-sensitive-marker\",\"error_codes\":[\"synthetic-sensitive-marker\"]}", "Microsoft Graph authentication failed.")]
     [InlineData("{\"error\":\"invalid_grant\"}", "Microsoft Graph authentication failed: invalid_grant.")]

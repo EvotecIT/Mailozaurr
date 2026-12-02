@@ -34,11 +34,16 @@ public static partial class MicrosoftGraphUtils {
                     response = await client.PostAsync(url, retryContent, cancellationToken).ConfigureAwait(false);
                 }
                 if (!response.IsSuccessStatusCode) {
+                    string? errorBody = null;
+                    try {
 #if NET5_0_OR_GREATER
-                    string errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                        errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 #else
-                    string errorBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        errorBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
+                    } catch (Exception) when (!cancellationToken.IsCancellationRequested) {
+                        // The description is optional; an unreadable body still reports the status code.
+                    }
                     rejection = new GraphApiException(response.StatusCode, GraphAuthenticationError.Describe(errorBody), string.Empty);
                     throw rejection;
                 }
