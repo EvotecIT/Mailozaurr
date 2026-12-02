@@ -247,6 +247,54 @@ public class GraphTokenCachingTests {
     }
 
     [Fact]
+    public async Task Connect_RejectedSecret_ReportsEntraCodeWithoutProviderText() {
+        const string marker = "synthetic-sensitive-marker";
+        string body = "{\"error\":\"invalid_client\",\"error_description\":\"AADSTS7000222: " + marker +
+            "\",\"error_codes\":[7000222],\"trace_id\":\"" + marker + "\",\"correlation_id\":\"" + marker + "\"}";
+        using var handler = new TokenHandler((_, _) => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent(body) }));
+        using var graph = Session(handler);
+        const string expected = "Microsoft Graph authentication failed: invalid_client (AADSTS7000222, the client secret has expired).";
+
+        GraphSmtpResult result = await graph.ConnectO365GraphAsync();
+        Assert.False(result.Status);
+        Assert.Equal(expected, result.Error);
+        Assert.DoesNotContain(marker, JsonSerializer.Serialize(result));
+        Assert.All(graph.LogCollector.Logs, log => Assert.Equal(expected, log.Message));
+
+        graph.ErrorAction = ActionPreference.Stop;
+        GraphApiException error = await Assert.ThrowsAsync<GraphApiException>(() => graph.ConnectO365GraphAsync());
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+        Assert.Equal(expected, error.Message);
+        Assert.Empty(error.ResponseContent);
+        Assert.DoesNotContain(marker, error.ToString());
+    }
+
+    [Fact]
+    public async Task Connect_RejectionWithUnreadableBody_KeepsStatusCode() {
+        using var handler = new TokenHandler((_, _) => {
+            var content = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("{\"error\":\"invalid_client\"}"));
+            content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json; charset=not-a-charset");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = content });
+        });
+        using var graph = Session(handler);
+        graph.ErrorAction = ActionPreference.Stop;
+
+        GraphApiException error = await Assert.ThrowsAsync<GraphApiException>(() => graph.ConnectO365GraphAsync());
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+        Assert.Equal("Microsoft Graph authentication failed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("{\"error\":\"synthetic-sensitive-marker\",\"error_codes\":[\"synthetic-sensitive-marker\"]}", "Microsoft Graph authentication failed.")]
+    [InlineData("{\"error\":\"invalid_grant\"}", "Microsoft Graph authentication failed: invalid_grant.")]
+    [InlineData("{\"error_codes\":[1234567,7000215,90002,700016]}", "Microsoft Graph authentication failed (AADSTS1234567; AADSTS7000215, the client secret is not valid; AADSTS90002, the tenant was not found).")]
+    [InlineData("[\"invalid_client\"]", "Microsoft Graph authentication failed.")]
+    public void RejectedTokenRequest_DescribesOnlyKnownErrorNamesAndNumericCodes(string body, string expected) {
+        Assert.Equal(expected, GraphAuthenticationError.Describe(body));
+    }
+
+    [Fact]
     public async Task Connect_FailedRefresh_ClearsOldSessionTokenAndCanRecover() {
         int calls = 0;
         using var handler = new TokenHandler((_, _) => Task.FromResult(Interlocked.Increment(ref calls) == 2

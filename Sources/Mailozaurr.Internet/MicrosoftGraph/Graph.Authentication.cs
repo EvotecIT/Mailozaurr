@@ -78,7 +78,10 @@ public partial class Graph {
                     TokenType = string.Empty;
                 }
             }
-            const string message = MicrosoftGraphUtils.AuthenticationFailure;
+            // Token acquisition already reduced a rejection to the OAuth error name and Entra codes.
+            string message = ex is GraphApiException rejected
+                ? rejected.Message
+                : MicrosoftGraphUtils.AuthenticationFailure;
             LogCollector.LogWarning(message);
             if (ErrorAction == ActionPreference.Stop) {
                 if (ex is GraphApiException graphException) {
