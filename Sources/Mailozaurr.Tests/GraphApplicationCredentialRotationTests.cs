@@ -85,15 +85,20 @@ public class GraphApplicationCredentialRotationTests {
     }
 
     [Fact]
-    public async Task RotateCertificateAsync_CanceledAfterAddKey_ReturnsUsableUnverifiedCertificate() {
+    public async Task RotateCertificateAsync_CanceledDuringVerification_ReturnsUsableUnverifiedCertificate() {
         using X509Certificate2 current = GraphApplicationCredentialRotation.CreateSelfSignedCertificate("CN=current.contoso.com", 2048, TimeSpan.FromDays(10));
         using var cancellation = new CancellationTokenSource();
-        var graph = new FakeGraph(_ => {
-            cancellation.Cancel();
-            return Json(HttpStatusCode.OK, new { keyId = NewKeyId });
-        });
+        var graph = new FakeGraph(_ => Json(HttpStatusCode.OK, new { keyId = NewKeyId }));
+        // The first sign-in with the replacement cancels, after addKey has returned.
+        var tokens = new FakeTokens {
+            Accept = form => {
+                if (AssertionCertificate(form) == CertificateId(current)) return true;
+                cancellation.Cancel();
+                return false;
+            }
+        };
         using var http = new HttpClient(graph);
-        var rotation = new GraphApplicationCredentialRotation(http, Options(new FakeTokens()));
+        var rotation = new GraphApplicationCredentialRotation(http, Options(tokens));
 
         GraphCertificateRotationResult result = await rotation.RotateCertificateAsync(
             Credential(current), new GraphCertificateRotationRequest { ApplicationObjectId = ObjectId }, cancellation.Token);
@@ -101,19 +106,25 @@ public class GraphApplicationCredentialRotationTests {
 
         Assert.False(result.Verified);
         Assert.Equal(Guid.Parse(NewKeyId), result.KeyId);
+        Assert.Equal(2, tokens.AssertionCertificates.Count);
         using RSA key = replacement.GetRSAPrivateKey()!;
         Assert.NotEmpty(key.SignData(new byte[] { 1 }, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
     }
 
     [Fact]
-    public async Task RotateSecretAsync_CanceledAfterAddPassword_ReturnsUnverifiedSecret() {
+    public async Task RotateSecretAsync_CanceledDuringVerification_ReturnsUnverifiedSecret() {
         using var cancellation = new CancellationTokenSource();
-        var graph = new FakeGraph(_ => {
-            cancellation.Cancel();
-            return Json(HttpStatusCode.OK, new { keyId = NewKeyId, secretText = "New~synthetic-secret" });
-        });
+        var graph = new FakeGraph(_ => Json(HttpStatusCode.OK, new { keyId = NewKeyId, secretText = "New~synthetic-secret" }));
+        // The first sign-in with the new secret cancels, after addPassword has returned.
+        var tokens = new FakeTokens {
+            Accept = form => {
+                if (form["client_secret"] == OldSecret) return true;
+                cancellation.Cancel();
+                return false;
+            }
+        };
         using var http = new HttpClient(graph);
-        var rotation = new GraphApplicationCredentialRotation(http, Options(new FakeTokens()));
+        var rotation = new GraphApplicationCredentialRotation(http, Options(tokens));
 
         GraphSecretRotationResult result = await rotation.RotateSecretAsync(
             new GraphCredential { ClientId = ClientId, DirectoryId = TenantId, ClientSecret = OldSecret }, cancellationToken: cancellation.Token);
@@ -121,6 +132,25 @@ public class GraphApplicationCredentialRotationTests {
         Assert.False(result.Verified);
         Assert.Equal("New~synthetic-secret", result.SecretText);
         Assert.Equal(Guid.Parse(NewKeyId), result.KeyId);
+        Assert.Equal(new[] { OldSecret, "New~synthetic-secret" }, tokens.Secrets);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_CanceledDuringAddPassword_Throws() {
+        using var cancellation = new CancellationTokenSource();
+        var graph = new FakeGraph(_ => {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        });
+        var tokens = new FakeTokens();
+        using var http = new HttpClient(graph);
+        var rotation = new GraphApplicationCredentialRotation(http, Options(tokens));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => rotation.RotateSecretAsync(
+            new GraphCredential { ClientId = ClientId, DirectoryId = TenantId, ClientSecret = OldSecret }, cancellationToken: cancellation.Token));
+
+        Assert.EndsWith("/addPassword", Assert.Single(graph.Requests).Uri.AbsolutePath);
+        Assert.Equal(new[] { OldSecret }, tokens.Secrets);
     }
 
     [Fact]

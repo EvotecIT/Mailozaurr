@@ -150,7 +150,9 @@ public sealed partial class GraphApiClient {
         ApplyAuthHeader(request);
         using HttpResponseMessage response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
         await ThrowIfAuthErrorAsync(response, cancellationToken).ConfigureAwait(false);
-        string body = await ReadBodyAsync(response, cancellationToken).ConfigureAwait(false);
+        // SendAsync has already buffered the response. Once Graph has answered, read it even if the caller cancels:
+        // an addPassword secret or an addKey key ID is returned only in this response.
+        string body = await ReadBodyAsync(response, CancellationToken.None).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) {
             throw new GraphApiException(response.StatusCode, $"Graph {action} failed ({(int)response.StatusCode}).", body, TryGetRetryAfter(response));
         }
@@ -168,6 +170,8 @@ public sealed partial class GraphApiClient {
     }
 
     private static async Task<string> ReadBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken) {
+        // .NET Framework leaves Content null on responses created without a body, such as some 204 replies.
+        if (response.Content == null) return string.Empty;
 #if NET5_0_OR_GREATER
         return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 #else
