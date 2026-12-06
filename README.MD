@@ -859,6 +859,7 @@ You can also utilize Examples which should help to understand use cases. Of cour
 - [ImapIdleListenerExample.cs](Sources/Mailozaurr.Examples/ImapIdleListenerExample.cs) - C# sample listening for new mail.
 - [PGP documentation](Docs/PGP.md) - overview of OpenPGP support.
 - [OAuth flow documentation](Docs/OAuthFlows.md) - device code and on-behalf-of usage.
+- [Graph credential rotation](Docs/GraphCredentialRotation.md) - renewing an application's certificate or client secret.
 - [Configuration and Usage](Docs/Configuration-and-Usage.md) - profile configuration, provider recipes, CLI usage, and MCP usage.
 
 -Some useful examples:
