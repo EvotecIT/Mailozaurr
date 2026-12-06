@@ -82,7 +82,7 @@ public sealed class GraphAuthenticationClient : IDisposable {
         _gate.Dispose();
     }
 
-    private static X509Certificate2? LoadCertificate(GraphCredential credential) {
+    internal static X509Certificate2? LoadCertificate(GraphCredential credential) {
         if (!string.IsNullOrWhiteSpace(credential.CertificateThumbprint)) {
             return GraphCertificateStore.Load(credential.CertificateThumbprint!, credential.CertificateStoreLocation, credential.CertificateStoreName);
         }

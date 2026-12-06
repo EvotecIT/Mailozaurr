@@ -58,3 +58,6 @@ after its requests complete. It leaves supplied certificates and transports owne
 
 For a single acquisition, `OAuthHelpers.AcquireGraphCertificateTokenAsync` also accepts an `X509Certificate2` and a
 cancellation token. Keep a `GraphAuthenticationClient` when repeated calls should reuse its memory cache.
+
+To renew the certificate or client secret an application signs in with, see
+[Graph credential rotation](GraphCredentialRotation.md).
