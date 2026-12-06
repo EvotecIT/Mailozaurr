@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageVersion>3.1.1</PackageVersion>
+    <PackageVersion>3.1.2</PackageVersion>
     <Company>Evotec</Company>
     <Authors>Przemyslaw Klys</Authors>
-    <VersionPrefix>3.1.1</VersionPrefix>
+    <VersionPrefix>3.1.2</VersionPrefix>
     <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <AssemblyName>Mailozaurr.MicrosoftGraph</AssemblyName>
     <PackageId>Mailozaurr.MicrosoftGraph</PackageId>
