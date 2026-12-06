@@ -32,7 +32,8 @@ public class GraphApplicationCredentialRotationTests {
         Assert.True(result.Verified);
         Assert.Equal(Guid.Parse(NewKeyId), result.KeyId);
         Assert.True(replacement.HasPrivateKey);
-        Assert.Equal(3072, replacement.GetRSAPublicKey()!.KeySize);
+        using (RSA privateKey = replacement.GetRSAPrivateKey()!) Assert.Equal(3072, privateKey.KeySize);
+        using (RSA publicKey = replacement.GetRSAPublicKey()!) Assert.Equal(3072, publicKey.KeySize);
         RecordedRequest addKey = Assert.Single(graph.Requests);
         Assert.Equal(HttpMethod.Post, addKey.Method);
         Assert.Equal($"https://graph.microsoft.com/v1.0/applications(appId='{ClientId}')/addKey", Uri.UnescapeDataString(addKey.Uri.AbsoluteUri));
@@ -81,6 +82,80 @@ public class GraphApplicationCredentialRotationTests {
         Assert.Equal(Guid.Parse(NewKeyId), result.KeyId);
         Assert.InRange(tokens.AssertionCertificates.Count(t => t == CertificateId(replacement)), 2, 3);
         Assert.Single(graph.Requests);
+    }
+
+    [Fact]
+    public async Task RotateCertificateAsync_CanceledAfterAddKey_ReturnsUsableUnverifiedCertificate() {
+        using X509Certificate2 current = GraphApplicationCredentialRotation.CreateSelfSignedCertificate("CN=current.contoso.com", 2048, TimeSpan.FromDays(10));
+        using var cancellation = new CancellationTokenSource();
+        var graph = new FakeGraph(_ => {
+            cancellation.Cancel();
+            return Json(HttpStatusCode.OK, new { keyId = NewKeyId });
+        });
+        using var http = new HttpClient(graph);
+        var rotation = new GraphApplicationCredentialRotation(http, Options(new FakeTokens()));
+
+        GraphCertificateRotationResult result = await rotation.RotateCertificateAsync(
+            Credential(current), new GraphCertificateRotationRequest { ApplicationObjectId = ObjectId }, cancellation.Token);
+        using X509Certificate2 replacement = result.Certificate;
+
+        Assert.False(result.Verified);
+        Assert.Equal(Guid.Parse(NewKeyId), result.KeyId);
+        using RSA key = replacement.GetRSAPrivateKey()!;
+        Assert.NotEmpty(key.SignData(new byte[] { 1 }, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_CanceledAfterAddPassword_ReturnsUnverifiedSecret() {
+        using var cancellation = new CancellationTokenSource();
+        var graph = new FakeGraph(_ => {
+            cancellation.Cancel();
+            return Json(HttpStatusCode.OK, new { keyId = NewKeyId, secretText = "New~synthetic-secret" });
+        });
+        using var http = new HttpClient(graph);
+        var rotation = new GraphApplicationCredentialRotation(http, Options(new FakeTokens()));
+
+        GraphSecretRotationResult result = await rotation.RotateSecretAsync(
+            new GraphCredential { ClientId = ClientId, DirectoryId = TenantId, ClientSecret = OldSecret }, cancellationToken: cancellation.Token);
+
+        Assert.False(result.Verified);
+        Assert.Equal("New~synthetic-secret", result.SecretText);
+        Assert.Equal(Guid.Parse(NewKeyId), result.KeyId);
+    }
+
+    [Fact]
+    public async Task RenewIfDueAsync_SuppliedCertificateExpiresWithinLeadTime_IsRejectedBeforeAnyRequest() {
+        using X509Certificate2 current = GraphApplicationCredentialRotation.CreateSelfSignedCertificate("CN=current.contoso.com", 2048, TimeSpan.FromDays(10));
+        using X509Certificate2 replacement = GraphApplicationCredentialRotation.CreateSelfSignedCertificate("CN=next.contoso.com", 2048, TimeSpan.FromDays(20));
+        var graph = new FakeGraph(_ => throw new InvalidOperationException("No Graph request expected."));
+        var tokens = new FakeTokens();
+        using var http = new HttpClient(graph);
+        var rotation = new GraphApplicationCredentialRotation(http, Options(tokens));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => rotation.RenewIfDueAsync(Credential(current),
+            new GraphCredentialRenewalRequest { RenewBefore = TimeSpan.FromDays(30), Certificate = { NewCertificate = replacement, ApplicationObjectId = ObjectId } }));
+
+        Assert.Empty(graph.Requests);
+        Assert.Equal(0, tokens.RequestCount);
+    }
+
+    [Fact]
+    public async Task RemoveCertificateAsync_CertificateExpiringInMinutes_ProofEndsWithCertificate() {
+        using RSA rsa = RSA.Create(2048);
+        var certificateRequest = new CertificateRequest("CN=expiring.contoso.com", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        using X509Certificate2 expiring = certificateRequest.CreateSelfSigned(now.AddMinutes(-5), now.AddMinutes(4));
+        var graph = new FakeGraph(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var http = new HttpClient(graph);
+        var rotation = new GraphApplicationCredentialRotation(http, Options(new FakeTokens()));
+
+        await rotation.RemoveCertificateAsync(Credential(expiring), Guid.NewGuid(), ObjectId);
+
+        using JsonDocument body = JsonDocument.Parse(Assert.Single(graph.Requests).Body);
+        string proof = body.RootElement.GetProperty("proof").GetString()!;
+        AssertProof(proof, expiring);
+        using JsonDocument payload = JsonDocument.Parse(DecodeBase64Url(proof.Split('.')[1]));
+        Assert.True(payload.RootElement.GetProperty("exp").GetInt64() <= new DateTimeOffset(expiring.NotAfter.ToUniversalTime()).ToUnixTimeSeconds());
     }
 
     [Fact]
@@ -155,7 +230,12 @@ public class GraphApplicationCredentialRotationTests {
         GraphCredentialRenewalResult certificateResult = await rotation.RenewIfDueAsync(Credential(certificate));
         GraphCredentialRenewalResult secretResult = await rotation.RenewIfDueAsync(
             new GraphCredential { ClientId = ClientId, DirectoryId = TenantId, ClientSecret = OldSecret },
-            new GraphCredentialRenewalRequest { CurrentSecretExpiresOn = DateTimeOffset.UtcNow.AddDays(31) });
+            // Only the secret settings apply: the default certificate lifetime is shorter than this lead time.
+            new GraphCredentialRenewalRequest {
+                RenewBefore = TimeSpan.FromDays(180),
+                CurrentSecretExpiresOn = DateTimeOffset.UtcNow.AddDays(200),
+                Secret = { SecretLifetime = TimeSpan.FromDays(365) }
+            });
 
         Assert.False(certificateResult.Renewed);
         Assert.Null(certificateResult.Certificate);

@@ -52,7 +52,10 @@ public sealed class GraphApplicationCredentialRotation {
     /// </remarks>
     /// <param name="current">The current certificate credential, which must still be valid.</param>
     /// <param name="request">Replacement certificate settings; defaults generate a 2048-bit, 180-day certificate.</param>
-    /// <param name="cancellationToken">Cancels sign-in, the request and verification waits.</param>
+    /// <param name="cancellationToken">
+    /// Cancels sign-in and the request. Once the certificate is registered, cancellation only ends verification and the
+    /// result is returned with <see cref="GraphCertificateRotationResult.Verified"/> set to <c>false</c>.
+    /// </param>
     public async Task<GraphCertificateRotationResult> RotateCertificateAsync(GraphCredential current, GraphCertificateRotationRequest? request = null,
         CancellationToken cancellationToken = default) {
         ValidateIdentity(current);
@@ -61,22 +64,25 @@ public sealed class GraphApplicationCredentialRotation {
         X509Certificate2 newCertificate = request.NewCertificate ?? CreateSelfSignedCertificate(
             string.IsNullOrWhiteSpace(request.Subject) ? "CN=" + current.ClientId.Trim() : request.Subject!, request.KeySize, request.CertificateLifetime);
         bool generated = request.NewCertificate == null;
+        GraphApplicationKeyCredential key;
+        string objectId;
         try {
             ValidateReplacement(newCertificate, currentCertificate.Certificate);
             using GraphApiClient graph = await CreateGraphClientAsync(current, cancellationToken).ConfigureAwait(false);
-            string objectId = await ResolveObjectIdAsync(graph, current.ClientId, request.ApplicationObjectId, cancellationToken).ConfigureAwait(false);
-            GraphApplicationKeyCredential key = await graph.AddApplicationKeyAsync(current.ClientId, objectId, newCertificate,
+            objectId = await ResolveObjectIdAsync(graph, current.ClientId, request.ApplicationObjectId, cancellationToken).ConfigureAwait(false);
+            key = await graph.AddApplicationKeyAsync(current.ClientId, objectId, newCertificate,
                 currentCertificate.Certificate, request.DisplayName, cancellationToken).ConfigureAwait(false);
-            bool verified = await VerifyAsync(new GraphCredential {
-                ClientId = current.ClientId, DirectoryId = current.DirectoryId, Certificate = newCertificate
-            }, cancellationToken).ConfigureAwait(false);
-            return new GraphCertificateRotationResult {
-                Certificate = newCertificate, KeyId = key.KeyId, ApplicationObjectId = objectId, Verified = verified
-            };
         } catch {
             if (generated) newCertificate.Dispose();
             throw;
         }
+        // The certificate is registered from here on, so the caller always gets it back.
+        bool verified = await VerifyAsync(new GraphCredential {
+            ClientId = current.ClientId, DirectoryId = current.DirectoryId, Certificate = newCertificate
+        }, cancellationToken).ConfigureAwait(false);
+        return new GraphCertificateRotationResult {
+            Certificate = newCertificate, KeyId = key.KeyId, ApplicationObjectId = objectId, Verified = verified
+        };
     }
 
     /// <summary>Removes a certificate, signing in and signing the proof with a certificate that stays registered.</summary>
@@ -101,7 +107,10 @@ public sealed class GraphApplicationCredentialRotation {
     /// </remarks>
     /// <param name="current">The current credential (secret or certificate).</param>
     /// <param name="request">Secret settings; defaults to a 180-day secret.</param>
-    /// <param name="cancellationToken">Cancels sign-in, the request and verification waits.</param>
+    /// <param name="cancellationToken">
+    /// Cancels sign-in and the request. Once the secret is added, cancellation only ends verification and the result
+    /// is returned with <see cref="GraphSecretRotationResult.Verified"/> set to <c>false</c>.
+    /// </param>
     public async Task<GraphSecretRotationResult> RotateSecretAsync(GraphCredential current, GraphSecretRotationRequest? request = null,
         CancellationToken cancellationToken = default) {
         ValidateIdentity(current);
@@ -144,24 +153,30 @@ public sealed class GraphApplicationCredentialRotation {
         ValidateIdentity(current);
         request ??= new GraphCredentialRenewalRequest();
         if (request.RenewBefore < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(request), "RenewBefore cannot be negative.");
-        // A replacement that is already due would be replaced again on the next call.
-        if ((request.Certificate.NewCertificate == null && request.Certificate.CertificateLifetime <= request.RenewBefore) ||
-            request.Secret.SecretLifetime <= request.RenewBefore) {
-            throw new ArgumentOutOfRangeException(nameof(request), "New credential lifetimes must be longer than RenewBefore.");
-        }
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        // A replacement that is already due would be replaced again on the next call.
         if (HasCertificate(current)) {
+            X509Certificate2? supplied = request.Certificate.NewCertificate;
+            if (supplied == null && request.Certificate.CertificateLifetime <= request.RenewBefore) {
+                throw new ArgumentOutOfRangeException(nameof(request), "CertificateLifetime must be longer than RenewBefore.");
+            }
             DateTimeOffset expiresOn;
             using (CertificateLease lease = LoadCertificate(current)) {
                 expiresOn = new DateTimeOffset(lease.Certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero);
             }
             var result = new GraphCredentialRenewalResult { Kind = GraphApplicationCredentialKind.Certificate, CurrentExpiresOn = expiresOn };
             if (expiresOn - now > request.RenewBefore) return result;
+            if (supplied != null && new DateTimeOffset(supplied.NotAfter.ToUniversalTime(), TimeSpan.Zero) - now <= request.RenewBefore) {
+                throw new ArgumentException("The new certificate expires within RenewBefore.", nameof(request));
+            }
             result.Certificate = await RotateCertificateAsync(current, request.Certificate, cancellationToken).ConfigureAwait(false);
             result.Renewed = true;
             return result;
         }
         if (string.IsNullOrWhiteSpace(current.ClientSecret)) throw new ArgumentException("A certificate or client secret is required.", nameof(current));
+        if (request.Secret.SecretLifetime <= request.RenewBefore) {
+            throw new ArgumentOutOfRangeException(nameof(request), "SecretLifetime must be longer than RenewBefore.");
+        }
         DateTimeOffset secretExpiresOn = request.CurrentSecretExpiresOn
             ?? await FindSecretExpiryAsync(current, request.CurrentSecretKeyId, cancellationToken).ConfigureAwait(false);
         var secretResult = new GraphCredentialRenewalResult { Kind = GraphApplicationCredentialKind.Secret, CurrentExpiresOn = secretExpiresOn };
@@ -184,8 +199,12 @@ public sealed class GraphApplicationCredentialRotation {
 #if NETSTANDARD2_0
         throw new NotSupportedException("Generating certificates requires .NET Framework 4.7.2 or .NET.");
 #else
-        using RSA rsa = RSA.Create();
-        rsa.KeySize = keySize;
+#if NETFRAMEWORK
+        // RSA.Create() on .NET Framework returns a 1024-bit provider that ignores a later KeySize change.
+        using RSA rsa = new RSACryptoServiceProvider(keySize);
+#else
+        using RSA rsa = RSA.Create(keySize);
+#endif
         var certificateRequest = new CertificateRequest(subject, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         certificateRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
         certificateRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
@@ -218,22 +237,28 @@ public sealed class GraphApplicationCredentialRotation {
         new(credential, _options.AuthorityHost, _options.AuthenticationSend, _options.Scopes);
 
     // New credentials take time to replicate in Entra. Each attempt uses a fresh client so no cached token can pass.
+    // The credential is already registered, so verification never throws: timeout, cancellation and errors all mean
+    // "not verified", and the caller keeps the new credential.
     private async Task<bool> VerifyAsync(GraphCredential credential, CancellationToken cancellationToken) {
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.Add(_options.VerificationTimeout);
+        if (_options.VerificationTimeout <= TimeSpan.Zero) return false;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(_options.VerificationTimeout);
         TimeSpan delay = _options.VerificationDelay;
-        while (true) {
-            TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
-            if (remaining <= TimeSpan.Zero) return false;
-            await Task.Delay(delay < remaining ? delay : remaining, cancellationToken).ConfigureAwait(false);
-            try {
-                using GraphAuthenticationClient authentication = CreateAuthenticationClient(credential);
-                await authentication.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
-                return true;
-            } catch (InvalidOperationException) {
-                // Not replicated yet, or rejected; try again until the deadline.
+        try {
+            while (true) {
+                await Task.Delay(delay, budget.Token).ConfigureAwait(false);
+                try {
+                    using GraphAuthenticationClient authentication = CreateAuthenticationClient(credential);
+                    await authentication.GetAuthorizationAsync(budget.Token).ConfigureAwait(false);
+                    return true;
+                } catch (InvalidOperationException) {
+                    // Not replicated yet, or rejected; try again until the budget runs out.
+                }
+                TimeSpan doubled = TimeSpan.FromTicks(Math.Max(delay.Ticks * 2, TimeSpan.FromSeconds(1).Ticks));
+                delay = doubled > MaximumVerificationDelay ? MaximumVerificationDelay : doubled;
             }
-            TimeSpan doubled = TimeSpan.FromTicks(Math.Max(delay.Ticks * 2, TimeSpan.FromSeconds(1).Ticks));
-            delay = doubled > MaximumVerificationDelay ? MaximumVerificationDelay : doubled;
+        } catch (OperationCanceledException) {
+            return false;
         }
     }
 

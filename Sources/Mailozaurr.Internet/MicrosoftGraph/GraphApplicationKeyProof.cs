@@ -20,16 +20,28 @@ public static class GraphApplicationKeyProof {
     /// <param name="signingCertificate">A currently valid certificate of the application with an accessible RSA private key. It stays caller-owned.</param>
     /// <param name="applicationObjectId">The application object ID (the <c>id</c> of the application, not its <c>appId</c>).</param>
     /// <param name="notBefore">Start of the proof's validity; defaults to the current UTC time.</param>
-    /// <param name="lifetime">Validity period, greater than zero and at most ten minutes; defaults to ten minutes.</param>
+    /// <param name="lifetime">
+    /// Validity period, greater than zero and at most ten minutes. Defaults to ten minutes, or to the signing
+    /// certificate's remaining validity when that is shorter, so a certificate about to expire can still sign.
+    /// </param>
     /// <returns>The compact JWT.</returns>
     public static string Create(X509Certificate2 signingCertificate, string applicationObjectId, DateTimeOffset? notBefore = null, TimeSpan? lifetime = null) {
         if (signingCertificate == null) throw new ArgumentNullException(nameof(signingCertificate));
         string objectId = GraphApplicationIdentifiers.NormalizeGuid(applicationObjectId, nameof(applicationObjectId));
-        TimeSpan validity = lifetime ?? MaximumLifetime;
-        if (validity <= TimeSpan.Zero || validity > MaximumLifetime) {
-            throw new ArgumentOutOfRangeException(nameof(lifetime), "A key proof must be valid for more than zero and at most ten minutes.");
-        }
         DateTimeOffset start = (notBefore ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        TimeSpan validity;
+        if (lifetime.HasValue) {
+            validity = lifetime.Value;
+            if (validity <= TimeSpan.Zero || validity > MaximumLifetime) {
+                throw new ArgumentOutOfRangeException(nameof(lifetime), "A key proof must be valid for more than zero and at most ten minutes.");
+            }
+        } else {
+            // JWT times are whole seconds; round the certificate's remaining validity down so exp never passes NotAfter.
+            long remainingSeconds = new DateTimeOffset(signingCertificate.NotAfter.ToUniversalTime(), TimeSpan.Zero).ToUnixTimeSeconds() - start.ToUnixTimeSeconds();
+            if (remainingSeconds <= 0) throw new InvalidOperationException("The signing certificate has expired.");
+            validity = TimeSpan.FromSeconds(Math.Min(remainingSeconds, (long)MaximumLifetime.TotalSeconds));
+            start = DateTimeOffset.FromUnixTimeSeconds(start.ToUnixTimeSeconds());
+        }
         DateTimeOffset end = start.Add(validity);
         if (end.UtcDateTime > signingCertificate.NotAfter.ToUniversalTime() || start.UtcDateTime < signingCertificate.NotBefore.ToUniversalTime()) {
             throw new InvalidOperationException("The signing certificate is not valid for the whole proof lifetime.");

@@ -36,15 +36,18 @@ Content-Type: application/json
 
 1. Sign in with the current credential.
 2. Add the new credential. A certificate is added with `addKey` and a proof signed by the current certificate
-   (RS256, audience `00000002-0000-0000-c000-000000000000`, issuer set to the object ID, valid for ten minutes). A
+   (RS256, audience `00000002-0000-0000-c000-000000000000`, issuer set to the object ID, valid for ten minutes, or less
+   when the signing certificate expires sooner). A
    secret is added with `addPassword`; Graph returns its value only in this response.
 3. Sign in with the new credential to confirm Entra accepts it. New credentials take a while to replicate, so this step
-   retries with a growing delay until `VerificationTimeout` (two minutes by default, ten at most). Each attempt starts a
-   fresh sign-in, so no cached token can stand in for the new credential.
+   retries with a growing delay until `VerificationTimeout` (two minutes by default, ten at most), which also cuts off a
+   sign-in request that hangs. Each attempt starts a fresh sign-in, so no cached token can stand in for the new
+   credential.
 4. Return the new certificate (with its private key) or secret, its key ID, and `Verified`.
 
 When `Verified` is `false`, the new credential is registered but Entra did not accept it in time. Store it anyway, keep
-signing in with the previous credential, and try it again later.
+signing in with the previous credential, and try it again later. Cancelling after the credential is registered has the
+same effect: the call returns the new certificate or secret unverified rather than throwing, so it is never lost.
 
 Nothing is removed automatically. Keep both credentials for an overlap window (for example, until every instance of the
 service uses the new one), then call `RemoveCertificateAsync` or `RemoveSecretAsync` with the old key ID. Removing a
@@ -52,7 +55,9 @@ certificate signs the proof with a certificate that stays registered, normally t
 
 ## Retries
 
-Reading credentials retries throttling and server errors up to three times, honoring `Retry-After`. Adding or removing a
+Reading credentials retries throttling and server errors, three attempts in all. A server `Retry-After` is honoured as
+given; when it asks for more than five minutes, the error is returned with `GraphApiException.RetryAfter` set so the host
+can schedule the next attempt. Adding or removing a
 credential is never retried, because a repeated `addKey` or `addPassword` registers a second credential. If one of
 those calls ends with a timeout or connection error, read the app's credentials before trying again. Don't give the
 `HttpClient` a handler that retries POST requests.

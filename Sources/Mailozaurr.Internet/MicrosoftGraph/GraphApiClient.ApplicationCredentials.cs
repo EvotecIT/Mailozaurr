@@ -5,12 +5,15 @@ namespace Mailozaurr;
 
 public sealed partial class GraphApiClient {
     private const int CredentialReadAttempts = 3;
-    private static readonly TimeSpan CredentialReadMaxDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan CredentialReadMaxBackoff = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan CredentialReadMaxRetryAfter = TimeSpan.FromMinutes(5);
 
     /// <summary>Reads the certificates and client secrets registered on an application.</summary>
     /// <remarks>
     /// Requires <c>Application.Read.All</c>, or <c>Application.ReadWrite.OwnedBy</c> when the application's service
-    /// principal owns the application. Throttling and server errors are retried up to three times.
+    /// principal owns the application. Throttling and server errors are retried, three attempts in all. A server
+    /// <c>Retry-After</c> is honoured as given; when it asks for more than five minutes the error is returned instead,
+    /// with <see cref="GraphApiException.RetryAfter"/> set, so the host can schedule the next attempt.
     /// </remarks>
     /// <param name="clientId">The application (client) ID.</param>
     /// <param name="cancellationToken">Cancels the request and retry waits.</param>
@@ -30,8 +33,10 @@ public sealed partial class GraphApiClient {
             using (response) {
                 string body = await ReadBodyAsync(response, cancellationToken).ConfigureAwait(false);
                 int status = (int)response.StatusCode;
-                if ((status == 429 || status >= 500) && attempt < CredentialReadAttempts) {
-                    await Task.Delay(ReadRetryDelay(attempt, TryGetRetryAfter(response)), cancellationToken).ConfigureAwait(false);
+                TimeSpan? retryAfter = TryGetRetryAfter(response);
+                if ((status == 429 || status >= 500) && attempt < CredentialReadAttempts &&
+                    (retryAfter == null || retryAfter.Value <= CredentialReadMaxRetryAfter)) {
+                    await Task.Delay(ReadRetryDelay(attempt, retryAfter), cancellationToken).ConfigureAwait(false);
                     continue;
                 }
                 await ThrowIfAuthErrorAsync(response, cancellationToken).ConfigureAwait(false);
@@ -155,10 +160,11 @@ public sealed partial class GraphApiClient {
     private static string ApplicationPath(string clientId) =>
         "applications(appId='" + GraphApplicationIdentifiers.NormalizeGuid(clientId, nameof(clientId)) + "')";
 
+    // A server Retry-After is used as given; only the local backoff is capped.
     private static TimeSpan ReadRetryDelay(int attempt, TimeSpan? retryAfter) {
-        TimeSpan delay = retryAfter ?? TimeSpan.FromSeconds(Math.Pow(2, attempt - 1));
-        if (delay < TimeSpan.Zero) delay = TimeSpan.Zero;
-        return delay > CredentialReadMaxDelay ? CredentialReadMaxDelay : delay;
+        if (retryAfter.HasValue) return retryAfter.Value < TimeSpan.Zero ? TimeSpan.Zero : retryAfter.Value;
+        TimeSpan backoff = TimeSpan.FromSeconds(Math.Pow(2, attempt - 1));
+        return backoff > CredentialReadMaxBackoff ? CredentialReadMaxBackoff : backoff;
     }
 
     private static async Task<string> ReadBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken) {
