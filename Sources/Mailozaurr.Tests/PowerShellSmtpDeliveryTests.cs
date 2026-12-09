@@ -13,12 +13,27 @@ public sealed class PowerShellSmtpDeliveryTests {
     public async Task GraphHost_UsesScriptblockFallbackOnlyAfterConfirmedRejection(bool dropAfterData, bool suppressDiagnostics) {
         await using var smtp = new LoopbackSmtpServer(dropAfterData: dropAfterData);
         RunCommand($$"""
-            $null = [Reflection.Assembly]::LoadFrom('{{Quote(typeof(Graph).Assembly.Location)}}')
             $source = @'
+            using System.IO;
             using System.Net;
             using System.Net.Http;
+            using System.Reflection;
             using System.Threading;
             using System.Threading.Tasks;
+
+            #if CORE
+            public sealed class GraphFixtureLoadContext : System.Runtime.Loader.AssemblyLoadContext {
+                private readonly string directory;
+
+                public GraphFixtureLoadContext(string directory) { this.directory = directory; }
+
+                protected override Assembly Load(AssemblyName name) {
+                    if (name.Name == "System.Management.Automation") return null;
+                    string path = Path.Combine(directory, name.Name + ".dll");
+                    return File.Exists(path) ? LoadFromAssemblyPath(path) : null;
+                }
+            }
+            #endif
 
             public sealed class DelayedGraphSendResponse : HttpMessageHandler {
                 public int Status;
@@ -34,27 +49,39 @@ public sealed class PowerShellSmtpDeliveryTests {
                 }
             }
             '@
-            if ($PSEdition -eq 'Desktop') {
-                Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.Net.Http.dll'
+            $graphPath = '{{Quote(typeof(Graph).Assembly.Location)}}'
+            if ($PSEdition -eq 'Core') {
+                # Use one module context for Graph, Internet, and their bundled JSON dependency.
+                Add-Type -TypeDefinition $source -CompilerOptions '/define:CORE'
+                $context = [GraphFixtureLoadContext]::new((Split-Path -Parent $graphPath))
+                $graphAssembly = $context.LoadFromAssemblyPath($graphPath)
+                $internetAssembly = $context.LoadFromAssemblyPath('{{Quote(typeof(Smtp).Assembly.Location)}}')
             } else {
-                Add-Type -TypeDefinition $source
+                Import-Module '{{Quote(typeof(CmdletSendEmailMessage).Assembly.Location)}}'
+                Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.Net.Http.dll'
+                $graphAssembly = [Reflection.Assembly]::LoadFrom($graphPath)
+                $internetAssembly = [Mailozaurr.Smtp].Assembly
             }
+            $graphType = $graphAssembly.GetType('Mailozaurr.Graph', $true)
+            $policyType = $graphAssembly.GetType('Mailozaurr.GraphSendPolicy', $true)
+            $optionsType = $graphAssembly.GetType('Mailozaurr.MailozaurrOptions', $true)
+            $smtpType = $internetAssembly.GetType('Mailozaurr.Smtp', $true)
             $script:factoryCalls = 0
-            [Mailozaurr.MailozaurrOptions]::SmtpFallbackFactory = {
+            $optionsType::SmtpFallbackFactory = {
                 param($graph)
                 $script:factoryCalls++
                 if ($graph.Subject -ne 'Graph fallback proof') { throw 'Unexpected Graph message' }
-                $fallback = [Mailozaurr.Smtp]::new()
+                $fallback = $smtpType::new()
                 $fallback.ErrorAction = 'Stop'
                 $null = $fallback.Connect('127.0.0.1', {{smtp.Port}}, 'None')
                 $fallback
             }
-            $method = [Mailozaurr.Graph].GetMethod('SendMessageOnCallingThread', [Reflection.BindingFlags]'Instance,NonPublic')
+            $method = $graphType.GetMethod('SendMessageOnCallingThread', [Reflection.BindingFlags]'Instance,NonPublic')
             try {
                 foreach ($status in 202, 504, 400) {
                     $http = [DelayedGraphSendResponse]::new()
                     $http.Status = $status
-                    $graph = [Mailozaurr.Graph]::new($http)
+                    $graph = $graphType::new($http)
                     try {
                         $graph.From = 'from@example.test'
                         $graph.To = @('to@example.test')
@@ -63,7 +90,7 @@ public sealed class PowerShellSmtpDeliveryTests {
                         $graph.AccessToken = 'synthetic'
                         $graph.TokenType = 'Bearer'
                         $graph.SuppressSensitiveDiagnostics = {{(suppressDiagnostics ? "$true" : "$false")}}
-                        $policy = [Mailozaurr.GraphSendPolicy]::new()
+                        $policy = $policyType::new()
                         $policy.EnableSmtpFallback = $true
                         $policy.BaseDelayMs = 0
                         $policy.JitterMs = 0
@@ -84,10 +111,10 @@ public sealed class PowerShellSmtpDeliveryTests {
                     }
                 }
             } finally {
-                [Mailozaurr.MailozaurrOptions]::SmtpFallbackFactory = $null
+                $optionsType::SmtpFallbackFactory = $null
             }
             Write-Output 'COMMAND_PROOF_PASSED'
-            """);
+            """, importModule: false);
         Assert.Equal(1, smtp.Connections);
         Assert.Equal(1, smtp.ContentSubmissions);
         Assert.Equal(dropAfterData ? 0 : 1, smtp.Accepted);
@@ -219,9 +246,9 @@ public sealed class PowerShellSmtpDeliveryTests {
 
     private static string Quote(string value) => value.Replace("'", "''");
 
-    private static void RunCommand(string body) {
+    private static void RunCommand(string body, bool importModule = true) {
         string assembly = typeof(CmdletSendEmailMessage).Assembly.Location;
-        string script = $"$ErrorActionPreference = 'Stop'; Import-Module '{Quote(assembly)}'; " + body;
+        string script = "$ErrorActionPreference = 'Stop'; " + (importModule ? $"Import-Module '{Quote(assembly)}'; " : string.Empty) + body;
 #if NETFRAMEWORK
         const string executable = "powershell.exe";
 #else
