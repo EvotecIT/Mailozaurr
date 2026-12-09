@@ -20,7 +20,8 @@ public partial class Smtp {
             await CreateMessageAsync(cancellationToken).ConfigureAwait(false);
             SmtpResult result = await SendAsync(cancellationToken).ConfigureAwait(false);
             result.Message = string.Empty;
-            result.Error = result.Status ? string.Empty : "SMTP send failed.";
+            result.Error = result.DeliveryUnknown ? SmtpDeliveryUnknownException.Guidance
+                : result.Status ? string.Empty : "SMTP send failed.";
             if (result.PostSendErrors.Count > 0) {
                 result.PostSendErrors = new List<string> { "SMTP post-send operation failed." };
             }
@@ -32,6 +33,8 @@ public partial class Smtp {
             return result;
         } catch (OperationCanceledException exception) {
             throw new OperationCanceledException("SMTP operation canceled.", exception.CancellationToken);
+        } catch (SmtpDeliveryUnknownException) {
+            throw new SmtpDeliveryUnknownException();
         } catch {
             throw new InvalidOperationException("SMTP send failed.");
         } finally {

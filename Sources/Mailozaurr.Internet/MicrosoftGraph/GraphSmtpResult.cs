@@ -17,6 +17,10 @@ public sealed class GraphSmtpResult : SmtpResult {
             source.Server, source.Port, source.TimeToExecute, source.Message, error) {
         MessageId = source.MessageId;
         Queued = source.Queued;
+        DeliveryAccepted = source.DeliveryAccepted;
+        DeliveryUnknown = source.DeliveryUnknown;
+        DeliveryRejected = source.DeliveryRejected;
+        IsTransient = source.IsTransient;
         GraphError = (source as GraphSmtpResult)?.GraphError;
     }
 }

@@ -6,6 +6,93 @@ namespace Mailozaurr.Tests;
 
 [Collection("GraphCollection")]
 public sealed class PowerShellSmtpDeliveryTests {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task GraphHost_UsesScriptblockFallbackOnlyAfterConfirmedRejection(bool dropAfterData, bool suppressDiagnostics) {
+        await using var smtp = new LoopbackSmtpServer(dropAfterData: dropAfterData);
+        RunCommand($$"""
+            $null = [Reflection.Assembly]::LoadFrom('{{Quote(typeof(Graph).Assembly.Location)}}')
+            $source = @'
+            using System.Net;
+            using System.Net.Http;
+            using System.Threading;
+            using System.Threading.Tasks;
+
+            public sealed class DelayedGraphSendResponse : HttpMessageHandler {
+                public int Status;
+                public int Sends;
+
+                protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
+                    if (request.Method != HttpMethod.Post || !request.RequestUri.AbsolutePath.EndsWith("/sendMail")) {
+                        throw new System.InvalidOperationException("Unexpected Graph request");
+                    }
+                    Sends++;
+                    await Task.Delay(20, token).ConfigureAwait(false);
+                    return new HttpResponseMessage((HttpStatusCode)Status);
+                }
+            }
+            '@
+            if ($PSEdition -eq 'Desktop') {
+                Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.Net.Http.dll'
+            } else {
+                Add-Type -TypeDefinition $source
+            }
+            $script:factoryCalls = 0
+            [Mailozaurr.MailozaurrOptions]::SmtpFallbackFactory = {
+                param($graph)
+                $script:factoryCalls++
+                if ($graph.Subject -ne 'Graph fallback proof') { throw 'Unexpected Graph message' }
+                $fallback = [Mailozaurr.Smtp]::new()
+                $fallback.ErrorAction = 'Stop'
+                $null = $fallback.Connect('127.0.0.1', {{smtp.Port}}, 'None')
+                $fallback
+            }
+            $method = [Mailozaurr.Graph].GetMethod('SendMessageOnCallingThread', [Reflection.BindingFlags]'Instance,NonPublic')
+            try {
+                foreach ($status in 202, 504, 400) {
+                    $http = [DelayedGraphSendResponse]::new()
+                    $http.Status = $status
+                    $graph = [Mailozaurr.Graph]::new($http)
+                    try {
+                        $graph.From = 'from@example.test'
+                        $graph.To = @('to@example.test')
+                        $graph.Subject = 'Graph fallback proof'
+                        $graph.HTML = 'Graph fallback body'
+                        $graph.AccessToken = 'synthetic'
+                        $graph.TokenType = 'Bearer'
+                        $graph.SuppressSensitiveDiagnostics = {{(suppressDiagnostics ? "$true" : "$false")}}
+                        $policy = [Mailozaurr.GraphSendPolicy]::new()
+                        $policy.EnableSmtpFallback = $true
+                        $policy.BaseDelayMs = 0
+                        $policy.JitterMs = 0
+                        $null = $graph.WithSendPolicy($policy)
+                        $result = $method.Invoke($graph, @([Threading.CancellationToken]::None))
+                        if ($http.Sends -ne 1) { throw "Unexpected Graph send count for HTTP $status" }
+                        if ($status -eq 504) {
+                            if (-not $result.DeliveryUnknown -or $result.Status -or $script:factoryCalls) { throw 'Unknown delivery was retried' }
+                        } elseif ($status -eq 202) {
+                            if (-not $result.Status -or $script:factoryCalls) { throw 'Accepted Graph send invoked fallback' }
+                        } elseif ($script:factoryCalls -ne 1 -or $result.Server -ne '127.0.0.1') {
+                            throw 'Rejected Graph send did not use SMTP'
+                        } elseif ($result.DeliveryUnknown -ne {{(dropAfterData ? "$true" : "$false")}} -or $result.DeliveryAccepted -eq $result.DeliveryUnknown) {
+                            throw "Unexpected SMTP fallback outcome. $($result.Error)"
+                        }
+                    } finally {
+                        $graph.Dispose()
+                    }
+                }
+            } finally {
+                [Mailozaurr.MailozaurrOptions]::SmtpFallbackFactory = $null
+            }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+        Assert.Equal(1, smtp.Connections);
+        Assert.Equal(1, smtp.ContentSubmissions);
+        Assert.Equal(dropAfterData ? 0 : 1, smtp.Accepted);
+    }
+
     [Fact]
     public async Task Command_BindsTypedServerListAndWhatIfOpensNoConnections() {
         await using var first = new LoopbackSmtpServer();

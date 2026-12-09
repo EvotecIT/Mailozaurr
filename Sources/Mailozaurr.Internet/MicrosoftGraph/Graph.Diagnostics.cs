@@ -11,9 +11,12 @@ public partial class Graph {
         LogCollector.LogWarning(SuppressSensitiveDiagnostics ? context : $"{context}: {exception.Message}");
     }
 
-    private Exception SafeSendException(Exception exception) => exception is GraphApiException graphException
-        ? new GraphApiException(graphException.StatusCode, SafeSendFailure, string.Empty, graphException.RetryAfter)
-        : exception is OperationCanceledException canceled
-            ? new OperationCanceledException("Microsoft Graph send canceled.", canceled.CancellationToken)
-            : new InvalidOperationException(SafeSendFailure);
+    private Exception SafeSendException(Exception exception) => exception switch {
+        GraphDeliveryUnknownException => new GraphDeliveryUnknownException(),
+        GraphApiException graphException =>
+            new GraphApiException(graphException.StatusCode, SafeSendFailure, string.Empty, graphException.RetryAfter),
+        OperationCanceledException canceled =>
+            new OperationCanceledException("Microsoft Graph send canceled.", canceled.CancellationToken),
+        _ => new InvalidOperationException(SafeSendFailure)
+    };
 }

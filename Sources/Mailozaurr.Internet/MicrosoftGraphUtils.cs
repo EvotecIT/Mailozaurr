@@ -378,6 +378,11 @@ namespace Mailozaurr {
         /// </summary>
         public static async Task<IReadOnlyList<GraphBatchResult>> SendBatchAsync(GraphCredential credential, IEnumerable<GraphBatchRequest> requests, CancellationToken cancellationToken = default) {
             var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com", cancellationToken).ConfigureAwait(false);
+            return await SendAuthorizedBatchAsync(token, requests, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal static async Task<IReadOnlyList<GraphBatchResult>> SendAuthorizedBatchAsync(string token,
+            IEnumerable<GraphBatchRequest> requests, CancellationToken cancellationToken) {
             var headers = new Dictionary<string, string> { { "Authorization", token } };
             var batchPayload = new GraphBatchPayload {
                 Requests = requests.Select(r => new GraphBatchRequestPayload {
@@ -390,7 +395,7 @@ namespace Mailozaurr {
             };
             var jsonBody = JsonSerializer.Serialize(batchPayload, GraphJsonContext.Default.GraphBatchPayload);
             var batchUri = BuildGraphUri(GraphEndpoint.V1, "/$batch");
-            var doc = await InvokeGraphApiAsync("POST", batchUri, headers, jsonBody, cancellationToken).ConfigureAwait(false);
+            using var doc = await InvokeGraphApiAsync("POST", batchUri, headers, jsonBody, cancellationToken).ConfigureAwait(false);
             var results = new List<GraphBatchResult>();
             if (doc.RootElement.TryGetProperty("responses", out var responses) && responses.ValueKind == JsonValueKind.Array) {
                 foreach (var item in responses.EnumerateArray()) {
@@ -405,7 +410,7 @@ namespace Mailozaurr {
                         result.Headers = h;
                     }
                     if (item.TryGetProperty("body", out var bodyEl)) {
-                        result.Body = bodyEl;
+                        result.Body = bodyEl.Clone();
                     }
                     results.Add(result);
                 }

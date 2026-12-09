@@ -17,7 +17,8 @@ public static class MailozaurrOptions {
 
     /// <summary>
     /// Optional global factory used to construct an SMTP sender for fallback scenarios.
-    /// If set and the active <see cref="GraphSendPolicy"/> enables fallback, the factory will be invoked.
+    /// When the active <see cref="GraphSendPolicy"/> allows fallback, the factory returns a connected SMTP sender
+    /// that Graph disposes after the attempt. Send-EmailMessage invokes this delegate on the PowerShell pipeline thread.
     /// </summary>
     public static Func<Graph, Smtp?>? SmtpFallbackFactory { get; set; }
 }

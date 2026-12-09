@@ -413,7 +413,7 @@ Accept wildcard characters: False
 ```
 
 ### -EnableSmtpFallback
-Enables SMTP fallback when Graph ultimately fails. Requires a configured factory via [Mailozaurr.MailozaurrOptions]::SmtpFallbackFactory.
+Enables SMTP fallback when Graph rejected the message or the send never reached Graph. When delivery is unknown, the result sets DeliveryUnknown and no fallback runs. Configure a factory via [Mailozaurr.MailozaurrOptions]::SmtpFallbackFactory. Send-EmailMessage invokes a scriptblock factory on its PowerShell runspace and expects one configured Smtp instance.
 
 ```yaml
 Type: SwitchParameter
@@ -975,8 +975,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryAlways
-When specified, retries are attempted regardless of the error
-type. Without this switch, only transient errors are retried. SMTP delivery sessions always stop on permanent rejection or uncertain delivery, even with this switch.
+Allows retrying a wider range of failures. Graph final sends and SMTP delivery sessions always stop on uncertain delivery. SMTP delivery sessions also stop on permanent rejection.
 
 ```yaml
 Type: SwitchParameter
@@ -992,7 +991,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryCount
-Specifies how many times the cmdlet should retry sending the message when an error occurs. Default is 0 (no retries). For SMTP delivery sessions the total attempt budget is the greater of the server count and RetryCount + 1, capped at Int32.MaxValue. Failover visits eligible servers before revisiting them; permanent or uncertain delivery failures may stop earlier.
+Specifies the maximum number of retries. The default is 0 for SMTP and other direct providers. Graph uses MailozaurrOptions.DefaultGraphPolicy when this parameter is omitted (four retries by default). Set RetryCount to 0 to disable Graph retries. For SMTP delivery sessions the total attempt budget is the greater of the server count and RetryCount + 1, capped at Int32.MaxValue. Failover visits eligible servers before revisiting them, and permanent or uncertain delivery failures may stop earlier.
 
 ```yaml
 Type: Int32

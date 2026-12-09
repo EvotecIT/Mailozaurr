@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 
 namespace Mailozaurr;
 
@@ -17,6 +18,25 @@ internal static class GraphRetryHelper {
         "TooManyRequests",
         "Throttled"
     };
+
+    // A final send POST can have reached Exchange even if a gateway or client lost its response.
+    internal static bool IsSendRejection(HttpStatusCode status) =>
+        (int)status is >= 400 and < 500 && (int)status != StatusRequestTimeout;
+
+    internal static bool IsUnsubmittedSend(Exception exception) {
+        if (exception is GraphApiException response) return IsSendRejection(response.StatusCode);
+        if (exception is not HttpRequestException request) return false;
+#if NET8_0_OR_GREATER
+        if (request.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.SecureConnectionError) return true;
+#endif
+        return request.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound or SocketError.TryAgain }
+            or WebException { Status: WebExceptionStatus.NameResolutionFailure or WebExceptionStatus.ProxyNameResolutionFailure
+                or WebExceptionStatus.TrustFailure or WebExceptionStatus.SecureChannelFailure };
+    }
+
+    internal static bool IsRetryableSendRejection(Exception exception) => exception is GraphApiException response
+        ? (int)response.StatusCode == StatusTooManyRequests
+        : IsUnsubmittedSend(exception);
 
     internal static bool IsThrottled(Exception ex) {
         if (ex is GraphApiException gex) {

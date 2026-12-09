@@ -288,27 +288,29 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         graph.Attachments = MergeGraphAttachments(Attachment, InlineAttachment);
         if (Headers != null) graph.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
         // Apply optional Graph policy without introducing new cmdlets
-        var applyPolicy = MailozaurrOptions.DefaultGraphPolicy != null
+        var defaultPolicy = MailozaurrOptions.DefaultGraphPolicy;
+        var retryCountBound = MyInvocation.BoundParameters.ContainsKey(nameof(RetryCount));
+        var applyPolicy = defaultPolicy != null
             || GraphMaxConcurrency > 0
             || MaxDelayMilliseconds > 0
             || JitterMilliseconds > 0
             || EnableSmtpFallback.IsPresent
-            || (RetryCount > 0 && this.MyInvocation.BoundParameters.ContainsKey(nameof(RetryCount)))
+            || retryCountBound
             || (RetryDelayMilliseconds > 0 && this.MyInvocation.BoundParameters.ContainsKey(nameof(RetryDelayMilliseconds)));
 
         if (applyPolicy) {
-            var p = MailozaurrOptions.DefaultGraphPolicy != null
+            var p = defaultPolicy != null
                 ? new GraphSendPolicy {
-                    MaxConcurrency = MailozaurrOptions.DefaultGraphPolicy.MaxConcurrency,
-                    MaxRetries = MailozaurrOptions.DefaultGraphPolicy.MaxRetries,
-                    BaseDelayMs = MailozaurrOptions.DefaultGraphPolicy.BaseDelayMs,
-                    MaxDelayMs = MailozaurrOptions.DefaultGraphPolicy.MaxDelayMs,
-                    JitterMs = MailozaurrOptions.DefaultGraphPolicy.JitterMs,
-                    RetryOnTransient = MailozaurrOptions.DefaultGraphPolicy.RetryOnTransient,
-                    EnableSmtpFallback = MailozaurrOptions.DefaultGraphPolicy.EnableSmtpFallback
+                    MaxConcurrency = defaultPolicy.MaxConcurrency,
+                    MaxRetries = defaultPolicy.MaxRetries,
+                    BaseDelayMs = defaultPolicy.BaseDelayMs,
+                    MaxDelayMs = defaultPolicy.MaxDelayMs,
+                    JitterMs = defaultPolicy.JitterMs,
+                    RetryOnTransient = defaultPolicy.RetryOnTransient,
+                    EnableSmtpFallback = defaultPolicy.EnableSmtpFallback
                 }
-                : new GraphSendPolicy();
-            if (RetryCount > 0 && this.MyInvocation.BoundParameters.ContainsKey(nameof(RetryCount))) p.MaxRetries = RetryCount;
+                : new GraphSendPolicy { MaxRetries = RetryCount };
+            if (retryCountBound) p.MaxRetries = RetryCount;
             if (RetryDelayMilliseconds > 0 && this.MyInvocation.BoundParameters.ContainsKey(nameof(RetryDelayMilliseconds))) p.BaseDelayMs = RetryDelayMilliseconds;
             if (MaxDelayMilliseconds > 0) p.MaxDelayMs = MaxDelayMilliseconds;
             if (JitterMilliseconds > 0) p.JitterMs = JitterMilliseconds;
@@ -332,9 +334,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         graph.DryRun = !ShouldProcess(graph.SentTo, "Sending email message via Graph");
         if (graph.DryRun) {
             LoggingMessages.Logger.WriteVerbose("Send-EmailMessage - Skipping authentication");
-            var status = graph.IsLargerAttachment
-                ? graph.SendMessageDraftAsync().GetAwaiter().GetResult()
-                : graph.SendMessageAsync().GetAwaiter().GetResult();
+            var status = graph.SendMessageOnCallingThread();
             if (!Suppress) {
                 WriteObject(status);
             }
@@ -351,9 +351,9 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
                 LogEmitter.EmitLogs(graph.LogCollector, this);
                 return;
             }
-            status = graph.IsLargerAttachment
-                ? graph.SendMessageDraftAsync().GetAwaiter().GetResult()
-                : graph.SendMessageAsync().GetAwaiter().GetResult();
+            // PowerShell applies ErrorAction to the final result after any eligible fallback.
+            graph.ErrorAction = ActionPreference.Continue;
+            status = graph.SendMessageOnCallingThread();
             if (status.Status) {
                 if (!Suppress) WriteObject(status);
             } else {
@@ -373,9 +373,11 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             ? $"Graph {result.EmailAction} failed."
             : result.Error!;
         var graphError = (result as GraphSmtpResult)?.GraphError;
-        exception ??= graphError != null && graphError.StatusCode != 0
-            ? new GraphApiException(graphError.StatusCode, message, graphError.Raw)
-            : new InvalidOperationException(message);
+        exception ??= result.DeliveryUnknown
+            ? new MailDeliveryUnknownException(message)
+            : graphError != null && graphError.StatusCode != 0
+                ? new GraphApiException(graphError.StatusCode, message, graphError.Raw)
+                : new InvalidOperationException(message);
         var record = new ErrorRecord(exception, "GraphSendFailed", ErrorCategory.InvalidOperation, result.SentFrom) {
             ErrorDetails = new ErrorDetails(message)
         };
@@ -494,12 +496,16 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             try {
                 InvokeMgGraphRequestChecked(powerShell);
                 if (!Suppress) {
-                    WriteObject(new SmtpResult(true, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ""));
+                    WriteObject(new SmtpResult(true, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", "") {
+                        DeliveryAccepted = true
+                    });
                 }
             } catch (RuntimeException ex) {
-                WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ex.Message) {
+                var message = $"{GraphDeliveryUnknownException.Guidance} {ex.Message}";
+                WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", message) {
+                    DeliveryUnknown = true,
                     GraphError = GraphApiErrorParser.Parse(ex.Message)
-                }, ex);
+                });
             }
         }
     }

@@ -104,7 +104,8 @@ public class GraphSafeDiagnosticsTests {
     public async Task Send_ExistingDraftTransportFailure_DoesNotEchoException() {
         using var graph = Session(new FailureHandler(1), true);
         graph.CreateMessage();
-        Exception error = await Assert.ThrowsAsync<InvalidOperationException>(() => graph.SendDraftMessage(new GraphMessage { Id = "draft" }));
+        Exception error = await Assert.ThrowsAsync<GraphDeliveryUnknownException>(() => graph.SendDraftMessage(new GraphMessage { Id = "draft" }));
+        Assert.Contains("message trace", error.Message);
         Assert.DoesNotContain(Marker, error.ToString());
         Assert.Null(error.InnerException);
     }

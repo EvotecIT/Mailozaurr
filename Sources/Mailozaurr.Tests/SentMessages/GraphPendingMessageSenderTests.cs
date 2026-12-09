@@ -108,6 +108,58 @@ public sealed class GraphPendingMessageSenderTests {
         Assert.Equal("fresh-token", storedToken);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Processor_HoldsUnknownSubmissionButRetriesFailureBeforeSend(bool failOnSubmission) {
+        int drafts = 0;
+        int sends = 0;
+        bool recovered = false;
+        using var client = new HttpClient(new TestHandler((request, _) => {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)) {
+                drafts++;
+                if (!failOnSubmission && !recovered)
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout));
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created) {
+                    Content = new StringContent("{\"id\":\"draft\"}")
+                });
+            }
+            Assert.EndsWith("/messages/draft/send", request.RequestUri.AbsolutePath);
+            sends++;
+            return Task.FromResult(new HttpResponseMessage(recovered ? HttpStatusCode.Accepted : HttpStatusCode.GatewayTimeout));
+        })) { BaseAddress = new Uri("https://graph.microsoft.com/v1.0/") };
+
+        var sender = new GraphPendingMessageSender(credential => new GraphApiClient(client, credential: credential));
+        var record = await CreateRecordAsync();
+        record.ProviderData[GraphPendingMessageSender.UserIdKey] = "sender@example.com";
+        record.ProviderData[GraphPendingMessageSender.AccessTokenKey] = "synthetic-token";
+        string directory = Path.Combine(Path.GetTempPath(), "Mailozaurr-Graph-Queue-" + Guid.NewGuid().ToString("N"));
+        try {
+            var repository = new FilePendingMessageRepository(new PendingMessageRepositoryOptions { DirectoryPath = directory });
+            await repository.SaveAsync(record, CancellationToken.None);
+            var factory = new PendingMessageSenderFactory(new Dictionary<EmailProvider, IPendingMessageSender> { [EmailProvider.Graph] = sender });
+            var processor = new PendingMessageProcessor(repository, factory, retryDelaySelector: _ => TimeSpan.Zero);
+            await processor.ProcessAsync();
+            var pending = await repository.GetByMessageIdAsync(record.MessageId, CancellationToken.None);
+            Assert.NotNull(pending);
+            Assert.Equal(failOnSubmission, pending.DeliveryUnknownAt.HasValue);
+
+            recovered = true;
+            await processor.ProcessAsync();
+            Assert.Equal(failOnSubmission ? 1 : 2, drafts);
+            Assert.Equal(1, sends);
+            var remaining = await repository.GetByMessageIdAsync(record.MessageId, CancellationToken.None);
+            if (failOnSubmission) {
+                Assert.NotNull(remaining);
+                Assert.Equal(pending.DeliveryUnknownAt, remaining.DeliveryUnknownAt);
+            } else {
+                Assert.Null(remaining);
+            }
+        } finally {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static async Task<PendingMessageRecord> CreateRecordAsync() {
         var message = new MimeMessage();
         message.From.Add(MailboxAddress.Parse("sender@example.com"));

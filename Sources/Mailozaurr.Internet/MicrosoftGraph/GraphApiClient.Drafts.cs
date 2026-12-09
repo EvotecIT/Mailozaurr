@@ -69,6 +69,7 @@ public sealed partial class GraphApiClient {
     /// <summary>
     /// Sends an existing draft message.
     /// </summary>
+    /// <exception cref="GraphDeliveryUnknownException">Submission started and the outcome could not be confirmed.</exception>
     public async Task SendDraftMessageAsync(
         string messageId,
         string userId = "me",
@@ -82,15 +83,19 @@ public sealed partial class GraphApiClient {
         var selector = Uri.EscapeDataString(messageId.Trim());
         using var req = new HttpRequestMessage(HttpMethod.Post, userSegment + "/messages/" + selector + "/send");
         ApplyAuthHeader(req);
-        using var resp = await _client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        await ThrowIfAuthErrorAsync(resp, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        try {
+            using var resp = await _client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (resp.IsSuccessStatusCode) return;
+            await ThrowIfAuthErrorAsync(resp, cancellationToken).ConfigureAwait(false);
 #if NET5_0_OR_GREATER
-        var body = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = resp.Content == null ? string.Empty : await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 #else
-        var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var body = resp.Content == null ? string.Empty : await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
-        if (!resp.IsSuccessStatusCode) {
             throw new GraphApiException(resp.StatusCode, $"Graph draft send failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+        } catch (Exception ex) when (!GraphRetryHelper.IsUnsubmittedSend(ex)) {
+            throw new GraphDeliveryUnknownException(ex);
         }
     }
 

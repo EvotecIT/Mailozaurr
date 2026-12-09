@@ -38,23 +38,55 @@ public class GraphSafeRetryRegressionTests {
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SendDraft_TransientTransportFailure_HonorsMaxRetries(bool exhaust) {
+    [InlineData(false, 504)]
+    [InlineData(true, 504)]
+    [InlineData(false, 408)]
+    [InlineData(false, 503)]
+    [InlineData(true, null)]
+    [InlineData(false, null)]
+    [InlineData(false, 0)]
+    public async Task FinalSend_UnknownDelivery_DoesNotRetryOrFallBack(bool draft, int? statusCode) {
         int sends = 0;
+        int fallbackCalls = 0;
         using var handler = new Handler((request, _) => {
-            if (!request.RequestUri!.AbsolutePath.EndsWith("/send", StringComparison.Ordinal)) {
+            if (draft && !request.RequestUri!.AbsolutePath.EndsWith("/send", StringComparison.Ordinal)) {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft\"}") });
             }
-            if (++sends < 3 || exhaust) throw new HttpRequestException(Marker);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted));
+            sends++;
+            if (!statusCode.HasValue) throw new HttpRequestException(Marker);
+            if (statusCode == 0) throw new TaskCanceledException(Marker);
+            return Task.FromResult(new HttpResponseMessage((HttpStatusCode)statusCode.Value));
         });
         using var graph = Session(handler, true);
-        graph.WithSendPolicy(new GraphSendPolicy { MaxConcurrency = 0, MaxRetries = 2, BaseDelayMs = 0, JitterMs = 0 });
-        GraphSmtpResult result = await graph.SendMessageDraftAsync();
-        Assert.Equal(!exhaust, result.Status);
-        Assert.Equal(3, sends);
+        graph.RetryAlways = true;
+        graph.WithSendPolicy(new GraphSendPolicy { MaxConcurrency = 0, MaxRetries = 2, BaseDelayMs = 0, JitterMs = 0, EnableSmtpFallback = true });
+        graph.WithSmtpFallback(() => {
+            fallbackCalls++;
+            return new Smtp { DryRun = true };
+        });
+        GraphSmtpResult result = draft ? await graph.SendMessageDraftAsync() : await graph.SendMessageAsync();
+        Assert.Equal(1, sends);
+        Assert.Equal(0, fallbackCalls);
+        Assert.False(result.Status);
+        Assert.True(result.DeliveryUnknown);
+        Assert.Contains("message trace", result.Error);
         Assert.DoesNotContain(Marker, Diagnostics(graph, result));
+    }
+
+    [Theory]
+    [InlineData(0, 1, false)]
+    [InlineData(1, 2, true)]
+    public async Task Send_ThrottledSubmission_RespectsRetryBudget(int maxRetries, int expectedPosts, bool accepted) {
+        int sends = 0;
+        using var graph = Session(new Handler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(++sends == 1 ? (HttpStatusCode)429 : HttpStatusCode.Accepted))), false);
+        graph.WithSendPolicy(new GraphSendPolicy { MaxRetries = maxRetries, BaseDelayMs = 0, JitterMs = 0 });
+
+        var result = await graph.SendMessageAsync();
+
+        Assert.Equal(expectedPosts, sends);
+        Assert.Equal(accepted, result.DeliveryAccepted);
+        Assert.False(result.DeliveryUnknown);
     }
 
     [Theory]
@@ -72,6 +104,7 @@ public class GraphSafeRetryRegressionTests {
         graph.Authenticate(new NetworkCredential("client@tenant", "synthetic-secret"));
         http.SeedToken(Credential());
         Exception error = await Assert.ThrowsAnyAsync<Exception>(() => graph.SendMessageBatchAsync());
+        if (transport) Assert.IsType<GraphDeliveryUnknownException>(error);
         if (suppress) {
             Assert.DoesNotContain(Marker, error.ToString());
             Assert.Null(error.InnerException);
@@ -81,7 +114,7 @@ public class GraphSafeRetryRegressionTests {
             }
         } else {
             Assert.Contains(Marker, error.ToString());
-            Assert.Contains(Marker, Assert.IsType<GraphApiException>(error).ResponseContent);
+            if (!transport) Assert.Contains(Marker, Assert.IsType<GraphApiException>(error).ResponseContent);
         }
         Assert.DoesNotContain(Marker, Diagnostics(graph));
     }

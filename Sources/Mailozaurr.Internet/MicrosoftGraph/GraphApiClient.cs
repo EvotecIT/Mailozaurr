@@ -129,9 +129,9 @@ public sealed partial class GraphApiClient : IDisposable {
                 }
             }
 #if NET5_0_OR_GREATER
-            string content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            string content = response.Content == null ? string.Empty : await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 #else
-            string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            string content = response.Content == null ? string.Empty : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
             throw new GraphApiException(response.StatusCode, "Graph authentication failed.", content);
         }
