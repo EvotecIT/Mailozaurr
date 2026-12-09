@@ -1,4 +1,5 @@
 using Mailozaurr;
+using System.Net;
 using System.Net.Http;
 
 namespace Mailozaurr.Tests;
@@ -44,16 +45,19 @@ public sealed class ApplicationGraphMailSendHandlerTests {
         Assert.NotNull(result.QueueMessageId);
     }
 
-    [Fact]
-    public async Task HandlerQueuesFailedMessageWhenQueueOnFailureIsEnabled() {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandlerQueuesPreparationFailureButDoesNotQueueUnknownDelivery(bool failOnSubmission) {
+        using var http = new HttpClient(new DraftFailureHandler(failOnSubmission)) {
+            BaseAddress = new Uri("https://graph.microsoft.com/v1.0/")
+        };
         var repository = new FilePendingMessageRepository(new PendingMessageRepositoryOptions {
             DirectoryPath = CreateTemporaryDirectory()
         });
         var handler = new GraphMailSendHandler(
-            new FakeGraphSessionFactory(),
-            pendingMessageRepository: repository,
-            sendAsync: (session, profile, request, message, cancellationToken) =>
-                throw new HttpRequestException("temporary graph failure"));
+            new FakeGraphSessionFactory(http),
+            pendingMessageRepository: repository);
 
         var result = await handler.SendAsync(
             new MailProfile {
@@ -75,8 +79,15 @@ public sealed class ApplicationGraphMailSendHandlerTests {
                 }
             });
 
-        Assert.True(result.Succeeded);
-        Assert.True(result.Queued);
+        Assert.Equal(!failOnSubmission, result.Succeeded);
+        Assert.Equal(!failOnSubmission, result.Queued);
+        Assert.Equal(failOnSubmission, result.DeliveryUnknown);
+        if (failOnSubmission) {
+            Assert.Null(result.QueueMessageId);
+            await using var entries = repository.GetAllAsync(CancellationToken.None).GetAsyncEnumerator();
+            Assert.False(await entries.MoveNextAsync());
+            return;
+        }
         Assert.NotNull(result.QueueMessageId);
         var queued = await repository.GetByMessageIdAsync(result.QueueMessageId!, CancellationToken.None);
         Assert.NotNull(queued);
@@ -130,25 +141,35 @@ public sealed class ApplicationGraphMailSendHandlerTests {
         Assert.True(queued.NextAttemptAt >= scheduledFor.ToUniversalTime().AddSeconds(-1));
     }
 
-    private sealed class FakeGraphSessionFactory : IGraphSessionFactory {
-        public Task<GraphSession> ConnectAsync(MailProfile profile, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new GraphSession(
-                new GraphApiClient(new OAuthCredential {
-                    UserName = profile.DefaultMailbox ?? "me",
-                    AccessToken = "token",
-                    ExpiresOn = DateTimeOffset.MaxValue
-                }),
-                profile.DefaultMailbox ?? "me",
-                new OAuthCredential {
-                    UserName = profile.DefaultMailbox ?? "me",
-                    AccessToken = "token",
-                    ExpiresOn = DateTimeOffset.MaxValue
-                },
+    private sealed class DraftFailureHandler(bool failOnSubmission) : HttpMessageHandler {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+            if (failOnSubmission && request.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)) {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created) {
+                    Content = new StringContent("{\"id\":\"draft\"}")
+                });
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout));
+        }
+    }
+
+    private sealed class FakeGraphSessionFactory(HttpClient? http = null) : IGraphSessionFactory {
+        public Task<GraphSession> ConnectAsync(MailProfile profile, CancellationToken cancellationToken = default) {
+            var userId = profile.DefaultMailbox ?? "me";
+            var credential = new OAuthCredential {
+                UserName = userId,
+                AccessToken = "token",
+                ExpiresOn = DateTimeOffset.MaxValue
+            };
+            return Task.FromResult(new GraphSession(
+                http == null ? new GraphApiClient(credential) : new GraphApiClient(http, credential: credential),
+                userId,
+                credential,
                 new GraphCredential {
                     ClientId = "client-id",
                     DirectoryId = "tenant-id",
                     ClientSecret = "secret"
                 }));
+        }
     }
 
     private static string CreateTemporaryDirectory() {

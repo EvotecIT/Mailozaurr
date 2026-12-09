@@ -8,257 +8,173 @@ using System.Threading;
 namespace Mailozaurr;
 
 public partial class Graph {
-    /// <summary>
-    /// Sends the prepared message via the Graph API.
-    /// </summary>
-    /// <returns>The result of the send operation.</returns>
+    /// <summary>Sends the prepared message via the Graph API.</summary>
     public async Task<GraphSmtpResult> SendMessageAsync(CancellationToken cancellationToken = default) {
+        return await SendWithFallbackAsync(forceDraft: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a message by first creating a draft and then uploading attachments.</summary>
+    public async Task<GraphSmtpResult> SendMessageDraftAsync(CancellationToken cancellationToken = default) {
+        return await SendWithFallbackAsync(forceDraft: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<GraphSmtpResult> SendWithFallbackAsync(bool forceDraft, CancellationToken cancellationToken) {
+        var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
         try {
-            return await SendMessageCoreAsync(cancellationToken).ConfigureAwait(false);
+            var result = await SendMessageCoreAsync(forceDraft, policy, cancellationToken).ConfigureAwait(false);
+            return await TrySmtpFallbackAsync(policy, result, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (SuppressSensitiveDiagnostics) {
             throw SafeSendException(ex);
         } finally {
-            AttachmentDescriptorLifetime.ReleaseStaging(Attachments?.OfType<Mailozaurr.Definitions.AttachmentDescriptor>());
+            ReleaseSendStaging();
         }
     }
 
-    private async Task<GraphSmtpResult> SendMessageCoreAsync(CancellationToken cancellationToken) {
-        var operationStopwatch = StartOperationTimer();
-        // create message
-        CreateMessage();
-        if (DryRun) {
-            LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping Graph send.");
-            return new GraphSmtpResult(false, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, operationStopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
-        }
-        if (IsLargerAttachment) {
-            LogCollector.LogVerbose("Send-EmailMessage - Serialized attachment payload exceeds the Graph simple-send limit; using a draft upload session.");
-            return await SendMessageDraftAsync(messagePrepared: true, cancellationToken);
-        }
-        LogCollector.LogVerbose("Send-EmailMessage - Sending email via Graph API");
-        // Create the request URI outside the loop.
-        var requestUri = MicrosoftGraphUtils.BuildGraphUri(
-            GraphEndpoint.V1,
-            MicrosoftGraphUtils.BuildGraphPath(
-                "users",
-                MessageContainer.Message.From!.Email.Address,
-                "sendMail"));
-
+    /// <summary>
+    /// Runs any eligible fallback factory on the caller's thread, where script-backed delegates can access their runspace.
+    /// </summary>
+    internal GraphSmtpResult SendMessageOnCallingThread(CancellationToken cancellationToken = default) {
         var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
-        if (policy != null && policy.MaxConcurrency > 0) {
+        try {
+            var result = Task.Run(() => SendMessageCoreAsync(forceDraft: false, policy, cancellationToken)).GetAwaiter().GetResult();
+            var smtp = CreateSmtpFallback(policy, result, cancellationToken);
+            return smtp == null ? result : Task.Run(() => SendSmtpFallbackAsync(smtp, result, cancellationToken)).GetAwaiter().GetResult();
+        } catch (Exception ex) when (SuppressSensitiveDiagnostics) {
+            throw SafeSendException(ex);
+        } finally {
+            ReleaseSendStaging();
+        }
+    }
+
+    private void ReleaseSendStaging() =>
+        AttachmentDescriptorLifetime.ReleaseStaging(Attachments?.OfType<AttachmentDescriptor>());
+
+    private async Task<GraphSmtpResult> SendMessageCoreAsync(bool forceDraft, GraphSendPolicy? policy, CancellationToken cancellationToken) {
+        var stopwatch = StartOperationTimer();
+        if (DryRun || !forceDraft) {
+            CreateMessage();
+        }
+        if (DryRun) {
+            return GraphDryRunResult(stopwatch);
+        }
+        if (policy?.MaxConcurrency > 0) {
             MicrosoftGraphUtils.MaxConcurrentRequests = policy.MaxConcurrency;
         }
-
-        var policyDraft = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
-        if (policyDraft != null && policyDraft.MaxConcurrency > 0) {
-            MicrosoftGraphUtils.MaxConcurrentRequests = policyDraft.MaxConcurrency;
+        if (forceDraft || IsLargerAttachment) {
+            return await SendPreparedDraftAsync(!forceDraft, policy, stopwatch, cancellationToken).ConfigureAwait(false);
         }
 
-        int attempts = 0;
-        Exception? lastException = null;
-        do {
-            try {
-                using var request = new HttpRequestMessage(HttpMethod.Post, requestUri) {
-                    Content = new StringContent(MessageJson, Encoding.UTF8, "application/json")
-                };
-                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(TokenType, AccessToken);
-
-                await WaitForConcurrencyAsync(operationStopwatch, cancellationToken);
-                try {
-                    AttachmentDescriptorLifetime.MarkSendAttempted(
-                        Attachments?.OfType<Mailozaurr.Definitions.AttachmentDescriptor>());
-                    using var response = await _client.SendAsync(request, cancellationToken);
-                    var content = await response.Content.ReadAsStringAsync();
-                    if (response.IsSuccessStatusCode) {
-                        var okResult = new GraphSmtpResult(true, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, operationStopwatch.Elapsed, response.StatusCode.ToString(), "");
-                        await PostGraphWebhookAsync(okResult, cancellationToken);
-                        return okResult;
-                    }
-                    var errorMessage = FormatGraphSendError(response.StatusCode, content);
-                    var retryAfter = ParseRetryAfter(response);
-                    throw new GraphApiException(response.StatusCode, errorMessage, content, retryAfter);
-                } finally {
-                    MicrosoftGraphUtils.ConcurrencySemaphore.Release();
-                }
-            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-                throw;
-            } catch (TaskCanceledException ex) {
-                lastException = ex;
-                LogGraphFailure("Send-EmailMessage - Sending via Graph API cancelled", ex);
-                var maxRetries = policy?.MaxRetries ?? RetryCount;
-                var shouldRetry = (policy?.RetryOnTransient ?? true) ? GraphRetryHelper.IsTransient(ex) : RetryAlways;
-                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries) {
-                    var failResult = CreateGraphFailureResult(operationStopwatch, ex);
-                    await PostGraphWebhookAsync(failResult, cancellationToken);
-                    return await TrySmtpFallbackAsync(policy, failResult, ex, cancellationToken);
-                }
-                await DelayWithBackoffAsync(policy, attempts, null, ex, cancellationToken);
-            } catch (Exception ex) {
-                lastException = ex;
-                LogGraphFailure("Send-EmailMessage - Error during sending using Graph API", ex);
-                var maxRetries = policy?.MaxRetries ?? RetryCount;
-                var shouldRetry = (policy?.RetryOnTransient ?? true) ? GraphRetryHelper.IsTransient(ex) : RetryAlways;
-                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries) {
-                    if (ErrorAction == ActionPreference.Stop) {
-                        throw;
-                    }
-                    var failResult = CreateGraphFailureResult(operationStopwatch, ex);
-                    await PostGraphWebhookAsync(failResult, cancellationToken);
-                    return await TrySmtpFallbackAsync(policy, failResult, ex, cancellationToken);
-                }
-                var retryAfter = (ex as GraphApiException)?.RetryAfter;
-                await DelayWithBackoffAsync(policy, attempts, retryAfter, ex, cancellationToken);
-            }
-            attempts++;
-        } while (attempts <= (policy?.MaxRetries ?? RetryCount));
-
-        var finalResult = CreateGraphFailureResult(operationStopwatch, lastException);
-        await PostGraphWebhookAsync(finalResult, cancellationToken);
-        return await TrySmtpFallbackAsync(policy, finalResult, lastException, cancellationToken);
+        LogCollector.LogVerbose("Send-EmailMessage - Sending email via Graph API");
+        var uri = MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1,
+            MicrosoftGraphUtils.BuildGraphPath("users", MessageContainer.Message.From!.Email.Address, "sendMail"));
+        return await SubmitMessageAsync(uri, MessageJson, policy, stopwatch, throwOnFailure: false, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Sends a message by first creating a draft and then uploading attachments.
-    /// </summary>
-    /// <returns>The result of the send operation.</returns>
-    public async Task<GraphSmtpResult> SendMessageDraftAsync(CancellationToken cancellationToken = default) {
+    private async Task<GraphSmtpResult> SendPreparedDraftAsync(bool messagePrepared, GraphSendPolicy? policy,
+        Stopwatch stopwatch, CancellationToken cancellationToken) {
+        GraphMessage draft;
         try {
-            return await SendMessageDraftAsync(messagePrepared: false, cancellationToken).ConfigureAwait(false);
-        } catch (Exception ex) when (SuppressSensitiveDiagnostics) {
-            throw SafeSendException(ex);
-        } finally {
-            AttachmentDescriptorLifetime.ReleaseStaging(Attachments?.OfType<Mailozaurr.Definitions.AttachmentDescriptor>());
-        }
-    }
-
-    private async Task<GraphSmtpResult> SendMessageDraftAsync(bool messagePrepared, CancellationToken cancellationToken) {
-        var operationStopwatch = StartOperationTimer();
-        if (DryRun) {
-            if (!messagePrepared) {
-                CreateMessage();
-            }
-            LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping Graph draft send.");
-            return new GraphSmtpResult(false, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, operationStopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
-        }
-        var policyDraft = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
-        if (policyDraft != null && policyDraft.MaxConcurrency > 0) {
-            MicrosoftGraphUtils.MaxConcurrentRequests = policyDraft.MaxConcurrency;
-        }
-
-        GraphMessage draftMessage;
-        try {
-            draftMessage = await CreateDraftMessageAsync(messagePrepared, cancellationToken);
-            await UploadAttachmentsAsync(draftMessage, cancellationToken);
+            draft = await CreateDraftMessageAsync(messagePrepared, cancellationToken).ConfigureAwait(false);
+            await UploadAttachmentsAsync(draft, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
         } catch (Exception ex) {
             LogGraphFailure("Send-EmailMessage - Error while creating the Graph draft or adding attachments", ex);
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            var failResult = CreateGraphFailureResult(operationStopwatch, ex);
-            await PostGraphWebhookAsync(failResult, cancellationToken);
-            return await TrySmtpFallbackAsync(policyDraft, failResult, ex, cancellationToken);
+            if (ErrorAction == ActionPreference.Stop) throw;
+            var failure = CreateGraphFailureResult(stopwatch, ex);
+            failure.DeliveryRejected = true;
+            await PostGraphWebhookAsync(failure, cancellationToken).ConfigureAwait(false);
+            return failure;
         }
 
-        int attempts = 0;
-        Exception? lastException = null;
-        do {
-            try {
-                return await SendDraftMessageCoreAsync(draftMessage, cancellationToken);
-            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-                throw;
-            } catch (TaskCanceledException ex) {
-                lastException = ex;
-                LogGraphFailure("Send-EmailMessage - Sending draft via Graph API cancelled", ex);
-                var maxRetries = policyDraft?.MaxRetries ?? RetryCount;
-                var shouldRetry = (policyDraft?.RetryOnTransient ?? true) ? GraphRetryHelper.IsTransient(ex) : RetryAlways;
-                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries) {
-                    var failResult = CreateGraphFailureResult(operationStopwatch, ex);
-                    await PostGraphWebhookAsync(failResult, cancellationToken);
-                    return await TrySmtpFallbackAsync(policyDraft, failResult, ex, cancellationToken);
-                }
-                await DelayWithBackoffAsync(policyDraft, attempts, null, ex, cancellationToken);
-            } catch (Exception ex) {
-                lastException = ex;
-                LogGraphFailure("Send-EmailMessage - Error during sending using Graph API", ex);
-                var maxRetries = policyDraft?.MaxRetries ?? RetryCount;
-                var shouldRetry = (policyDraft?.RetryOnTransient ?? true) ? GraphRetryHelper.IsTransient(ex) : RetryAlways;
-                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries) {
-                    if (ErrorAction == ActionPreference.Stop) {
-                        throw;
-                    }
-                    var failResult = CreateGraphFailureResult(operationStopwatch, ex);
-                    await PostGraphWebhookAsync(failResult, cancellationToken);
-                    return await TrySmtpFallbackAsync(policyDraft, failResult, ex, cancellationToken);
-                }
-                var ra = (ex as GraphApiException)?.RetryAfter;
-                await DelayWithBackoffAsync(policyDraft, attempts, ra, ex, cancellationToken);
-            }
-            attempts++;
-        } while (attempts <= (policyDraft?.MaxRetries ?? RetryCount));
-
-        var finalResult = CreateGraphFailureResult(operationStopwatch, lastException);
-        await PostGraphWebhookAsync(finalResult, cancellationToken);
-        return await TrySmtpFallbackAsync(policyDraft, finalResult, lastException, cancellationToken);
+        return await SubmitMessageAsync(DraftSendUri(draft), null, policy, stopwatch, throwOnFailure: false, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Sends a previously created draft message.
-    /// </summary>
+    /// <summary>Sends a previously created draft message.</summary>
     /// <param name="draftMessage">The draft message to send.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>The result of the send operation.</returns>
     public async Task<GraphSmtpResult> SendDraftMessage(GraphMessage draftMessage, CancellationToken cancellationToken = default) {
+        var stopwatch = StartOperationTimer();
+        if (DryRun) return GraphDryRunResult(stopwatch);
+
         try {
-            return await SendDraftMessageCoreAsync(draftMessage, cancellationToken).ConfigureAwait(false);
+            return await SubmitMessageAsync(DraftSendUri(draftMessage), null, null, stopwatch, throwOnFailure: true, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (SuppressSensitiveDiagnostics) {
             throw SafeSendException(ex);
         }
     }
 
-    private async Task<GraphSmtpResult> SendDraftMessageCoreAsync(GraphMessage draftMessage, CancellationToken cancellationToken) {
-        var operationStopwatch = StartOperationTimer();
-        if (DryRun) {
-            LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping Graph draft send.");
-            return new GraphSmtpResult(false, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, operationStopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
+    private string DraftSendUri(GraphMessage draft) => MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1,
+        MicrosoftGraphUtils.BuildGraphPath("users", MessageContainer.Message.From!.Email.Address, "messages", draft.Id!, "send"));
+
+    private GraphSmtpResult GraphDryRunResult(Stopwatch stopwatch) {
+        LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping Graph send.");
+        return new GraphSmtpResult(false, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, stopwatch.Elapsed,
+            string.Empty, "Email not sent (WhatIf)");
+    }
+
+    private async Task<GraphSmtpResult> SubmitMessageAsync(string uri, string? json, GraphSendPolicy? policy,
+        Stopwatch stopwatch, bool throwOnFailure, CancellationToken cancellationToken) {
+        var maxRetries = throwOnFailure ? 0 : policy?.MaxRetries ?? RetryCount;
+        GraphSmtpResult result;
+        for (int attempt = 0; ; attempt++) {
+            using var request = new HttpRequestMessage(HttpMethod.Post, uri);
+            if (json != null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            request.Headers.Authorization = new AuthenticationHeaderValue(TokenType, AccessToken);
+
+            try {
+                result = await SubmitMessageOnceAsync(request, json != null, stopwatch, cancellationToken).ConfigureAwait(false);
+                break;
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+                throw;
+            } catch (Exception ex) {
+                LogGraphFailure("Send-EmailMessage - Error during sending using Graph API", ex);
+                bool rejected = GraphRetryHelper.IsUnsubmittedSend(ex);
+                bool retryable = rejected && GraphRetryHelper.IsRetryableSendRejection(ex);
+                if (rejected && attempt < maxRetries && (RetryAlways || (retryable && (policy?.RetryOnTransient ?? true)))) {
+                    await DelayWithBackoffAsync(policy, attempt, (ex as GraphApiException)?.RetryAfter, ex, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                result = CreateGraphFailureResult(stopwatch, ex);
+                result.DeliveryRejected = rejected;
+                result.DeliveryUnknown = !rejected;
+                result.IsTransient = retryable;
+                if (result.DeliveryUnknown) {
+                    result.Error = string.IsNullOrWhiteSpace(result.Error)
+                        ? GraphDeliveryUnknownException.Guidance
+                        : $"{GraphDeliveryUnknownException.Guidance} {result.Error}";
+                }
+                if (throwOnFailure || ErrorAction == ActionPreference.Stop) {
+                    if (throwOnFailure) await PostGraphWebhookAsync(result, cancellationToken).ConfigureAwait(false);
+                    if (!rejected) throw new GraphDeliveryUnknownException(ex);
+                    throw;
+                }
+                break;
+            }
         }
-        // Send the draft message
-        var sendRequestUri = MicrosoftGraphUtils.BuildGraphUri(
-            GraphEndpoint.V1,
-            MicrosoftGraphUtils.BuildGraphPath(
-                "users",
-                MessageContainer.Message.From!.Email.Address,
-                "messages",
-                draftMessage.Id!,
-                "send"));
-        using var sendRequest = new HttpRequestMessage(HttpMethod.Post, sendRequestUri);
 
-        // Add the authorization header
-        sendRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(TokenType, AccessToken);
+        await PostGraphWebhookAsync(result, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
 
-        // Send the HTTP request for sending the draft message
-        await WaitForConcurrencyAsync(operationStopwatch, cancellationToken);
+    private async Task<GraphSmtpResult> SubmitMessageOnceAsync(HttpRequestMessage request, bool hasMessageBody,
+        Stopwatch stopwatch, CancellationToken cancellationToken) {
+        await WaitForConcurrencyAsync(stopwatch, cancellationToken).ConfigureAwait(false);
         try {
-            using var sendResponse = await _client.SendAsync(sendRequest, cancellationToken);
-
-            // If the status code indicates success, return a successful result
-            if (sendResponse.IsSuccessStatusCode) {
-                var okResult = new GraphSmtpResult(true, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, operationStopwatch.Elapsed, sendResponse.StatusCode.ToString(), "");
-                await PostGraphWebhookAsync(okResult, cancellationToken);
-                return okResult;
+            if (hasMessageBody) {
+                AttachmentDescriptorLifetime.MarkSendAttempted(Attachments?.OfType<AttachmentDescriptor>());
+            }
+            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode) {
+                return new GraphSmtpResult(true, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, stopwatch.Elapsed,
+                    response.StatusCode.ToString(), string.Empty) { DeliveryAccepted = true };
             }
 
-            // If the status code indicates an error, throw an exception with the content
-            var sendContent = await sendResponse.Content.ReadAsStringAsync();
-            var sendErrorMessage = FormatGraphSendError(sendResponse.StatusCode, sendContent);
-            var retryAfter = ParseRetryAfter(sendResponse);
-            throw new GraphApiException(sendResponse.StatusCode, sendErrorMessage, sendContent, retryAfter);
-        } catch (GraphApiException ex) {
-            LogGraphFailure("Send-EmailMessage - Error during sending using Graph API", ex);
-            var failResult = CreateGraphFailureResult(operationStopwatch, ex.Message,
-                ex.ResponseContent, ex.ResponseContent, ex.StatusCode);
-            await PostGraphWebhookAsync(failResult, cancellationToken);
-            throw;
+            var content = await GraphRetryHelper.ReadSendErrorContentAsync(response, _client.Timeout, cancellationToken).ConfigureAwait(false);
+            throw new GraphApiException(response.StatusCode, FormatGraphSendError(response.StatusCode, content),
+                content, ParseRetryAfter(response));
         } finally {
             MicrosoftGraphUtils.ConcurrencySemaphore.Release();
         }
@@ -308,17 +224,32 @@ public partial class Graph {
                     return connection;
                 }
             }
-            return await SendMessageDraftAsync(messagePrepared: true, cancellationToken);
+            var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
+            if (policy?.MaxConcurrency > 0) MicrosoftGraphUtils.MaxConcurrentRequests = policy.MaxConcurrency;
+            var result = await SendPreparedDraftAsync(messagePrepared: true, policy, operationStopwatch, cancellationToken).ConfigureAwait(false);
+            return await TrySmtpFallbackAsync(policy, result, cancellationToken).ConfigureAwait(false);
         }
-        AttachmentDescriptorLifetime.MarkSendAttempted(
-            Attachments?.OfType<Mailozaurr.Definitions.AttachmentDescriptor>());
-        var results = await MicrosoftGraphUtils.SendBatchAsync(credential, new[] { request }, cancellationToken);
-        var response = results.FirstOrDefault();
+        AttachmentDescriptorLifetime.MarkSendAttempted(Attachments?.OfType<AttachmentDescriptor>());
+        var token = await MicrosoftGraphUtils.ConnectO365GraphAsync(credential, credential.DirectoryId,
+            "https://graph.microsoft.com", cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<GraphBatchResult> results;
+        try {
+            results = await MicrosoftGraphUtils.SendAuthorizedBatchAsync(token, new[] { request }, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested && !GraphRetryHelper.IsUnsubmittedSend(ex)) {
+            throw new GraphDeliveryUnknownException(ex);
+        }
+        var response = results.FirstOrDefault(item => item.Id == request.Id);
         var success = response != null && response.Status >= 200 && response.Status < 300;
         if (!success) {
-            return CreateGraphFailureResult(operationStopwatch, response?.Body.ToString(),
+            var failure = CreateGraphFailureResult(operationStopwatch, response?.Body.ToString(),
                 response?.Status.ToString() ?? string.Empty, response?.Body.ToString(),
                 response == null ? null : (HttpStatusCode?)response.Status);
+            failure.DeliveryRejected = response != null && GraphRetryHelper.IsSendRejection((HttpStatusCode)response.Status);
+            failure.DeliveryUnknown = !failure.DeliveryRejected;
+            if (failure.DeliveryUnknown) {
+                failure.Error = $"{GraphDeliveryUnknownException.Guidance} {failure.Error}".TrimEnd();
+            }
+            return failure;
         }
         return new GraphSmtpResult(
             true,
@@ -329,7 +260,7 @@ public partial class Graph {
             0,
             operationStopwatch.Elapsed,
             response?.Status.ToString() ?? string.Empty,
-            string.Empty);
+            string.Empty) { DeliveryAccepted = true };
     }
 
     private GraphSmtpResult CreateGraphFailureResult(Stopwatch operationStopwatch,
@@ -505,6 +436,12 @@ public partial class Graph {
         return CreatePreparedDraft();
     }
 
-    private Task PostGraphWebhookAsync(GraphSmtpResult result, CancellationToken cancellationToken) =>
-        Helpers.PostWebhookAsync(WebhookUrl, result, GraphJsonContext.Default.GraphSmtpResult, cancellationToken);
+    private async Task PostGraphWebhookAsync(GraphSmtpResult result, CancellationToken cancellationToken) {
+        try {
+            await Helpers.PostWebhookAsync(WebhookUrl, result, GraphJsonContext.Default.GraphSmtpResult, cancellationToken,
+                throwOnFailure: true).ConfigureAwait(false);
+        } catch (Exception ex) {
+            result.PostSendErrors.Add(SuppressSensitiveDiagnostics ? "Webhook notification failed." : $"Webhook notification failed: {ex.Message}");
+        }
+    }
 }

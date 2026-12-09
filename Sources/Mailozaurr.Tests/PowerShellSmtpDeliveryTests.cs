@@ -6,6 +6,120 @@ namespace Mailozaurr.Tests;
 
 [Collection("GraphCollection")]
 public sealed class PowerShellSmtpDeliveryTests {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task GraphHost_UsesScriptblockFallbackOnlyAfterConfirmedRejection(bool dropAfterData, bool suppressDiagnostics) {
+        await using var smtp = new LoopbackSmtpServer(dropAfterData: dropAfterData);
+        RunCommand($$"""
+            $source = @'
+            using System.IO;
+            using System.Net;
+            using System.Net.Http;
+            using System.Reflection;
+            using System.Threading;
+            using System.Threading.Tasks;
+
+            #if CORE
+            public sealed class GraphFixtureLoadContext : System.Runtime.Loader.AssemblyLoadContext {
+                private readonly string directory;
+
+                public GraphFixtureLoadContext(string directory) { this.directory = directory; }
+
+                protected override Assembly Load(AssemblyName name) {
+                    if (name.Name == "System.Management.Automation") return null;
+                    string path = Path.Combine(directory, name.Name + ".dll");
+                    return File.Exists(path) ? LoadFromAssemblyPath(path) : null;
+                }
+            }
+            #endif
+
+            public sealed class DelayedGraphSendResponse : HttpMessageHandler {
+                public int Status;
+                public int Sends;
+
+                protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
+                    if (request.Method != HttpMethod.Post || !request.RequestUri.AbsolutePath.EndsWith("/sendMail")) {
+                        throw new System.InvalidOperationException("Unexpected Graph request");
+                    }
+                    Sends++;
+                    await Task.Delay(20, token).ConfigureAwait(false);
+                    return new HttpResponseMessage((HttpStatusCode)Status);
+                }
+            }
+            '@
+            $graphPath = '{{Quote(typeof(Graph).Assembly.Location)}}'
+            if ($PSEdition -eq 'Core') {
+                # Use one module context for Graph, Internet, and their bundled JSON dependency.
+                Add-Type -TypeDefinition $source -CompilerOptions '/define:CORE'
+                $context = [GraphFixtureLoadContext]::new((Split-Path -Parent $graphPath))
+                $graphAssembly = $context.LoadFromAssemblyPath($graphPath)
+                $internetAssembly = $context.LoadFromAssemblyPath('{{Quote(typeof(Smtp).Assembly.Location)}}')
+            } else {
+                Import-Module '{{Quote(typeof(CmdletSendEmailMessage).Assembly.Location)}}'
+                Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.Net.Http.dll'
+                $graphAssembly = [Reflection.Assembly]::LoadFrom($graphPath)
+                $internetAssembly = [Mailozaurr.Smtp].Assembly
+            }
+            $graphType = $graphAssembly.GetType('Mailozaurr.Graph', $true)
+            $policyType = $graphAssembly.GetType('Mailozaurr.GraphSendPolicy', $true)
+            $optionsType = $graphAssembly.GetType('Mailozaurr.MailozaurrOptions', $true)
+            $smtpType = $internetAssembly.GetType('Mailozaurr.Smtp', $true)
+            $script:factoryCalls = 0
+            $optionsType::SmtpFallbackFactory = {
+                param($graph)
+                $script:factoryCalls++
+                if ($graph.Subject -ne 'Graph fallback proof') { throw 'Unexpected Graph message' }
+                $fallback = $smtpType::new()
+                $fallback.ErrorAction = 'Stop'
+                $null = $fallback.Connect('127.0.0.1', {{smtp.Port}}, 'None')
+                $fallback
+            }
+            $method = $graphType.GetMethod('SendMessageOnCallingThread', [Reflection.BindingFlags]'Instance,NonPublic')
+            try {
+                foreach ($status in 202, 504, 400) {
+                    $http = [DelayedGraphSendResponse]::new()
+                    $http.Status = $status
+                    $graph = $graphType::new($http)
+                    try {
+                        $graph.From = 'from@example.test'
+                        $graph.To = @('to@example.test')
+                        $graph.Subject = 'Graph fallback proof'
+                        $graph.HTML = 'Graph fallback body'
+                        $graph.AccessToken = 'synthetic'
+                        $graph.TokenType = 'Bearer'
+                        $graph.SuppressSensitiveDiagnostics = {{(suppressDiagnostics ? "$true" : "$false")}}
+                        $policy = $policyType::new()
+                        $policy.EnableSmtpFallback = $true
+                        $policy.BaseDelayMs = 0
+                        $policy.JitterMs = 0
+                        $null = $graph.WithSendPolicy($policy)
+                        $result = $method.Invoke($graph, @([Threading.CancellationToken]::None))
+                        if ($http.Sends -ne 1) { throw "Unexpected Graph send count for HTTP $status" }
+                        if ($status -eq 504) {
+                            if (-not $result.DeliveryUnknown -or $result.Status -or $script:factoryCalls) { throw 'Unknown delivery was retried' }
+                        } elseif ($status -eq 202) {
+                            if (-not $result.Status -or $script:factoryCalls) { throw 'Accepted Graph send invoked fallback' }
+                        } elseif ($script:factoryCalls -ne 1 -or $result.Server -ne '127.0.0.1') {
+                            throw 'Rejected Graph send did not use SMTP'
+                        } elseif ($result.DeliveryUnknown -ne {{(dropAfterData ? "$true" : "$false")}} -or $result.DeliveryAccepted -eq $result.DeliveryUnknown) {
+                            throw "Unexpected SMTP fallback outcome. $($result.Error)"
+                        }
+                    } finally {
+                        $graph.Dispose()
+                    }
+                }
+            } finally {
+                $optionsType::SmtpFallbackFactory = $null
+            }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """, importModule: false);
+        Assert.Equal(1, smtp.Connections);
+        Assert.Equal(1, smtp.ContentSubmissions);
+        Assert.Equal(dropAfterData ? 0 : 1, smtp.Accepted);
+    }
+
     [Fact]
     public async Task Command_BindsTypedServerListAndWhatIfOpensNoConnections() {
         await using var first = new LoopbackSmtpServer();
@@ -132,9 +246,9 @@ public sealed class PowerShellSmtpDeliveryTests {
 
     private static string Quote(string value) => value.Replace("'", "''");
 
-    private static void RunCommand(string body) {
+    private static void RunCommand(string body, bool importModule = true) {
         string assembly = typeof(CmdletSendEmailMessage).Assembly.Location;
-        string script = $"$ErrorActionPreference = 'Stop'; Import-Module '{Quote(assembly)}'; " + body;
+        string script = "$ErrorActionPreference = 'Stop'; " + (importModule ? $"Import-Module '{Quote(assembly)}'; " : string.Empty) + body;
 #if NETFRAMEWORK
         const string executable = "powershell.exe";
 #else

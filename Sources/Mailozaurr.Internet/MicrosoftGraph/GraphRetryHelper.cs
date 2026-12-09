@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 
 namespace Mailozaurr;
 
@@ -17,6 +18,49 @@ internal static class GraphRetryHelper {
         "TooManyRequests",
         "Throttled"
     };
+
+    // A final send POST can have reached Exchange even if a gateway or client lost its response.
+    internal static bool IsSendRejection(HttpStatusCode status) =>
+        (int)status is >= 400 and < 500 && (int)status != StatusRequestTimeout;
+
+    internal static bool IsUnsubmittedSend(Exception exception) {
+        if (exception is GraphApiException response) return IsSendRejection(response.StatusCode);
+        if (exception is not HttpRequestException request) return false;
+#if NET8_0_OR_GREATER
+        if (request.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.SecureConnectionError) return true;
+#endif
+        return request.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound or SocketError.TryAgain }
+            or WebException { Status: WebExceptionStatus.NameResolutionFailure or WebExceptionStatus.ProxyNameResolutionFailure
+                or WebExceptionStatus.TrustFailure or WebExceptionStatus.SecureChannelFailure };
+    }
+
+    internal static bool IsRetryableSendRejection(Exception exception) => exception is GraphApiException response
+        ? (int)response.StatusCode == StatusTooManyRequests
+        : IsUnsubmittedSend(exception);
+
+    // Error details are optional once the server's status is known. Bound the
+    // read independently because HttpClient stops timing out at response headers.
+    internal static async Task<string> ReadSendErrorContentAsync(HttpResponseMessage response,
+        TimeSpan timeout, CancellationToken cancellationToken) {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
+        try {
+            var read = ProviderResponseParser.ReadContentAsync(response, deadline.Token);
+#if NET5_0_OR_GREATER
+            return await read.WaitAsync(deadline.Token).ConfigureAwait(false);
+#else
+            var canceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = deadline.Token.Register(() => canceled.TrySetResult(true));
+            if (await Task.WhenAny(read, canceled.Task).ConfigureAwait(false) == read)
+                return await read.ConfigureAwait(false);
+            _ = read.ContinueWith(task => _ = task.Exception, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return string.Empty;
+#endif
+        } catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or InvalidOperationException) {
+            return string.Empty;
+        }
+    }
 
     internal static bool IsThrottled(Exception ex) {
         if (ex is GraphApiException gex) {

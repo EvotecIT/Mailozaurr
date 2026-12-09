@@ -161,15 +161,15 @@ public sealed class PendingMessageProcessor {
 
                 try {
                     var sender = senderFactory.GetSender(leasedRecord);
-                    if (leasedRecord.Provider == EmailProvider.None) {
-                        // Persist the hold before SMTP can submit DATA. A crash or a later
+                    if (leasedRecord.Provider is EmailProvider.None or EmailProvider.Graph) {
+                        // Persist the hold before submission. A crash or a later
                         // storage failure must not turn an unconfirmed send into a retry.
                         leasedRecord.DeliveryUnknownAt = clock();
                         await SaveOwnedAsync(leasedRecord, leaseId, deliveryToken).ConfigureAwait(false);
                     }
                     await sender.SendAsync(leasedRecord, deliveryToken).ConfigureAwait(false);
                     stopwatch.Stop();
-                } catch (SmtpDeliveryUnknownException ex) {
+                } catch (Exception ex) when (ex is SmtpDeliveryUnknownException or MailDeliveryUnknownException) {
                     stopwatch.Stop();
                     leasedRecord.DeliveryUnknownAt = clock();
                     leasedRecord.ProcessingLeaseUntil = null;
@@ -177,7 +177,7 @@ public sealed class PendingMessageProcessor {
                     await SaveOwnedAsync(leasedRecord, leaseId, CancellationToken.None).ConfigureAwait(false);
                     cancellationLeaseReleased = true;
                     observer.MessageFailed(leasedRecord, attempt, ex, stopwatch.Elapsed, willRetry: false, retryDelay: null);
-                    WriteTerminalWarning($"SMTP delivery of {leasedRecord.MessageId} is unknown; automatic retries are suspended pending reconciliation.");
+                    WriteTerminalWarning($"Delivery of {leasedRecord.MessageId} is unknown; automatic retries are suspended pending reconciliation.");
                     cancellationToken.ThrowIfCancellationRequested();
                     return;
                 } catch (ProcessingLeaseLostException) {

@@ -75,6 +75,15 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
             };
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
+        } catch (MailDeliveryUnknownException ex) {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new SendResult {
+                ProfileId = profile.Id,
+                ProfileKind = profile.Kind,
+                DeliveryUnknown = true,
+                Code = "delivery_unconfirmed",
+                Message = ex.Message
+            };
         } catch (Exception ex) when (request.QueueOnFailure && _pendingMessageRepository != null) {
             var queued = await QueueMessageAsync(profile, session, message, null, cancellationToken).ConfigureAwait(false);
             return new SendResult {

@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -38,23 +39,96 @@ public class GraphSafeRetryRegressionTests {
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SendDraft_TransientTransportFailure_HonorsMaxRetries(bool exhaust) {
+    [InlineData(false, 504)]
+    [InlineData(true, 504)]
+    [InlineData(false, 408)]
+    [InlineData(false, 503)]
+    [InlineData(true, null)]
+    [InlineData(false, null)]
+    [InlineData(false, 0)]
+    public async Task FinalSend_UnknownDelivery_DoesNotRetryOrFallBack(bool draft, int? statusCode) {
         int sends = 0;
+        int fallbackCalls = 0;
         using var handler = new Handler((request, _) => {
-            if (!request.RequestUri!.AbsolutePath.EndsWith("/send", StringComparison.Ordinal)) {
+            if (draft && !request.RequestUri!.AbsolutePath.EndsWith("/send", StringComparison.Ordinal)) {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft\"}") });
             }
-            if (++sends < 3 || exhaust) throw new HttpRequestException(Marker);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted));
+            sends++;
+            if (!statusCode.HasValue) throw new HttpRequestException(Marker);
+            if (statusCode == 0) throw new TaskCanceledException(Marker);
+            return Task.FromResult(new HttpResponseMessage((HttpStatusCode)statusCode.Value));
         });
         using var graph = Session(handler, true);
-        graph.WithSendPolicy(new GraphSendPolicy { MaxConcurrency = 0, MaxRetries = 2, BaseDelayMs = 0, JitterMs = 0 });
-        GraphSmtpResult result = await graph.SendMessageDraftAsync();
-        Assert.Equal(!exhaust, result.Status);
-        Assert.Equal(3, sends);
+        graph.RetryAlways = true;
+        graph.WithSendPolicy(new GraphSendPolicy { MaxConcurrency = 0, MaxRetries = 2, BaseDelayMs = 0, JitterMs = 0, EnableSmtpFallback = true });
+        graph.WithSmtpFallback(() => {
+            fallbackCalls++;
+            return new Smtp { DryRun = true };
+        });
+        GraphSmtpResult result = draft ? await graph.SendMessageDraftAsync() : await graph.SendMessageAsync();
+        Assert.Equal(1, sends);
+        Assert.Equal(0, fallbackCalls);
+        Assert.False(result.Status);
+        Assert.True(result.DeliveryUnknown);
+        Assert.Contains("message trace", result.Error);
         Assert.DoesNotContain(Marker, Diagnostics(graph, result));
+    }
+
+    [Theory]
+    [InlineData(0, 1, false)]
+    [InlineData(1, 2, true)]
+    public async Task Send_ThrottledSubmission_RespectsRetryBudget(int maxRetries, int expectedPosts, bool accepted) {
+        int sends = 0;
+        using var graph = Session(new Handler((_, _) => Task.FromResult(++sends == 1
+            ? new HttpResponseMessage((HttpStatusCode)429) { Content = new BrokenResponseContent() }
+            : new HttpResponseMessage(HttpStatusCode.Accepted))), false);
+        graph.WithSendPolicy(new GraphSendPolicy { MaxRetries = maxRetries, BaseDelayMs = 0, JitterMs = 0 });
+
+        var result = await graph.SendMessageAsync();
+
+        Assert.Equal(expectedPosts, sends);
+        Assert.Equal(accepted, result.DeliveryAccepted);
+        Assert.False(result.DeliveryUnknown);
+    }
+
+    [Theory]
+    [InlineData(429, false)]
+    [InlineData(401, true)]
+    public async Task SendDraft_WhenReadingErrorOrRefreshingFails_PreservesRejection(int status, bool refreshFails) {
+        int requests = 0;
+        var refreshError = new InvalidOperationException(Marker);
+        using var client = new HttpClient(new Handler((request, _) => {
+            Assert.EndsWith("/me/messages/draft/send", request.RequestUri!.AbsolutePath);
+            requests++;
+            var response = new HttpResponseMessage((HttpStatusCode)status) { Content = new BrokenResponseContent() };
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(4));
+            return Task.FromResult(response);
+        }));
+        using var graph = new GraphApiClient(client, refreshToken: refreshFails ? _ => throw refreshError : null);
+
+        var failure = await Assert.ThrowsAsync<GraphApiException>(() => graph.SendDraftMessageAsync("draft"));
+
+        Assert.Equal(1, requests);
+        Assert.Equal((HttpStatusCode)status, failure.StatusCode);
+        Assert.Empty(failure.ResponseContent);
+        Assert.Equal(TimeSpan.FromSeconds(4), failure.RetryAfter);
+        Assert.Same(refreshFails ? refreshError : null, failure.InnerException);
+    }
+
+    [Fact]
+    public async Task ExistingDraft_RejectedSend_NotifiesWebhookBeforeThrowing() {
+        using var graph = Session(new Handler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest))), false);
+        graph.CreateMessage();
+        using var webhook = new RecordingWebhook();
+        graph.WebhookUrl = "https://webhook.example.test/result";
+
+        var failure = await Assert.ThrowsAsync<GraphApiException>(() => graph.SendDraftMessage(new GraphMessage { Id = "draft" }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, failure.StatusCode);
+        using var payload = JsonDocument.Parse(Assert.Single(webhook.Payloads));
+        Assert.False(payload.RootElement.GetProperty("Status").GetBoolean());
+        Assert.False(payload.RootElement.GetProperty("DeliveryUnknown").GetBoolean());
     }
 
     [Theory]
@@ -72,6 +146,7 @@ public class GraphSafeRetryRegressionTests {
         graph.Authenticate(new NetworkCredential("client@tenant", "synthetic-secret"));
         http.SeedToken(Credential());
         Exception error = await Assert.ThrowsAnyAsync<Exception>(() => graph.SendMessageBatchAsync());
+        if (transport) Assert.IsType<GraphDeliveryUnknownException>(error);
         if (suppress) {
             Assert.DoesNotContain(Marker, error.ToString());
             Assert.Null(error.InnerException);
@@ -81,7 +156,7 @@ public class GraphSafeRetryRegressionTests {
             }
         } else {
             Assert.Contains(Marker, error.ToString());
-            Assert.Contains(Marker, Assert.IsType<GraphApiException>(error).ResponseContent);
+            if (!transport) Assert.Contains(Marker, Assert.IsType<GraphApiException>(error).ResponseContent);
         }
         Assert.DoesNotContain(Marker, Diagnostics(graph));
     }
@@ -99,15 +174,7 @@ public class GraphSafeRetryRegressionTests {
         } finally {
             Smtp.ClientFactory = factory;
         }
-        string? webhookPayload = null;
-        using var webhookHandler = new Handler(async (request, _) => {
-            webhookPayload = await request.Content!.ReadAsStringAsync();
-            return new HttpResponseMessage(HttpStatusCode.OK);
-        });
-        using var webhookClient = new HttpClient(webhookHandler);
-        FieldInfo sharedField = typeof(Helpers).GetField("s_sharedHttpClient", BindingFlags.Static | BindingFlags.NonPublic)!;
-        var originalClient = (HttpClient)sharedField.GetValue(null)!;
-        sharedField.SetValue(null, webhookClient);
+        using var webhook = new RecordingWebhook();
         InternalLogger logger = LoggingMessages.Logger;
         var warnings = new List<string>();
         EventHandler<LogEventArgs> listener = (_, args) => warnings.Add(args.Message);
@@ -124,7 +191,8 @@ public class GraphSafeRetryRegressionTests {
             Assert.False(smtp.SuppressDiagnostics);
             Assert.Equal(graph.WebhookUrl, smtp.WebhookUrl);
             string diagnostics = Diagnostics(graph, result) + string.Join(" ", smtp.LogCollector!.Logs.Select(log => log.Message)) + string.Join(" ", warnings);
-            Assert.NotNull(webhookPayload);
+            Assert.NotEmpty(webhook.Payloads);
+            var webhookPayload = string.Join(" ", webhook.Payloads);
             if (suppress) {
                 Assert.DoesNotContain(Marker, diagnostics);
                 Assert.DoesNotContain(Marker, webhookPayload);
@@ -134,8 +202,38 @@ public class GraphSafeRetryRegressionTests {
             }
         } finally {
             logger.OnWarningMessage -= listener;
-            sharedField.SetValue(null, originalClient);
             smtp.Dispose();
+        }
+    }
+
+    private sealed class BrokenResponseContent : HttpContent {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            throw new IOException("Synthetic Graph response body was interrupted.");
+
+        protected override bool TryComputeLength(out long length) {
+            length = 0;
+            return false;
+        }
+    }
+
+    private sealed class RecordingWebhook : IDisposable {
+        private readonly FieldInfo _field = typeof(Helpers).GetField("s_sharedHttpClient", BindingFlags.Static | BindingFlags.NonPublic)!;
+        private readonly HttpClient _originalClient;
+        private readonly HttpClient _client;
+        internal List<string> Payloads { get; } = new();
+
+        internal RecordingWebhook() {
+            _originalClient = (HttpClient)_field.GetValue(null)!;
+            _client = new HttpClient(new Handler(async (request, _) => {
+                Payloads.Add(await request.Content!.ReadAsStringAsync());
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }));
+            _field.SetValue(null, _client);
+        }
+
+        public void Dispose() {
+            _field.SetValue(null, _originalClient);
+            _client.Dispose();
         }
     }
 

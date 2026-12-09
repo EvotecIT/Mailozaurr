@@ -43,7 +43,10 @@ public class GraphApiException : Exception {
     /// <param name="responseContent">Raw response content from the server.</param>
     /// <param name="retryAfter">Optional server-provided retry-after hint.</param>
     public GraphApiException(HttpStatusCode statusCode, string message, string responseContent, TimeSpan? retryAfter)
-        : base(message) {
+        : this(statusCode, message, responseContent, retryAfter, null) { }
+
+    internal GraphApiException(HttpStatusCode statusCode, string message, string responseContent, TimeSpan? retryAfter, Exception? innerException)
+        : base(message, innerException) {
         StatusCode = statusCode;
         ResponseContent = responseContent;
         RetryAfter = retryAfter;

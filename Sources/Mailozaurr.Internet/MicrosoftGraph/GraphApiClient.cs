@@ -122,19 +122,20 @@ public sealed partial class GraphApiClient : IDisposable {
     private async Task ThrowIfAuthErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken) {
         if (response.StatusCode == HttpStatusCode.Unauthorized ||
             response.StatusCode == HttpStatusCode.Forbidden) {
-            if (_refreshToken != null) {
-                string token = await _refreshToken(cancellationToken).ConfigureAwait(false);
-                if (_credential != null) {
-                    _credential.AccessToken = token;
-                }
-            }
+            await RefreshAuthenticationAsync(cancellationToken).ConfigureAwait(false);
 #if NET5_0_OR_GREATER
-            string content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            string content = response.Content == null ? string.Empty : await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 #else
-            string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            string content = response.Content == null ? string.Empty : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
             throw new GraphApiException(response.StatusCode, "Graph authentication failed.", content);
         }
+    }
+
+    private async Task RefreshAuthenticationAsync(CancellationToken cancellationToken) {
+        if (_refreshToken == null) return;
+        string token = await _refreshToken(cancellationToken).ConfigureAwait(false);
+        if (_credential != null) _credential.AccessToken = token;
     }
 
     private static TimeSpan? TryGetRetryAfter(HttpResponseMessage response) {

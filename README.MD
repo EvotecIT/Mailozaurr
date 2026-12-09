@@ -577,7 +577,7 @@ This will make sure the project has required libraries.
   - [x] Amazon SES API
   - [x] Office 365 Graph API
   - [x] PGP/MIME encryption and signature verification
-  - Optional retry logic for `Send-EmailMessage` via `-RetryCount`, `-RetryDelayMilliseconds`, `-RetryDelayBackoff` and `-RetryAlways`.  Retries are only attempted for transient errors by default, but `-RetryAlways` forces retries on all errors.
+  - Optional retry logic for `Send-EmailMessage` via `-RetryCount`, `-RetryDelayMilliseconds`, `-RetryDelayBackoff` and `-RetryAlways`. Graph sends and SMTP delivery sessions stop when delivery is uncertain, even with `-RetryAlways`.
   - Optional SMTP connection pooling via `-UseConnectionPool` and `-ConnectionPoolSize` for faster repeated sends. Use `Clear-SmtpConnectionPool` to reset the pool and `Test-SmtpConnection` to check if your server keeps connections open.
   - Pooled connections are partitioned by account, credential fingerprint, authentication mode, TLS mode, certificate callback, revocation policy, and local domain. Message content belongs to the current caller. Connections with a caller-owned protocol logger are kept outside the pool. .NET callers use `ConnectAndAuthenticateAsync`, or call `ConfigureAuthentication` before a separate `Connect` and `Authenticate`, to reuse authenticated connections. PowerShell supplies that context automatically.
 - POP3
@@ -729,7 +729,7 @@ Mailozaurr v2 includes a built‑in policy for Microsoft Graph sends that handle
 - Concurrency limiting to avoid request bursts
 - Exponential backoff with jitter and a max cap
 - Honors Retry-After header on 429
-- Optional SMTP fallback when Graph ultimately fails
+- Optional SMTP fallback when Graph rejects the request or the message was never submitted
 
 PowerShell
 
@@ -743,14 +743,21 @@ Send-EmailMessage -Graph -From 'sender@example.com' -To 'user@example.com' `
   -JitterMilliseconds 500 -MaxDelayMilliseconds 30000 `
   -GraphMaxConcurrency 2 -Verbose
 
-# Optional: SMTP fallback when Graph keeps failing (configure once)
+# The factory runs only when fallback is needed. Return one connected SMTP sender.
+$smtpCredential = Get-Credential
 [Mailozaurr.MailozaurrOptions]::SmtpFallbackFactory = {
   param($graph)
-  $s = [Mailozaurr.Smtp]::new()
-  $s.Connect('smtp.office365.com', 587)
-  $s.Authenticate([System.Net.NetworkCredential]::new('user','pass'))
-  $s
-}
+  $smtp = [Mailozaurr.Smtp]::new()
+  $smtp.ErrorAction = 'Stop'
+  try {
+    $null = $smtp.Connect('smtp.office365.com', 587, 'StartTls')
+    $null = $smtp.Authenticate($smtpCredential.GetNetworkCredential())
+    $smtp
+  } catch {
+    $smtp.Dispose()
+    throw
+  }
+}.GetNewClosure()
 Send-EmailMessage -Graph -EnableSmtpFallback -From 'sender@example.com' -To 'user@example.com' `
   -Credential $cred -HTML '<b>Hello via fallback</b>' -Subject 'Graph+SMTP fallback'
 
@@ -794,8 +801,11 @@ await graph.SendMessageAsync();
 
 Notes
 
-- Defaults are conservative. Override per‑invocation in PowerShell or set `MailozaurrOptions.DefaultGraphPolicy` in code.
-- For raw `Invoke‑MgGraphRequest` scenarios, use `-GraphMaxConcurrency` to keep batch operations within Graph tenancy limits.
+- The default Graph policy allows four retries for throttling (HTTP 429) and connection failures that prove submission never started. Use `-RetryCount 0` to disable those retries for an invocation.
+- If Graph may have accepted the message, such as after a timeout, a connection drop during submission, or an HTTP 5xx response, the result sets `DeliveryUnknown`. Graph retries and SMTP fallback stop even with `-RetryAlways`. Check message trace before sending a replacement.
+- Profile sends return an unknown delivery result even with queue-on-failure enabled. The queue retains an existing item's `DeliveryUnknownAt` hold for reconciliation when a worker loses submission confirmation.
+- `Send-EmailMessage -Graph` invokes a PowerShell scriptblock factory on its runspace. Use a compiled delegate when configuring fallback from the asynchronous .NET API.
+- With `-MgGraphRequest`, the Microsoft Graph PowerShell SDK controls HTTP retries. If its final send fails without confirmation, Mailozaurr reports `DeliveryUnknown`.
 
 ```powershell
 $cred = Get-Credential

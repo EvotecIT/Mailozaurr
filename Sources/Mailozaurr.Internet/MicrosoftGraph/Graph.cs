@@ -289,7 +289,7 @@ public partial class Graph : IDisposable {
     /// </summary>
     public Graph() {
         Stopwatch = Stopwatch.StartNew();
-        _client = new HttpClient();
+        _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         _client.Timeout = TimeSpan.FromSeconds(TimeoutSeconds);
         if (LogCollector == null) LogCollector = new();
     }
@@ -320,7 +320,7 @@ public partial class Graph : IDisposable {
     }
 
     /// <summary>
-    /// Provide an SMTP factory used for fallback when the active policy enables SMTP fallback.
+    /// Provide a factory for a connected SMTP sender that Graph disposes after a fallback attempt.
     /// </summary>
     public Graph WithSmtpFallback(Func<Smtp> factory) {
         _smtpFallbackFactory = factory ?? throw new ArgumentNullException(nameof(factory));
@@ -361,23 +361,26 @@ public partial class Graph : IDisposable {
 
 
 
-    private async Task<GraphSmtpResult> TrySmtpFallbackAsync(GraphSendPolicy? policy, GraphSmtpResult current, Exception? lastException, CancellationToken cancellationToken) {
-        if (!SuppressSensitiveDiagnostics && current.GraphError == null && lastException != null) {
-            var graphException = lastException as GraphApiException;
-            current.GraphError = GraphApiErrorParser.Parse(
-                graphException?.ResponseContent ?? lastException.Message,
-                graphException?.StatusCode);
-        }
-        if (policy == null || !policy.EnableSmtpFallback) {
-            return current;
+    private async Task<GraphSmtpResult> TrySmtpFallbackAsync(GraphSendPolicy? policy, GraphSmtpResult current, CancellationToken cancellationToken) {
+        var smtp = CreateSmtpFallback(policy, current, cancellationToken);
+        return smtp == null ? current : await SendSmtpFallbackAsync(smtp, current, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Smtp? CreateSmtpFallback(GraphSendPolicy? policy, GraphSmtpResult current, CancellationToken cancellationToken) {
+        if (policy?.EnableSmtpFallback != true || !current.DeliveryRejected || current.DeliveryUnknown) {
+            return null;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var smtp = _smtpFallbackFactory?.Invoke() ?? MailozaurrOptions.SmtpFallbackFactory?.Invoke(this);
         if (smtp == null) {
             LogCollector.LogVerbose("Send-EmailMessage - SMTP fallback requested but no SMTP factory configured.");
-            return current;
         }
+        return smtp;
+    }
 
+    private async Task<GraphSmtpResult> SendSmtpFallbackAsync(Smtp smtp, GraphSmtpResult current, CancellationToken cancellationToken) {
+        var result = current;
         try {
             smtp.From = this.From;
             smtp.To = this.To;
@@ -417,10 +420,23 @@ public partial class Graph : IDisposable {
                 await smtp.CreateMessageAsync(cancellationToken).ConfigureAwait(false);
                 fallbackResult = await smtp.SendAsync(cancellationToken).ConfigureAwait(false);
             }
-            return new GraphSmtpResult(fallbackResult, SuppressSensitiveDiagnostics ? (fallbackResult.Status ? string.Empty : SafeSendFailure) : fallbackResult.Error) {
+            string? fallbackError = SuppressSensitiveDiagnostics && !fallbackResult.DeliveryUnknown
+                ? (fallbackResult.Status ? string.Empty : SafeSendFailure)
+                : fallbackResult.Error;
+            result = new GraphSmtpResult(fallbackResult, fallbackError) {
                 Message = SuppressSensitiveDiagnostics ? string.Empty : fallbackResult.Message,
-                PostSendErrors = SuppressSensitiveDiagnostics ? new List<string>() : fallbackResult.PostSendErrors,
+                PostSendErrors = SuppressSensitiveDiagnostics ? current.PostSendErrors : current.PostSendErrors.Concat(fallbackResult.PostSendErrors).ToList(),
                 GraphError = current.GraphError
+            };
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            throw;
+        } catch (SmtpDeliveryUnknownException ex) {
+            LogGraphFailure("Send-EmailMessage - SMTP fallback lost delivery confirmation", ex);
+            result = new GraphSmtpResult(false, EmailAction.Send, SentTo, SentFrom, smtp.Server, smtp.Port,
+                smtp.Stopwatch.Elapsed, error: ex.Message) {
+                DeliveryUnknown = true,
+                GraphError = current.GraphError,
+                PostSendErrors = current.PostSendErrors
             };
         } catch (Exception ex) {
             LogGraphFailure("Send-EmailMessage - SMTP fallback failed", ex);
@@ -429,8 +445,15 @@ public partial class Graph : IDisposable {
             var mergedError = string.IsNullOrWhiteSpace(current.Error)
                 ? $"Graph failed; SMTP fallback error: {fallbackError}"
                 : $"{current.Error} | SMTP fallback error: {fallbackError}";
-            return new GraphSmtpResult(current, mergedError);
+            result = new GraphSmtpResult(current, mergedError) { PostSendErrors = current.PostSendErrors };
+        } finally {
+            try {
+                smtp.Dispose();
+            } catch (Exception ex) {
+                result.PostSendErrors.Add(SuppressSensitiveDiagnostics ? "SMTP fallback cleanup failed." : $"SMTP fallback cleanup failed: {ex.Message}");
+            }
         }
+        return result;
     }
 
     internal void AddFileAttachmentSourcesToSmtpFallback(Smtp smtp) {

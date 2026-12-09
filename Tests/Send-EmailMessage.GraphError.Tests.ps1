@@ -12,7 +12,7 @@ Describe 'Send-EmailMessage Graph errors' {
         function global:Invoke-MgGraphRequest {
             [CmdletBinding()]
             param([string] $Method, [string] $Uri, [string] $ContentType, [object] $Body)
-            Write-Error -Message 'Simulated Graph 404' -ErrorId GraphNotFound
+            Write-Error -Message 'Simulated Graph gateway timeout' -ErrorId GraphTimeout
         }
         $arguments = @{
             From           = 'sender@example.com'
@@ -34,12 +34,13 @@ Describe 'Send-EmailMessage Graph errors' {
         $errors = $output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }
 
         $result.Status | Should -BeFalse
-        $result.Error | Should -Match 'Simulated Graph 404'
+        $result.DeliveryUnknown | Should -BeTrue
+        $result.Error | Should -Match 'Simulated Graph gateway timeout'
         $errors[-1].FullyQualifiedErrorId | Should -Match 'GraphSendFailed'
     }
 
     It 'honors ErrorAction Stop' {
-        { Send-EmailMessage @arguments -ErrorAction Stop | Out-Null } | Should -Throw -ExpectedMessage '*Simulated Graph 404*'
+        { Send-EmailMessage @arguments -ErrorAction Stop | Out-Null } | Should -Throw -ExpectedMessage '*Check message trace*'
     }
 
     It 'reports the error when output is suppressed' {
