@@ -84,18 +84,30 @@ public sealed partial class GraphApiClient {
         using var req = new HttpRequestMessage(HttpMethod.Post, userSegment + "/messages/" + selector + "/send");
         ApplyAuthHeader(req);
         cancellationToken.ThrowIfCancellationRequested();
+        HttpResponseMessage response;
         try {
-            using var resp = await _client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            if (resp.IsSuccessStatusCode) return;
-            await ThrowIfAuthErrorAsync(resp, cancellationToken).ConfigureAwait(false);
-#if NET5_0_OR_GREATER
-            var body = resp.Content == null ? string.Empty : await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-#else
-            var body = resp.Content == null ? string.Empty : await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
-            throw new GraphApiException(resp.StatusCode, $"Graph draft send failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            response = await _client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (!GraphRetryHelper.IsUnsubmittedSend(ex)) {
             throw new GraphDeliveryUnknownException(ex);
+        }
+
+        using (response) {
+            if (response.IsSuccessStatusCode) return;
+            var body = await GraphRetryHelper.ReadSendErrorContentAsync(response, _client.Timeout, cancellationToken).ConfigureAwait(false);
+            var statusCode = response.StatusCode;
+            var message = $"Graph draft send failed ({(int)statusCode}).";
+            Exception? refreshError = null;
+            if (statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
+                message = "Graph authentication failed.";
+                try {
+                    await RefreshAuthenticationAsync(cancellationToken).ConfigureAwait(false);
+                } catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException or AccessViolationException)) {
+                    refreshError = ex;
+                }
+            }
+            var failure = new GraphApiException(statusCode, message, body, TryGetRetryAfter(response), refreshError);
+            if (!GraphRetryHelper.IsSendRejection(statusCode)) throw new GraphDeliveryUnknownException(failure);
+            throw failure;
         }
     }
 

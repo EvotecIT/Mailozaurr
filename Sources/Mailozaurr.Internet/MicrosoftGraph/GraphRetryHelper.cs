@@ -38,6 +38,30 @@ internal static class GraphRetryHelper {
         ? (int)response.StatusCode == StatusTooManyRequests
         : IsUnsubmittedSend(exception);
 
+    // Error details are optional once the server's status is known. Bound the
+    // read independently because HttpClient stops timing out at response headers.
+    internal static async Task<string> ReadSendErrorContentAsync(HttpResponseMessage response,
+        TimeSpan timeout, CancellationToken cancellationToken) {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
+        try {
+            var read = ProviderResponseParser.ReadContentAsync(response, deadline.Token);
+#if NET5_0_OR_GREATER
+            return await read.WaitAsync(deadline.Token).ConfigureAwait(false);
+#else
+            var canceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = deadline.Token.Register(() => canceled.TrySetResult(true));
+            if (await Task.WhenAny(read, canceled.Task).ConfigureAwait(false) == read)
+                return await read.ConfigureAwait(false);
+            _ = read.ContinueWith(task => _ = task.Exception, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return string.Empty;
+#endif
+        } catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or InvalidOperationException) {
+            return string.Empty;
+        }
+    }
+
     internal static bool IsThrottled(Exception ex) {
         if (ex is GraphApiException gex) {
             if ((int)gex.StatusCode == StatusTooManyRequests) {

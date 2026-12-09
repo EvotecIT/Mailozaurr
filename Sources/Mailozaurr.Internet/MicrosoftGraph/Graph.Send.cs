@@ -137,10 +137,6 @@ public partial class Graph {
                     continue;
                 }
 
-                if (throwOnFailure || ErrorAction == ActionPreference.Stop) {
-                    if (!rejected) throw new GraphDeliveryUnknownException(ex);
-                    throw;
-                }
                 result = CreateGraphFailureResult(stopwatch, ex);
                 result.DeliveryRejected = rejected;
                 result.DeliveryUnknown = !rejected;
@@ -149,6 +145,11 @@ public partial class Graph {
                     result.Error = string.IsNullOrWhiteSpace(result.Error)
                         ? GraphDeliveryUnknownException.Guidance
                         : $"{GraphDeliveryUnknownException.Guidance} {result.Error}";
+                }
+                if (throwOnFailure || ErrorAction == ActionPreference.Stop) {
+                    if (throwOnFailure) await PostGraphWebhookAsync(result, cancellationToken).ConfigureAwait(false);
+                    if (!rejected) throw new GraphDeliveryUnknownException(ex);
+                    throw;
                 }
                 break;
             }
@@ -165,13 +166,13 @@ public partial class Graph {
             if (hasMessageBody) {
                 AttachmentDescriptorLifetime.MarkSendAttempted(Attachments?.OfType<AttachmentDescriptor>());
             }
-            using var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (response.IsSuccessStatusCode) {
                 return new GraphSmtpResult(true, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, stopwatch.Elapsed,
                     response.StatusCode.ToString(), string.Empty) { DeliveryAccepted = true };
             }
 
-            var content = response.Content == null ? string.Empty : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var content = await GraphRetryHelper.ReadSendErrorContentAsync(response, _client.Timeout, cancellationToken).ConfigureAwait(false);
             throw new GraphApiException(response.StatusCode, FormatGraphSendError(response.StatusCode, content),
                 content, ParseRetryAfter(response));
         } finally {
