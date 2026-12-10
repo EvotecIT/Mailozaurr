@@ -54,7 +54,7 @@
 
   <ItemGroup>
     <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
-    <PackageReference Include="System.Text.Json" Version="11.0.0" />
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
     <None Include="..\..\Mailozaurr.png" Pack="true" PackagePath="\" />
     <None Include="..\..\README.MD" Pack="true" PackagePath="\" />
   </ItemGroup>
