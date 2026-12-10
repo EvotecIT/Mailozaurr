@@ -881,21 +881,21 @@ You can also utilize Examples which should help to understand use cases. Of cour
 
 ### Choosing between `-Graph` and `-MgGraphRequest`
 
-The module supports two ways of calling Microsoft Graph. Use `-Graph` when you connect with `Connect-EmailGraph` and provide credentials created with `ConvertTo-GraphCredential` or `ConvertTo-GraphCertificateCredential`. The `-MgGraphRequest` switch is meant for scenarios where you authenticate through the Microsoft Graph PowerShell SDK using `Connect-MgGraph`.
+Pass an application credential directly to `Send-EmailMessage -Graph`. To send using an existing Microsoft Graph PowerShell SDK session, use `-MgGraphRequest`.
 
-| Parameter | Connect command | When to use |
-|-----------|-----------------|-------------|
-| `-Graph` | `Connect-EmailGraph` | Application or certificate authentication handled by Mailozaurr. |
+| Parameter | Authentication | When to use |
+|-----------|----------------|-------------|
+| `-Graph -Credential` | `ConvertTo-GraphCredential` or `ConvertTo-GraphCertificateCredential` | App-only sending with a client secret or certificate. |
 | `-MgGraphRequest` | `Connect-MgGraph` | Already authenticated via the Microsoft Graph PowerShell SDK. |
 
 **Example using `-Graph`**
 
 ```powershell
 $cred = ConvertTo-GraphCredential -ClientId $ClientId -SecretName 'graph-client-secret' -VaultName 'MailSecrets' -DirectoryId $TenantId
-Connect-EmailGraph -Credential $cred
-Send-EmailMessage -From 'user@example.com' -To 'user@example.com' -Subject 'Graph Test' -Graph
-Disconnect-EmailGraph
+Send-EmailMessage -From 'user@example.com' -To 'user@example.com' -Subject 'Graph Test' -Text 'Sent with Graph.' -Graph -Credential $cred
 ```
+
+For certificate-based sending, see [the certificate example](Examples/Example-SendEmail-GraphCertificate.ps1). Run the converter again after upgrading if you hold a previously created certificate credential, and whenever its access token expires.
 
 **Example using `-MgGraphRequest`**
 

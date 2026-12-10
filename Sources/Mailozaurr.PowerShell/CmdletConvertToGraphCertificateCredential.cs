@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 /// <summary>
 /// <para type="synopsis">Creates a PSCredential containing a Microsoft Graph access token obtained using certificate authentication.</para>
-/// <para type="description">The <c>ConvertTo-GraphCertificateCredential</c> cmdlet authenticates with Microsoft Graph using a client certificate and returns a <see cref="PSCredential"/> with the access token. Use the resulting credential with cmdlets that accept Graph tokens.</para>
+/// <para type="description">The <c>ConvertTo-GraphCertificateCredential</c> cmdlet authenticates with Microsoft Graph using a client certificate and returns a <see cref="PSCredential"/> with the access token. Pass it to <c>Send-EmailMessage -Graph -Credential</c> and acquire a new credential when the token expires.</para>
 /// <para type="description">For new scripts, prefer <c>-CertificatePasswordSecureString</c> or <c>-SecretName</c> rather than passing the certificate password as plain text.</para>
 /// <example>
 ///   <summary>Acquire a token using a certificate and SecureString password</summary>
@@ -24,6 +24,8 @@ using System.Threading.Tasks;
 [Cmdlet(VerbsData.ConvertTo, "GraphCertificateCredential", DefaultParameterSetName = "PlainText")]
 [OutputType(typeof(PSCredential))]
 public class CmdletConvertToGraphCertificateCredential : AsyncPSCmdlet {
+    // The username distinguishes bearer tokens from client-ID@tenant-ID secret credentials.
+    internal const string AccessTokenCredentialUserName = "Mailozaurr.GraphAccessToken";
     /// <summary>
     /// Azure AD application (client) identifier.
     /// </summary>
@@ -102,8 +104,7 @@ public class CmdletConvertToGraphCertificateCredential : AsyncPSCmdlet {
         }
         SecureString secure = new();
         foreach (var ch in token.AccessToken) secure.AppendChar(ch);
-        var username = $"{ClientId}@{TenantId}";
-        var credential = new PSCredential(username, secure);
+        var credential = new PSCredential(AccessTokenCredentialUserName, secure);
         WriteObject(credential);
     }
 }

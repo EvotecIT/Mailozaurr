@@ -343,17 +343,22 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         }
 
         NetworkCredential networkCredential = new NetworkCredential(Credential.UserName, Credential.Password);
-        graph.Authenticate(networkCredential);
         try {
-            var status = graph.ConnectO365GraphAsync().GetAwaiter().GetResult();
-            if (!status.Status) {
-                WriteGraphFailure(status);
-                LogEmitter.EmitLogs(graph.LogCollector, this);
-                return;
+            if (string.Equals(networkCredential.UserName, CmdletConvertToGraphCertificateCredential.AccessTokenCredentialUserName, StringComparison.Ordinal)) {
+                graph.AccessToken = networkCredential.Password;
+                graph.TokenType = "Bearer";
+            } else {
+                graph.Authenticate(networkCredential);
+                var connection = graph.ConnectO365GraphAsync().GetAwaiter().GetResult();
+                if (!connection.Status) {
+                    WriteGraphFailure(connection);
+                    LogEmitter.EmitLogs(graph.LogCollector, this);
+                    return;
+                }
             }
             // PowerShell applies ErrorAction to the final result after any eligible fallback.
             graph.ErrorAction = ActionPreference.Continue;
-            status = graph.SendMessageOnCallingThread();
+            var status = graph.SendMessageOnCallingThread();
             if (status.Status) {
                 if (!Suppress) WriteObject(status);
             } else {
