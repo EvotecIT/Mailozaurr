@@ -8,7 +8,7 @@ schema: 2.0.0
 ## SYNOPSIS
 Creates a PSCredential containing a Microsoft Graph access token obtained using certificate authentication.
 
-The ConvertTo-GraphCertificateCredential cmdlet authenticates with Microsoft Graph using a client certificate and returns a PSCredential with the access token. Use the resulting credential with cmdlets that accept Graph tokens.
+The ConvertTo-GraphCertificateCredential cmdlet authenticates with Microsoft Graph using a client certificate and returns a PSCredential with the access token. Pass it to Send-EmailMessage -Graph -Credential and acquire a new credential when the token expires.
 
 For new scripts, prefer -CertificatePasswordSecureString or -SecretName rather than passing the certificate password as plain text.
 
