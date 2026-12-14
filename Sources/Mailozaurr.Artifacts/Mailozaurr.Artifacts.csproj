@@ -48,7 +48,7 @@
 
   <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
     <!-- Keep this independently shipped MimeKit adapter on the serviced CMS package. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(UseOfficeIMOProjectReferences)' == 'true' ">
