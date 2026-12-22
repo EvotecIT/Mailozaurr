@@ -4,11 +4,11 @@ namespace Mailozaurr;
 
 /// <summary>A committed attachment with original metadata and source provenance.</summary>
 public sealed class MailSavedAttachment {
-    internal MailSavedAttachment(EmailMessageAttachment attachment, EmailAttachmentExtractionEntry entry) {
+    internal MailSavedAttachment(MailSourceAttachment attachment, EmailAttachmentExtractionEntry entry) {
         Attachment = attachment; Path = entry.OutputPath!; BytesWritten = entry.BytesWritten; Sha256 = entry.Sha256;
     }
     /// <summary>Source attachment metadata.</summary>
-    public EmailMessageAttachment Attachment { get; }
+    public MailSourceAttachment Attachment { get; }
     /// <summary>Absolute saved path.</summary>
     public string Path { get; }
     /// <summary>Original filename, before sanitization.</summary>

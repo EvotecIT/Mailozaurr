@@ -206,7 +206,7 @@ public sealed class CmdletExportGraphMailboxToPst : MailStoreCmdletBase {
             Mailbox = identity,
             DestinationPath = destination,
             Split = SplitSizeMB > 0
-                ? new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: SplitSizeMB * 1024L * 1024L, maxParts: MaxParts)
+                ? new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = SplitSizeMB * 1024L * 1024L, MaxParts = MaxParts }
                 : null,
             ItemTypes = types,
             StartDate = ToOffset(StartDate),

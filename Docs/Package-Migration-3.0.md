@@ -35,7 +35,7 @@ using Mailozaurr;
 using MimeKit;
 using OfficeIMO.Email;
 
-EmailDocument document = EmailDocument.Load("message.msg");
+using EmailDocument document = EmailDocument.Load("message.msg");
 MailFileMimeMessageConversionResult mimeResult =
     await MailFileMimeAdapter.ConvertToMimeMessageAsync(document);
 

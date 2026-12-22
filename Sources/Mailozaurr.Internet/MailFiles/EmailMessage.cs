@@ -18,9 +18,7 @@ public static class EmailMessage {
         string tempFile = CreateTempOutputPath(msgFile);
         try {
             using MailFileMessage source = MailFileMessage.Load(emlFile, RichReadOptions());
-            EmailWriteResult writeResult = new EmailDocumentWriter()
-                .Write(source.OfficeDocument, tempFile, EmailFileFormat.OutlookMsg);
-            MailFileDiagnostics.ThrowIfErrors(writeResult.Diagnostics, "The MSG file could not be written");
+            MailFileDocumentIO.Save(source.OfficeDocument, tempFile, null, EmailFileFormat.OutlookMsg);
             return TryFinalizeConvertedFile(tempFile, msgFile.FullName, force, "MSG file already exists",
                 out string? error)
                 ? new EmlConversionResult { EmlFile = emlFile.FullName, MsgFile = msgFile.FullName, Status = true }
@@ -45,12 +43,8 @@ public static class EmailMessage {
         try {
             using MailFileMessage source = await MailFileMessage.LoadAsync(emlFile, RichReadOptions(), cancellationToken)
                 .ConfigureAwait(false);
-            EmailWriteResult writeResult = await new EmailDocumentWriter().WriteAsync(
-                source.OfficeDocument,
-                tempFile,
-                EmailFileFormat.OutlookMsg,
-                cancellationToken).ConfigureAwait(false);
-            MailFileDiagnostics.ThrowIfErrors(writeResult.Diagnostics, "The MSG file could not be written");
+            await MailFileDocumentIO.SaveAsync(source.OfficeDocument, tempFile, null,
+                EmailFileFormat.OutlookMsg, cancellationToken).ConfigureAwait(false);
             return TryFinalizeConvertedFile(tempFile, msgFile.FullName, force, "MSG file already exists",
                 out string? error)
                 ? new EmlConversionResult { EmlFile = emlFile.FullName, MsgFile = msgFile.FullName, Status = true }
@@ -77,7 +71,7 @@ public static class EmailMessage {
 
     /// <summary>Converts MSG files to EML using an explicit OfficeIMO serialization and loss policy.</summary>
     public static IEnumerable<MsgConversionResult> ConvertMsgToEml(string[] msgFile, string outputFolder,
-        bool force, EmailWriterOptions options) {
+        bool force, EmailSaveOptions options) {
         if (msgFile == null) throw new ArgumentNullException(nameof(msgFile));
         if (options == null) throw new ArgumentNullException(nameof(options));
         return ConvertFiles(msgFile, outputFolder, ".eml",
@@ -86,21 +80,19 @@ public static class EmailMessage {
 
     /// <summary>Converts one MSG file to EML format.</summary>
     public static MsgConversionResult ConvertMsgToEml(FileInfo msgFile, FileInfo emlFile, bool force) =>
-        ConvertMsgToEml(msgFile, emlFile, force, EmailWriterOptions.Default);
+        ConvertMsgToEml(msgFile, emlFile, force, new EmailSaveOptions());
 
     /// <summary>Converts one MSG file to EML using an explicit OfficeIMO serialization and loss policy.</summary>
-    /// <remarks>The overload without options blocks known metadata loss. Select a nonblocking conversion-loss policy explicitly when that loss is acceptable.</remarks>
+    /// <remarks>The overload without options blocks known metadata loss. Set <see cref="OfficeIMO.OfficeOutputOptions.LossPolicy"/> to Report when that loss is acceptable. The <c>force</c> argument decides whether an existing file is replaced.</remarks>
     public static MsgConversionResult ConvertMsgToEml(FileInfo msgFile, FileInfo emlFile, bool force,
-        EmailWriterOptions options) {
+        EmailSaveOptions options) {
         if (options == null) throw new ArgumentNullException(nameof(options));
         if (!File.Exists(msgFile.FullName)) return MissingMsg(msgFile, emlFile);
         EnsureOutputDirectory(emlFile);
         string tempFile = CreateTempOutputPath(emlFile);
         try {
             using MailFileMessage source = MailFileMessage.Load(msgFile, RichReadOptions());
-            EmailWriteResult writeResult = new EmailDocumentWriter(options)
-                .Write(source.OfficeDocument, tempFile, EmailFileFormat.Eml);
-            MailFileDiagnostics.ThrowIfErrors(writeResult.Diagnostics, "The EML file could not be written");
+            MailFileDocumentIO.Save(source.OfficeDocument, tempFile, options, EmailFileFormat.Eml);
             return TryFinalizeConvertedFile(tempFile, emlFile.FullName, force, "EML file already exists",
                 out string? error)
                 ? new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Status = true }
@@ -119,12 +111,12 @@ public static class EmailMessage {
     /// <summary>Asynchronously converts one MSG file to EML format.</summary>
     public static Task<MsgConversionResult> ConvertMsgToEmlAsync(FileInfo msgFile, FileInfo emlFile,
         bool force, CancellationToken cancellationToken = default) =>
-        ConvertMsgToEmlAsync(msgFile, emlFile, force, EmailWriterOptions.Default, cancellationToken);
+        ConvertMsgToEmlAsync(msgFile, emlFile, force, new EmailSaveOptions(), cancellationToken);
 
     /// <summary>Asynchronously converts one MSG file to EML using an explicit OfficeIMO serialization and loss policy.</summary>
     /// <remarks>The overload without options blocks known metadata loss. Cancellation still propagates to the caller.</remarks>
     public static async Task<MsgConversionResult> ConvertMsgToEmlAsync(FileInfo msgFile, FileInfo emlFile,
-        bool force, EmailWriterOptions options, CancellationToken cancellationToken) {
+        bool force, EmailSaveOptions options, CancellationToken cancellationToken) {
         if (options == null) throw new ArgumentNullException(nameof(options));
         if (!File.Exists(msgFile.FullName)) return MissingMsg(msgFile, emlFile);
         EnsureOutputDirectory(emlFile);
@@ -132,9 +124,8 @@ public static class EmailMessage {
         try {
             using MailFileMessage source = await MailFileMessage.LoadAsync(msgFile, RichReadOptions(), cancellationToken)
                 .ConfigureAwait(false);
-            EmailWriteResult writeResult = await new EmailDocumentWriter(options).WriteAsync(
-                source.OfficeDocument, tempFile, EmailFileFormat.Eml, cancellationToken).ConfigureAwait(false);
-            MailFileDiagnostics.ThrowIfErrors(writeResult.Diagnostics, "The EML file could not be written");
+            await MailFileDocumentIO.SaveAsync(source.OfficeDocument, tempFile, options, EmailFileFormat.Eml,
+                cancellationToken).ConfigureAwait(false);
             return TryFinalizeConvertedFile(tempFile, emlFile.FullName, force, "EML file already exists",
                 out string? error)
                 ? new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Status = true }

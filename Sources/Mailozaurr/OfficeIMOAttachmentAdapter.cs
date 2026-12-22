@@ -9,7 +9,7 @@ public static class OfficeIMOAttachmentAdapter {
     /// Creates a transport descriptor that reopens the OfficeIMO attachment source without copying its content.
     /// </summary>
     /// <remarks>
-    /// The owning <see cref="EmailReadResult"/> or <see cref="EmailDocument"/> must remain alive until all
+    /// The owning <see cref="EmailDocument"/> must not be disposed until all
     /// transport reads complete when the OfficeIMO attachment is backed by temporary storage.
     /// </remarks>
     public static AttachmentDescriptor ToMailozaurrAttachment(this EmailAttachment attachment) {

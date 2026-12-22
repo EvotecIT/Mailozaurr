@@ -173,12 +173,12 @@ Describe 'OfficeIMO.Email mail-store workflows' {
     It 'passes custom reader bounds into conversion and per-source merge inputs' {
         $boundedConversionPath = Join-Path $TestDrive 'bounded-conversion.pst'
         $boundedMergePath = Join-Path $TestDrive 'bounded-merge.pst'
-        $oneByteReader = [OfficeIMO.Email.Store.EmailStoreReaderOptions]::new([long] 1)
+        $oneByteReader = [OfficeIMO.Email.Store.EmailStoreReaderOptions] @{ MaxInputBytes = 1 }
 
         { ConvertTo-MailPst $script:pstOne $boundedConversionPath -StoreReaderOptions $oneByteReader -ErrorAction Stop } | Should -Throw
         $boundedConversionPath | Should -Not -Exist
 
-        $perSourceReaders = @($oneByteReader, [OfficeIMO.Email.Store.EmailStoreReaderOptions]::Default)
+        $perSourceReaders = @($oneByteReader, [OfficeIMO.Email.Store.EmailStoreReaderOptions]::new())
         { Merge-MailStore $script:pstOne, $script:pstTwo $boundedMergePath -StoreReaderOptions $perSourceReaders -StopOnSourceError -ErrorAction Stop } | Should -Throw
         $boundedMergePath | Should -Not -Exist
     }
@@ -198,7 +198,7 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $maildirPath = Join-Path $TestDrive 'maildir-export'
         $emlxPath = Join-Path $TestDrive 'emlx-export'
 
-        { Export-MailStore -InputObject $script:data -OutputPath $mboxPath -Format Mbox -ErrorAction Stop } | Should -Throw '*EMAIL_STORE_EXPORT_NO_ITEMS_WRITTEN*'
+        { Export-MailStore -InputObject $script:data -OutputPath $mboxPath -Format Mbox -ErrorAction Stop } | Should -Throw '*EMAIL_STORE_MBOX_STRICT_REJECTED*'
         Test-Path -LiteralPath $mboxPath | Should -BeFalse
 
         $eml = Export-MailStore -InputObject $script:data -OutputPath $emlDirectory -Format Eml -Flatten -AllowLoss -ErrorAction Stop

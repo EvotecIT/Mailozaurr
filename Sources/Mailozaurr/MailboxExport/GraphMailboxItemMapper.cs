@@ -59,12 +59,11 @@ internal static class GraphMailboxItemMapper {
         MapAddress(contact, "homeAddress", item.HomeAddress);
         MapAddress(contact, "otherAddress", item.OtherAddress);
 
-        var document = new EmailDocument {
-            OutlookItemKind = OutlookItemKind.Contact,
-            MessageClass = "IPM.Contact",
-            Subject = item.DisplayName ?? item.FileAs,
-            Contact = item
-        };
+        var document = EmailDocument.Create();
+        document.OutlookItemKind = OutlookItemKind.Contact;
+        document.MessageClass = "IPM.Contact";
+        document.Subject = item.DisplayName ?? item.FileAs;
+        document.Contact = item;
         document.Body.Text = GetString(contact, "personalNotes");
         ApplyCommon(contact, document);
         return document;
@@ -100,12 +99,11 @@ internal static class GraphMailboxItemMapper {
             warning = AppendWarning(warning, "Calendar attachments are not carried.");
         }
 
-        var document = new EmailDocument {
-            OutlookItemKind = OutlookItemKind.Appointment,
-            MessageClass = "IPM.Appointment",
-            Subject = GetString(graphEvent, "subject"),
-            Appointment = item
-        };
+        var document = EmailDocument.Create();
+        document.OutlookItemKind = OutlookItemKind.Appointment;
+        document.MessageClass = "IPM.Appointment";
+        document.Subject = GetString(graphEvent, "subject");
+        document.Appointment = item;
         ApplyBody(graphEvent, document);
         ApplyCommon(graphEvent, document);
         EmailAddress? organizer = GetEmailAddress(graphEvent, "organizer");
@@ -119,7 +117,7 @@ internal static class GraphMailboxItemMapper {
                     "resource" => EmailRecipientKind.Resource,
                     _ => EmailRecipientKind.To
                 };
-                document.Recipients.Add(new EmailRecipient(kind, address));
+                document.AddRecipient(new EmailRecipient(kind, address));
             }
         }
         return document;
@@ -153,12 +151,11 @@ internal static class GraphMailboxItemMapper {
             warning = AppendWarning(warning, "Task attachments are not carried.");
         }
 
-        var document = new EmailDocument {
-            OutlookItemKind = OutlookItemKind.Task,
-            MessageClass = "IPM.Task",
-            Subject = GetString(task, "title"),
-            Task = item
-        };
+        var document = EmailDocument.Create();
+        document.OutlookItemKind = OutlookItemKind.Task;
+        document.MessageClass = "IPM.Task";
+        document.Subject = GetString(task, "title");
+        document.Task = item;
         ApplyBody(task, document);
         ApplyCommon(task, document);
         return document;

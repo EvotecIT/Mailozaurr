@@ -1,5 +1,3 @@
-using OfficeIMO.Email;
-
 namespace Mailozaurr.PowerShell;
 
 /// <summary>
@@ -20,7 +18,7 @@ public sealed class CmdletInvokeMailStore : PSCmdlet {
     public ScriptBlock? ScriptBlock { get; set; }
     /// <summary>Invokes the script block and releases the reader.</summary>
     protected override void ProcessRecord() {
-        using var store = EmailMessageStore.Open(GetUnresolvedProviderPathFromPSPath(Path));
+        using var store = MailSourceStore.Open(GetUnresolvedProviderPathFromPSPath(Path));
         foreach (PSObject value in ScriptBlock!.Invoke(store)) WriteObject(value);
     }
 }

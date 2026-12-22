@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 
 namespace Mailozaurr;
@@ -9,7 +10,7 @@ internal static class MailFileDiagnostics {
         string context,
         out string? error) {
         foreach (EmailDiagnostic diagnostic in diagnostics) {
-            if (diagnostic.Severity != EmailDiagnosticSeverity.Error) continue;
+            if (diagnostic.Severity != OfficeDiagnosticSeverity.Error) continue;
             error = string.Concat(context, ": ", diagnostic.Code, ": ", diagnostic.Message);
             return true;
         }

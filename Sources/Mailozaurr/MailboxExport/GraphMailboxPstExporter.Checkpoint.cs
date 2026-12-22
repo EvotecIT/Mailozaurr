@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using OfficeIMO;
 using OfficeIMO.Email.Store;
 
 namespace Mailozaurr.MailboxExport;
@@ -189,13 +190,16 @@ public sealed partial class GraphMailboxPstExporter {
             destination = Path.Combine(directory, "part.pst");
             nativeCheckpoint = Path.Combine(directory, "writer.checkpoint");
         }
-        var writerOptions = new EmailStorePstWriterOptions(
-            displayName: _options.DisplayName ?? _options.Mailbox,
-            overwriteExisting: nativeCheckpoint == null && _options.Overwrite,
-            failOnLoss: false,
-            checkpointPath: nativeCheckpoint,
-            checkpointIntervalItems: int.MaxValue,
-            retainCheckpointOnDispose: nativeCheckpoint != null);
+        var writerOptions = new EmailStorePstWriterOptions {
+            DisplayName = _options.DisplayName ?? _options.Mailbox,
+            FileConflict = nativeCheckpoint == null && _options.Overwrite
+                ? OfficeFileConflictPolicy.Replace
+                : OfficeFileConflictPolicy.Fail,
+            LossPolicy = OfficeLossPolicy.Report,
+            CheckpointPath = nativeCheckpoint,
+            CheckpointIntervalItems = int.MaxValue,
+            RetainCheckpointOnDispose = nativeCheckpoint != null
+        };
         _writer = EmailStorePstWriter.Create(destination, writerOptions);
         _writerFinalizing = false;
         _itemsSinceCheckpoint = 0;

@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Email.AddressBook;
 using OfficeIMO.Email.Data;
@@ -49,17 +50,21 @@ public abstract class MailStoreCmdletBase : AsyncPSCmdlet {
         };
     }
 
+    /// <summary>Reads an optional folder identifier. A blank value selects every folder.</summary>
+    protected static EmailStoreFolderId? ParseFolderId(string? folderId) =>
+        EmailStoreFolderId.TryParse(folderId, out EmailStoreFolderId id) ? id : null;
+
     /// <summary>Writes native OfficeIMO store diagnostics without replacing the structured report.</summary>
     protected void WriteStoreDiagnostics(IEnumerable<EmailStoreDiagnostic> diagnostics, object? target) {
         foreach (EmailStoreDiagnostic diagnostic in diagnostics) {
             string message = $"{diagnostic.Code}: {diagnostic.Message}";
-            if (diagnostic.Severity == EmailStoreDiagnosticSeverity.Error) {
+            if (diagnostic.Severity == OfficeDiagnosticSeverity.Error) {
                 WriteError(new ErrorRecord(
                     new InvalidDataException(message),
                     diagnostic.Code,
                     ErrorCategory.InvalidData,
                     target));
-            } else if (diagnostic.Severity == EmailStoreDiagnosticSeverity.Warning) {
+            } else if (diagnostic.Severity == OfficeDiagnosticSeverity.Warning) {
                 WriteWarning(message);
             } else {
                 WriteVerbose(message);

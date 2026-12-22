@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email.Store;
 
 namespace Mailozaurr.PowerShell;
@@ -108,17 +109,18 @@ public sealed class CmdletConvertToMailPst : MailStoreCmdletBase {
                 return Task.CompletedTask;
             }
             if (!ShouldProcess(destination, $"Convert '{source}' to a Unicode PST")) return Task.CompletedTask;
-            var options = new EmailStorePstConversionOptions(
-                Force.IsPresent,
-                FailOnDataLoss.IsPresent,
-                !StopOnItemError.IsPresent,
-                !ExcludeAssociatedItems.IsPresent,
-                !ExcludeOrphanedItems.IsPresent,
-                !ExcludeSearchFolders.IsPresent,
-                MaxItems,
-                MaxNestedMessageDepth,
-                DisplayName,
-                !SkipVerification.IsPresent);
+            var options = new EmailStorePstConversionOptions {
+                FileConflict = FileConflict,
+                LossPolicy = LossPolicy,
+                ContinueOnError = !StopOnItemError.IsPresent,
+                IncludeAssociatedItems = !ExcludeAssociatedItems.IsPresent,
+                IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent,
+                IncludeSearchFolders = !ExcludeSearchFolders.IsPresent,
+                MaxItems = MaxItems,
+                MaxNestedMessageDepth = MaxNestedMessageDepth,
+                DisplayName = DisplayName,
+                VerifyAfterWrite = !SkipVerification.IsPresent
+            };
             EmailStorePstConversionReport report = EmailStoreConverter.ConvertToPst(
                 source,
                 destination,
@@ -135,6 +137,12 @@ public sealed class CmdletConvertToMailPst : MailStoreCmdletBase {
         return Task.CompletedTask;
     }
 
+    private OfficeFileConflictPolicy FileConflict =>
+        Force.IsPresent ? OfficeFileConflictPolicy.Replace : OfficeFileConflictPolicy.Fail;
+
+    private OfficeLossPolicy LossPolicy =>
+        FailOnDataLoss.IsPresent ? OfficeLossPolicy.Fail : OfficeLossPolicy.Report;
+
     private EmailStorePstSplitOptions BuildSplitOptions() {
         var query = new EmailStoreTableQuery(
             includeAssociatedItems: !ExcludeAssociatedItems.IsPresent,
@@ -145,14 +153,15 @@ public sealed class CmdletConvertToMailPst : MailStoreCmdletBase {
             },
             maxItemsScanned: MaxItems,
             pageSize: 1000);
-        return new EmailStorePstSplitOptions(
-            query: query,
-            maxEstimatedBytesPerPart: SplitSizeMB * 1024L * 1024L,
-            maxParts: MaxParts,
-            overwriteExisting: Force.IsPresent,
-            failOnLoss: FailOnDataLoss.IsPresent,
-            continueOnItemError: !StopOnItemError.IsPresent,
-            includeSearchFolders: !ExcludeSearchFolders.IsPresent,
-            maxNestedMessageDepth: MaxNestedMessageDepth);
+        return new EmailStorePstSplitOptions {
+            Query = query,
+            MaxEstimatedBytesPerPart = SplitSizeMB * 1024L * 1024L,
+            MaxParts = MaxParts,
+            FileConflict = FileConflict,
+            LossPolicy = LossPolicy,
+            ContinueOnItemError = !StopOnItemError.IsPresent,
+            IncludeSearchFolders = !ExcludeSearchFolders.IsPresent,
+            MaxNestedMessageDepth = MaxNestedMessageDepth
+        };
     }
 }

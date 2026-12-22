@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email.Store;
 
 namespace Mailozaurr.PowerShell;
@@ -87,17 +88,18 @@ public sealed class CmdletMergeMailStore : MailStoreCmdletBase {
             if (!ShouldProcess(destination, $"Merge {sources.Length} mail stores into a Unicode PST")) {
                 return Task.CompletedTask;
             }
-            var options = new EmailStorePstMergeOptions(
-                Force.IsPresent,
-                DisplayName,
-                FolderMode,
-                !DisableDeduplication.IsPresent,
-                continueOnSourceError: !StopOnSourceError.IsPresent,
-                continueOnItemError: !StopOnItemError.IsPresent,
-                includeAssociatedItems: !ExcludeAssociatedItems.IsPresent,
-                includeOrphanedItems: !ExcludeOrphanedItems.IsPresent,
-                includeSearchFolders: IncludeSearchFolders.IsPresent,
-                maxItems: MaxItems);
+            var options = new EmailStorePstMergeOptions {
+                FileConflict = Force.IsPresent ? OfficeFileConflictPolicy.Replace : OfficeFileConflictPolicy.Fail,
+                FolderMode = FolderMode,
+                Deduplicate = !DisableDeduplication.IsPresent,
+                ContinueOnSourceError = !StopOnSourceError.IsPresent,
+                ContinueOnItemError = !StopOnItemError.IsPresent,
+                IncludeAssociatedItems = !ExcludeAssociatedItems.IsPresent,
+                IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent,
+                IncludeSearchFolders = IncludeSearchFolders.IsPresent,
+                MaxItems = MaxItems
+            };
+            if (!string.IsNullOrWhiteSpace(DisplayName)) options.DisplayName = DisplayName!;
             EmailStoreMergeSource[] mergeSources = sources
                 .Select((path, index) => new EmailStoreMergeSource(
                     path,

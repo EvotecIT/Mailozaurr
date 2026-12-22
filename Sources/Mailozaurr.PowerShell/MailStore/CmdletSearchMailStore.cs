@@ -130,7 +130,7 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
                 }
                 WriteStoreDiagnostics(report.Diagnostics, InputObject);
             } else {
-                foreach (EmailStoreSearchResult result in session.Search(metadata, CancelToken)) WriteObject(result);
+                foreach (EmailStoreSearchResult result in session.Search(metadata, CancelToken).Results) WriteObject(result);
             }
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
@@ -141,7 +141,7 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
     }
 
     private EmailStoreQuery CreateMetadataQuery() => new EmailStoreQuery(
-        FolderId,
+        ParseFolderId(FolderId),
         IncludeDescendants.IsPresent,
         IncludeAssociatedItems.IsPresent,
         IncludeOrphanedItems.IsPresent,

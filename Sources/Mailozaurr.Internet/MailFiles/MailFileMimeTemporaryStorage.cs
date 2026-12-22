@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -150,8 +151,8 @@ internal sealed class MailFileBoundedWriteStream : Stream {
     private void EnsureCapacity(int count) {
         long attempted = checked(_bytesWritten + count);
         if (attempted > _maximumBytes) {
-            throw new EmailLimitExceededException(
-                nameof(EmailReaderOptions.MaxInputBytes), attempted, _maximumBytes);
+            throw new OfficeLimitExceededException(OfficeLimitOwners.Email,
+                nameof(EmailLoadOptions.MaxInputBytes), _maximumBytes, attempted);
         }
     }
 }

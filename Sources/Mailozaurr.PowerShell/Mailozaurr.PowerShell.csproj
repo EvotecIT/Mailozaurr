@@ -20,7 +20,7 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <OfficeIMOVersion Condition=" '$(OfficeIMOVersion)' == '' ">3.6.2</OfficeIMOVersion>
+        <OfficeIMOVersion Condition=" '$(OfficeIMOVersion)' == '' ">4.0.1</OfficeIMOVersion>
         <OfficeIMORoot Condition=" '$(OfficeIMORoot)' == '' ">..\..\..\OfficeIMO</OfficeIMORoot>
         <UseOfficeIMOProjectReferences Condition=" '$(UseOfficeIMOProjectReferences)' == '' ">false</UseOfficeIMOProjectReferences>
     </PropertyGroup>
@@ -30,7 +30,7 @@
     </ItemGroup>
 
     <ItemGroup Condition=" '$(UseOfficeIMOProjectReferences)' == 'true' ">
-        <ProjectReference Include="$(OfficeIMORoot)\OfficeIMO.Security\OfficeIMO.Security.csproj" />
+        <ProjectReference Include="$(OfficeIMORoot)\Sources\OfficeIMO.Security\OfficeIMO.Security.csproj" />
     </ItemGroup>
 
     <ItemGroup Condition=" '$(UseOfficeIMOProjectReferences)' != 'true' ">

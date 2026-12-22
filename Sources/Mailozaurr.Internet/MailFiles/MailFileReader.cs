@@ -17,15 +17,14 @@ public static class MailFileReader {
         ValidateFile(fileInfo);
         options ??= new MailFileReaderOptions();
         MailFileFormat format = ResolveFormat(fileInfo);
-        EmailReaderOptions officeOptions = ResolveOfficeOptions(options);
-        EmailReadResult result = new EmailDocumentReader(officeOptions).ReadDocument(fileInfo.FullName);
+        EmailLoadOptions officeOptions = ResolveOfficeOptions(options);
+        MailFileDocumentLoad load;
         try {
-            EnsureExpectedFormat(result.Document, format, fileInfo.FullName);
-            return Project(fileInfo.FullName, format, result, options, officeOptions);
-        } catch {
-            result.Dispose();
-            throw;
+            load = MailFileDocumentIO.Load(fileInfo.FullName, officeOptions);
+        } catch (MailFileLoadException exception) {
+            throw CreateLoadFailure(exception, format, fileInfo.FullName);
         }
+        return Complete(fileInfo.FullName, format, load, options, officeOptions);
     }
 
     /// <summary>Asynchronously reads a mail file from a path.</summary>
@@ -43,16 +42,15 @@ public static class MailFileReader {
         ValidateFile(fileInfo);
         options ??= new MailFileReaderOptions();
         MailFileFormat format = ResolveFormat(fileInfo);
-        EmailReaderOptions officeOptions = ResolveOfficeOptions(options);
-        EmailReadResult result = await new EmailDocumentReader(officeOptions)
-            .ReadDocumentAsync(fileInfo.FullName, cancellationToken).ConfigureAwait(false);
+        EmailLoadOptions officeOptions = ResolveOfficeOptions(options);
+        MailFileDocumentLoad load;
         try {
-            EnsureExpectedFormat(result.Document, format, fileInfo.FullName);
-            return Project(fileInfo.FullName, format, result, options, officeOptions);
-        } catch {
-            result.Dispose();
-            throw;
+            load = await MailFileDocumentIO.LoadAsync(fileInfo.FullName, officeOptions, cancellationToken)
+                .ConfigureAwait(false);
+        } catch (MailFileLoadException exception) {
+            throw CreateLoadFailure(exception, format, fileInfo.FullName);
         }
+        return Complete(fileInfo.FullName, format, load, options, officeOptions);
     }
 
     /// <summary>Attempts to read a mail file and returns an error message on failure.</summary>
@@ -88,22 +86,38 @@ public static class MailFileReader {
         }
     }
 
-    private static MailFileMessage Project(string path, MailFileFormat format, EmailReadResult result,
-        MailFileReaderOptions options, EmailReaderOptions officeOptions) {
-        EmailDocument document = result.Document;
-        MailFileSignatureInfo signature = options.VerifySignature
-            ? MailFileSignatureProjection.Evaluate(document, ResolveSecurityProvider(options), officeOptions)
-            : default;
-        return new MailFileMessage(path, format, result, signature, options);
+    private static MailFileMessage Complete(string path, MailFileFormat format, MailFileDocumentLoad load,
+        MailFileReaderOptions options, EmailLoadOptions officeOptions) {
+        try {
+            EnsureExpectedFormat(load.Document.Format, format, path);
+            MailFileSignatureInfo signature = options.VerifySignature
+                ? MailFileSignatureProjection.Evaluate(load.Document, ResolveSecurityProvider(options), officeOptions)
+                : default;
+            return new MailFileMessage(path, format, load, signature, options);
+        } catch {
+            load.Document.Dispose();
+            throw;
+        }
+    }
+
+    // A file whose content belongs to another format is reported as a mismatch before any other read error.
+    private static Exception CreateLoadFailure(MailFileLoadException exception, MailFileFormat format, string path) {
+        try {
+            EnsureExpectedFormat(exception.Report.Format, format, path);
+        } catch (FormatException mismatch) {
+            return mismatch;
+        }
+        return exception.ToInvalidData("The mail file could not be read");
     }
 
     private static OfficeIMO.Security.IOfficeSecurityProvider ResolveSecurityProvider(
         MailFileReaderOptions options) => options.SecurityProvider ?? throw new InvalidOperationException(
         "Mail-file signature verification requires an explicit IOfficeSecurityProvider.");
 
-    private static EmailReaderOptions ResolveOfficeOptions(MailFileReaderOptions options) =>
-        options.OfficeReaderOptions ?? new EmailReaderOptions(
-            includeAttachmentContent: options.IncludeAttachments && options.IncludeAttachmentContent);
+    private static EmailLoadOptions ResolveOfficeOptions(MailFileReaderOptions options) =>
+        options.OfficeReaderOptions ?? new EmailLoadOptions {
+            IncludeAttachmentContent = options.IncludeAttachments && options.IncludeAttachmentContent
+        };
 
     private static void ValidateFile(FileInfo fileInfo) {
         if (fileInfo == null) throw new ArgumentNullException(nameof(fileInfo));
@@ -119,12 +133,12 @@ public static class MailFileReader {
         throw new NotSupportedException($"Unsupported mail file extension '{fileInfo.Extension}'.");
     }
 
-    private static void EnsureExpectedFormat(EmailDocument document, MailFileFormat format, string path) {
+    private static void EnsureExpectedFormat(EmailFileFormat actual, MailFileFormat format, string path) {
         bool valid = format switch {
-            MailFileFormat.Msg => document.Format == EmailFileFormat.OutlookMsg,
-            MailFileFormat.Eml => document.Format == EmailFileFormat.Eml,
-            MailFileFormat.OutlookTemplate => document.Format == EmailFileFormat.OutlookTemplate,
-            MailFileFormat.Tnef => document.Format == EmailFileFormat.Tnef,
+            MailFileFormat.Msg => actual == EmailFileFormat.OutlookMsg,
+            MailFileFormat.Eml => actual == EmailFileFormat.Eml,
+            MailFileFormat.OutlookTemplate => actual == EmailFileFormat.OutlookTemplate,
+            MailFileFormat.Tnef => actual == EmailFileFormat.Tnef,
             _ => false
         };
         if (!valid) throw new FormatException($"File '{path}' content does not match its {format} extension.");

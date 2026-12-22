@@ -1,8 +1,4 @@
-using OfficeIMO.Email;
-
 namespace Mailozaurr.PowerShell;
-
-using EmailMessage = OfficeIMO.Email.EmailMessage;
 
 /// <summary>PowerShell wildcard adaptation shared by attachment commands.</summary>
 public abstract class MailAttachmentCmdletBase : AsyncPSCmdlet {
@@ -22,11 +18,11 @@ public abstract class MailAttachmentCmdletBase : AsyncPSCmdlet {
     [Parameter]
     public SwitchParameter InlineOnly { get; set; }
     /// <summary>Adapts a message or description and applies PowerShell filters.</summary>
-    protected IEnumerable<EmailMessageAttachment> GetAttachments() {
+    protected IEnumerable<MailSourceAttachment> GetAttachments() {
         object? value = InputObject is PSObject ps ? ps.BaseObject : InputObject;
-        IEnumerable<EmailMessageAttachment> attachments = value switch {
-            EmailMessage message => message.Attachments,
-            EmailMessageAttachment attachment => new[] { attachment },
+        IEnumerable<MailSourceAttachment> attachments = value switch {
+            MailSourceMessage message => message.Attachments,
+            MailSourceAttachment attachment => new[] { attachment },
             _ => throw new PSArgumentException("InputObject must be a Get-MailMessage message or Get-MailAttachment description.")
         };
         return attachments.Where(a => (!InlineOnly.IsPresent || a.IsInline) && Match(a.FileName, FileName) && Match(a.ContentType, ContentType));

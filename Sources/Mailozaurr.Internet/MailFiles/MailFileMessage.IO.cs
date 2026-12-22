@@ -27,23 +27,24 @@ public sealed partial class MailFileMessage {
         return GetMessageOrThrow(message);
     }
 
-    /// <summary>Saves the message as EML, MSG, or TNEF, inferred from the destination filename.</summary>
-    public EmailWriteResult Save(string filePath, EmailWriterOptions? options = null) =>
-        OfficeDocument.Save(filePath, options);
+    /// <summary>Saves the message as EML, MSG, OFT, TNEF, or EMLX, inferred from the destination filename unless the options set a format.</summary>
+    /// <remarks>An existing file is replaced unless the options set another <see cref="OfficeIMO.OfficeFileConflictPolicy"/>.</remarks>
+    public EmailSaveReport Save(string filePath, EmailSaveOptions? options = null) =>
+        MailFileDocumentIO.Save(OfficeDocument, filePath, options);
 
     /// <summary>Saves the message in the explicitly selected artifact format.</summary>
-    public EmailWriteResult Save(string filePath, EmailFileFormat format, EmailWriterOptions? options = null) =>
-        OfficeDocument.Save(filePath, format, options);
+    public EmailSaveReport Save(string filePath, EmailFileFormat format, EmailSaveOptions? options = null) =>
+        MailFileDocumentIO.Save(OfficeDocument, filePath, options, format);
 
     /// <summary>Asynchronously saves the message, inferring the format from the destination filename.</summary>
-    public Task<EmailWriteResult> SaveAsync(string filePath, EmailWriterOptions? options = null,
+    public Task<EmailSaveReport> SaveAsync(string filePath, EmailSaveOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        OfficeDocument.SaveAsync(filePath, options, cancellationToken);
+        MailFileDocumentIO.SaveAsync(OfficeDocument, filePath, options, null, cancellationToken);
 
     /// <summary>Asynchronously saves the message in the explicitly selected artifact format.</summary>
-    public Task<EmailWriteResult> SaveAsync(string filePath, EmailFileFormat format,
-        EmailWriterOptions? options = null, CancellationToken cancellationToken = default) =>
-        OfficeDocument.SaveAsync(filePath, format, options, cancellationToken);
+    public Task<EmailSaveReport> SaveAsync(string filePath, EmailFileFormat format,
+        EmailSaveOptions? options = null, CancellationToken cancellationToken = default) =>
+        MailFileDocumentIO.SaveAsync(OfficeDocument, filePath, options, format, cancellationToken);
 
     private static MailFileMessage GetMessageOrThrow(MailFileMessage message) {
         try {

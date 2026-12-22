@@ -1,5 +1,3 @@
-using OfficeIMO.Email;
-
 namespace Mailozaurr.PowerShell;
 
 /// <summary>
@@ -8,11 +6,11 @@ namespace Mailozaurr.PowerShell;
 /// </summary>
 /// <example><summary>Find inline images</summary><code>Get-MailMessage -Path './Mail/invoice.eml' | Get-MailAttachment -InlineOnly -ContentType 'image/*'</code></example>
 [Cmdlet(VerbsCommon.Get, "MailAttachment")]
-[OutputType(typeof(EmailMessageAttachment))]
+[OutputType(typeof(MailSourceAttachment))]
 public sealed class CmdletGetMailAttachment : MailAttachmentCmdletBase {
     /// <summary>Writes matching attachment descriptions.</summary>
     protected override Task ProcessRecordAsync() {
-        foreach (EmailMessageAttachment attachment in GetAttachments()) WriteObject(attachment);
+        foreach (MailSourceAttachment attachment in GetAttachments()) WriteObject(attachment);
         return Task.CompletedTask;
     }
 }

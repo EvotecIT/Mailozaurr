@@ -1,8 +1,7 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 
 namespace Mailozaurr.PowerShell;
-
-using EmailMessage = OfficeIMO.Email.EmailMessage;
 
 /// <summary>
 /// <para type="synopsis">Exports messages as EML, MSG, OFT, TNEF, or local HTML copies.</para>
@@ -54,14 +53,14 @@ public sealed class CmdletExportMailFile : AsyncPSCmdlet {
         object? input = InputObject is PSObject ps ? ps.BaseObject : InputObject;
         bool attempted = false;
         try {
-            if (input is not EmailMessage && input is not EmailDocument && input is not MailFileMessage)
+            if (input is not MailSourceMessage && input is not EmailDocument && input is not MailFileMessage)
                 throw new PSArgumentException("InputObject must be a Get-MailMessage view, EmailDocument, or Import-MailFile message.");
             _inputs++;
             if (ParameterSetName == "File" && _inputs > 1)
                 throw new PSArgumentException("OutputPath accepts one message. Use OutputDirectory and Format for multiple messages.");
             string output;
             if (ParameterSetName == "Directory") {
-                if (input is not EmailMessage message) throw new PSArgumentException("Batch export requires Get-MailMessage views.");
+                if (input is not MailSourceMessage message) throw new PSArgumentException("Batch export requires Get-MailMessage views.");
                 output = System.IO.Path.Combine(GetUnresolvedProviderPathFromPSPath(OutputDirectory!), message.ExportName + "." + Format.ToLowerInvariant());
             } else output = GetUnresolvedProviderPathFromPSPath(OutputPath!);
             bool html = string.Equals(System.IO.Path.GetExtension(output), ".html", StringComparison.OrdinalIgnoreCase) ||
@@ -75,28 +74,32 @@ public sealed class CmdletExportMailFile : AsyncPSCmdlet {
             if (!ShouldProcess(output, "Export mail file")) return;
             attempted = true;
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output)!);
-            IEnumerable<EmailDiagnostic> diagnostics;
+            OfficeFileConflictPolicy fileConflict = Force.IsPresent ? OfficeFileConflictPolicy.Replace : OfficeFileConflictPolicy.Fail;
+            IEnumerable<IOfficeDiagnostic> diagnostics;
             if (html) {
-                EmailHtmlExportResult result = input is EmailMessage view
-                    ? EmailHtmlExporter.Export(view, output, IncludeAttachments.IsPresent, Force.IsPresent, CancelToken)
-                    : EmailHtmlExporter.Export(input is MailFileMessage legacy ? legacy.OfficeDocument : (EmailDocument)input,
-                        output, IncludeAttachments.IsPresent, Force.IsPresent, CancelToken);
-                diagnostics = result.Diagnostics;
+                var options = new EmailHtmlExportOptions { IncludeAttachments = IncludeAttachments.IsPresent, FileConflict = fileConflict };
+                EmailHtmlExportReport report = input is MailSourceMessage view
+                    ? view.UseDocument(document => document.SaveAsHtml(output, options, CancelToken), CancelToken)
+                    : (input is MailFileMessage legacy ? legacy.OfficeDocument : (EmailDocument)input).SaveAsHtml(output, options, CancelToken);
+                diagnostics = report.Diagnostics;
             } else {
-                var options = new EmailWriterOptions(AllowLoss.IsPresent ? EmailConversionLossPolicy.Warn : EmailConversionLossPolicy.Block);
-                EmailWriteResult result = input is EmailMessage view ? view.Save(output, Force.IsPresent, CancelToken, options) :
-                    await (input is MailFileMessage legacy ? legacy.OfficeDocument : (EmailDocument)input)
-                        .SaveWithConflictPolicyAsync(output, Force.IsPresent ? EmailFileConflictPolicy.Replace : EmailFileConflictPolicy.FailIfExists,
-                            options, CancelToken);
-                diagnostics = result.Diagnostics;
+                var options = new EmailSaveOptions {
+                    LossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail,
+                    FileConflict = fileConflict
+                };
+                EmailSaveReport report = input is MailSourceMessage view
+                    ? view.UseDocument(document => document.Save(output, options, CancelToken), CancelToken)
+                    : await (input is MailFileMessage legacy ? legacy.OfficeDocument : (EmailDocument)input)
+                        .SaveAsync(output, options, CancelToken);
+                diagnostics = report.NativeDiagnostics;
             }
             bool hasErrors = false;
-            foreach (EmailDiagnostic diagnostic in diagnostics) {
+            foreach (IOfficeDiagnostic diagnostic in diagnostics) {
                 string text = $"{diagnostic.Code}: {diagnostic.Message}";
-                if (diagnostic.Severity == EmailDiagnosticSeverity.Error) {
+                if (diagnostic.Severity == OfficeDiagnosticSeverity.Error) {
                     hasErrors = true;
                     WriteError(new ErrorRecord(new InvalidDataException(text), diagnostic.Code, ErrorCategory.InvalidData, output));
-                } else if (diagnostic.Severity == EmailDiagnosticSeverity.Warning) WriteWarning(text);
+                } else if (diagnostic.Severity == OfficeDiagnosticSeverity.Warning) WriteWarning(text);
                 else WriteVerbose(text);
             }
             if (!hasErrors && PassThru.IsPresent) WriteObject(new FileInfo(output));

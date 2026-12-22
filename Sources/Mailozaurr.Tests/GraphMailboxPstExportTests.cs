@@ -59,7 +59,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
         _graph.OversizedMimeIds.Add("projects-2");
         var options = NewOptions("archive.pst", GraphMailboxExportItemTypes.All);
         // Each message is about 300 bytes plus the default 16 KiB per-item overhead, so two items fit in a part.
-        options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024);
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024 };
 
         GraphMailboxPstExportReport report = await NewExporter(options).ExportAsync();
 
@@ -137,7 +137,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
     [Fact]
     public async Task ResumesInterruptedExportFromCheckpointWithoutDuplicates() {
         var options = NewOptions("resume.pst", GraphMailboxExportItemTypes.Mail);
-        options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024);
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024 };
         options.CheckpointIntervalItems = 2;
         // Part 1 is complete, and part 2 contains the third Inbox message when the child folder download is interrupted.
         await InterruptExportAsync(options, "projects-1");
@@ -303,7 +303,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
     [InlineData(true)]
     public async Task ResumeRejectsMissingOrModifiedCompletedPartBeforeWritingMoreOutput(bool deletePart) {
         var options = NewOptions("integrity.pst", GraphMailboxExportItemTypes.Mail);
-        options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024);
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024 };
         options.CheckpointIntervalItems = 2;
         await InterruptExportAsync(options, "projects-1");
         string completed = GraphMailboxPstExporter.GetPartPath(options.DestinationPath, 1);
@@ -325,7 +325,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
     [Fact]
     public async Task ResumeAllowsRaisingPartLimitButRejectsChangedOverhead() {
         var options = NewOptions("part-limit.pst", GraphMailboxExportItemTypes.Mail);
-        options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024, maxParts: 1);
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024, MaxParts = 1 };
         options.Verify = false;
         InvalidOperationException limit = await Assert.ThrowsAsync<InvalidOperationException>(() => NewExporter(options).ExportAsync());
         Assert.Contains("needs more than 1 parts", limit.Message);
@@ -333,12 +333,12 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
 
         int requests = _graph.MimeRequests.Count;
         options.Resume = true;
-        options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024, perItemOverheadBytes: 8 * 1024, maxParts: 10);
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024, PerItemOverheadBytes = 8 * 1024, MaxParts = 10 };
         InvalidOperationException mismatch = await Assert.ThrowsAsync<InvalidOperationException>(() => NewExporter(options).ExportAsync());
         Assert.Contains("split settings", mismatch.Message);
         Assert.Equal(requests, _graph.MimeRequests.Count);
 
-        options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024, maxParts: 10);
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024, MaxParts = 10 };
         GraphMailboxPstExportReport report = await NewExporter(options).ExportAsync();
         Assert.True(report.Resumed);
         Assert.Equal(7, report.Written.Messages);
@@ -412,7 +412,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
 
     private static List<(string Folder, EmailDocument Document)> ReadPart(string path) {
         using EmailStoreSession session = EmailStoreSession.Open(path);
-        Dictionary<string, EmailStoreFolderInfo> folders = session.Folders.ToDictionary(folder => folder.Id);
+        Dictionary<EmailStoreFolderId, EmailStoreFolderInfo> folders = session.Folders.ToDictionary(folder => folder.Id);
         var result = new List<(string, EmailDocument)>();
         foreach (EmailStoreItemReference reference in session.EnumerateItems().ToList()) {
             result.Add((FolderPath(folders, reference.FolderId), session.ReadItem(reference).Document));
@@ -420,10 +420,10 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
         return result;
     }
 
-    private static string FolderPath(Dictionary<string, EmailStoreFolderInfo> folders, string id) {
+    private static string FolderPath(Dictionary<EmailStoreFolderId, EmailStoreFolderInfo> folders, EmailStoreFolderId id) {
         var names = new List<string>();
         for (EmailStoreFolderInfo? folder = folders[id]; folder != null;
-            folder = folder.ParentId != null && folders.TryGetValue(folder.ParentId, out var parent) ? parent : null) {
+            folder = folder.ParentId is { } parentId && folders.TryGetValue(parentId, out var parent) ? parent : null) {
             if (folder.SpecialFolderKind is EmailStoreSpecialFolderKind.Root or EmailStoreSpecialFolderKind.IpmSubtree) break;
             names.Insert(0, folder.Name);
         }

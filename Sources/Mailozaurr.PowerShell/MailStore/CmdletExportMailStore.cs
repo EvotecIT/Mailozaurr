@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Email.Store;
 
@@ -6,7 +7,7 @@ namespace Mailozaurr.PowerShell;
 /// <summary>
 /// <para type="synopsis">Exports selected items from a PST, OST, OLM, Mbox, EMLX, or mailbox directory.</para>
 /// <para type="description">Delegates to OfficeIMO.Email for EML, MSG, OFT, TNEF, Mbox, Maildir, or EMLX output. The source store remains read-only and the native preservation report is returned.</para>
-/// <para type="description">Unsupported source metadata blocks export unless AllowLoss is specified. The preservation report retains conversion diagnostics.</para>
+/// <para type="description">Unsupported source metadata blocks export unless AllowLoss is specified: directory formats skip the affected messages, and Mbox writes no file. The preservation report retains conversion diagnostics.</para>
 /// </summary>
 /// <example>
 ///   <summary>Export an OST to EML files</summary>
@@ -91,66 +92,65 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
             string destination = GetUnresolvedProviderPathFromPSPath(outputPath);
             if (!ShouldProcess(destination, $"Export mail store as {Format}")) return Task.CompletedTask;
 
-            var writerOptions = new EmailWriterOptions(AllowLoss.IsPresent ? EmailConversionLossPolicy.Warn : EmailConversionLossPolicy.Block);
-            object report;
-            IReadOnlyList<EmailStoreDiagnostic> diagnostics;
-            if (Format.Equals("Mbox", StringComparison.OrdinalIgnoreCase)) {
-                var options = new EmailStoreMboxExportOptions(
-                    FolderId,
-                    IncludeDescendants.IsPresent,
-                    IncludeAssociatedItems.IsPresent,
-                    IncludeOrphanedItems.IsPresent,
-                    Force.IsPresent,
-                    !StopOnError.IsPresent,
-                    MaxItems,
-                    writerOptions: new EmailMailboxWriterOptions(writerOptions));
-                EmailStoreMboxExportReport result = session.ExportToMbox(destination, options, CancelToken);
-                report = result;
-                diagnostics = result.NativeDiagnostics;
-            } else if (Format.Equals("Maildir", StringComparison.OrdinalIgnoreCase) ||
-                       Format.Equals("Emlx", StringComparison.OrdinalIgnoreCase)) {
-                EmailStoreNativeDirectoryFormat nativeFormat = Format.Equals("Maildir", StringComparison.OrdinalIgnoreCase)
-                    ? EmailStoreNativeDirectoryFormat.Maildir
-                    : EmailStoreNativeDirectoryFormat.Emlx;
-                var options = new EmailStoreNativeDirectoryExportOptions(
-                    nativeFormat,
-                    FolderId,
-                    IncludeDescendants.IsPresent,
-                    IncludeAssociatedItems.IsPresent,
-                    IncludeOrphanedItems.IsPresent,
-                    !Flatten.IsPresent,
-                    Force.IsPresent,
-                    !StopOnError.IsPresent,
-                    !NoManifest.IsPresent,
-                    MaxItems,
-                    messageOptions: writerOptions);
-                EmailStoreExportReport result = session.ExportToNativeDirectory(destination, options, CancelToken);
-                report = result;
-                diagnostics = result.NativeDiagnostics;
-            } else {
-                EmailFileFormat emailFormat = Format.ToUpperInvariant() switch {
-                    "EML" => EmailFileFormat.Eml,
-                    "MSG" => EmailFileFormat.OutlookMsg,
-                    "OFT" => EmailFileFormat.OutlookTemplate,
-                    "TNEF" => EmailFileFormat.Tnef,
-                    _ => throw new PSArgumentException($"Unsupported mail-store export format '{Format}'.")
-                };
-                var options = new EmailStoreExportOptions(
-                    emailFormat,
-                    FolderId,
-                    IncludeDescendants.IsPresent,
-                    IncludeAssociatedItems.IsPresent,
-                    IncludeOrphanedItems.IsPresent,
-                    !Flatten.IsPresent,
-                    Force.IsPresent,
-                    !StopOnError.IsPresent,
-                    !NoManifest.IsPresent,
-                    MaxItems,
-                    writerOptions: writerOptions);
-                EmailStoreExportReport result = session.ExportToDirectory(destination, options, CancelToken);
-                report = result;
-                diagnostics = result.NativeDiagnostics;
+            var selection = new EmailStoreSelection {
+                FolderId = ParseFolderId(FolderId),
+                IncludeDescendants = IncludeDescendants.IsPresent,
+                IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
+                IncludeOrphanedItems = IncludeOrphanedItems.IsPresent,
+                MaxItems = MaxItems
+            };
+            var output = new EmailStoreOutput {
+                PreserveFolderHierarchy = !Flatten.IsPresent,
+                WriteManifest = !NoManifest.IsPresent,
+                ContinueOnError = !StopOnError.IsPresent
+            };
+            OfficeFileConflictPolicy fileConflict = Force.IsPresent
+                ? OfficeFileConflictPolicy.Replace
+                : OfficeFileConflictPolicy.Fail;
+            OfficeLossPolicy lossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail;
+            OfficeConversionReport report;
+            try {
+                if (Format.Equals("Mbox", StringComparison.OrdinalIgnoreCase)) {
+                    report = session.SaveAsMbox(destination, new EmailStoreMboxExportOptions {
+                        Selection = selection,
+                        ContinueOnError = !StopOnError.IsPresent,
+                        FileConflict = fileConflict,
+                        LossPolicy = lossPolicy
+                    }, CancelToken);
+                } else if (Format.Equals("Maildir", StringComparison.OrdinalIgnoreCase) ||
+                           Format.Equals("Emlx", StringComparison.OrdinalIgnoreCase)) {
+                    report = session.SaveAsMailDirectory(destination, new EmailStoreNativeDirectoryExportOptions {
+                        Format = Format.Equals("Maildir", StringComparison.OrdinalIgnoreCase)
+                            ? EmailStoreNativeDirectoryFormat.Maildir
+                            : EmailStoreNativeDirectoryFormat.Emlx,
+                        Selection = selection,
+                        Output = output,
+                        FileConflict = fileConflict,
+                        LossPolicy = lossPolicy
+                    }, CancelToken);
+                } else {
+                    report = session.SaveAsMessages(destination, new EmailStoreExportOptions {
+                        Format = Format.ToUpperInvariant() switch {
+                            "EML" => EmailFileFormat.Eml,
+                            "MSG" => EmailFileFormat.OutlookMsg,
+                            "OFT" => EmailFileFormat.OutlookTemplate,
+                            "TNEF" => EmailFileFormat.Tnef,
+                            _ => throw new PSArgumentException($"Unsupported mail-store export format '{Format}'.")
+                        },
+                        Selection = selection,
+                        Output = output,
+                        FileConflict = fileConflict,
+                        LossPolicy = lossPolicy
+                    }, CancelToken);
+                }
+            } catch (OfficeConversionException exception) when (
+                exception.Report is EmailStoreExportReport or EmailStoreMboxExportReport) {
+                // A refused loss still has a report that says which items were written and why others were not.
+                report = (OfficeConversionReport)exception.Report;
             }
+            IReadOnlyList<EmailStoreDiagnostic> diagnostics = report is EmailStoreMboxExportReport mbox
+                ? mbox.NativeDiagnostics
+                : ((EmailStoreExportReport)report).NativeDiagnostics;
             WriteObject(report);
             WriteStoreDiagnostics(diagnostics, destination);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {

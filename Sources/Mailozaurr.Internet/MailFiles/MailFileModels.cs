@@ -108,13 +108,14 @@ public sealed partial class MailFileMessage : IDisposable {
     private readonly bool _includeHeaders;
     private bool _disposed;
 
-    internal MailFileMessage(string filePath, MailFileFormat format, EmailReadResult officeReadResult,
+    internal MailFileMessage(string filePath, MailFileFormat format, MailFileDocumentLoad load,
         MailFileSignatureInfo signature, MailFileReaderOptions options) {
         FilePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
         Format = format;
-        OfficeReadResult = officeReadResult ?? throw new ArgumentNullException(nameof(officeReadResult));
-        OfficeDocument = officeReadResult.Document;
-        Diagnostics = officeReadResult.Diagnostics;
+        if (load == null) throw new ArgumentNullException(nameof(load));
+        OfficeDocument = load.Document;
+        OfficeLoadReport = load.Report;
+        Diagnostics = load.Report.NativeDiagnostics;
         SignatureVerification = signature.Verification;
         SignatureIsValid = signature.IsValid;
         SignedBy = signature.SignedBy;
@@ -188,25 +189,18 @@ public sealed partial class MailFileMessage : IDisposable {
     /// <summary>Structured OfficeIMO read diagnostics.</summary>
     public IReadOnlyList<EmailDiagnostic> Diagnostics { get; }
     /// <summary>True when the OfficeIMO reader produced at least one error diagnostic.</summary>
-    public bool HasErrors {
-        get {
-            foreach (EmailDiagnostic diagnostic in Diagnostics) {
-                if (diagnostic.Severity == EmailDiagnosticSeverity.Error) return true;
-            }
-            return false;
-        }
-    }
-    /// <summary>Complete owner document, including typed Outlook items and retained MAPI values.</summary>
+    public bool HasErrors => OfficeLoadReport.HasErrors;
+    /// <summary>Complete owner document, including typed Outlook items, retained MAPI values, and file-backed attachment lifetime.</summary>
     public EmailDocument OfficeDocument { get; }
-    /// <summary>Owner read result, including consumed bytes and file-backed attachment lifetime.</summary>
-    public EmailReadResult OfficeReadResult { get; }
-    /// <summary>True after this message has released its OfficeIMO read-result resources.</summary>
+    /// <summary>OfficeIMO load report, including diagnostics, consumed bytes, and processing budget.</summary>
+    public EmailLoadReport OfficeLoadReport { get; }
+    /// <summary>True after this message has released its OfficeIMO document resources.</summary>
     public bool IsDisposed => _disposed;
 
-    /// <summary>Releases temporary file-backed attachment content owned by the OfficeIMO read result.</summary>
+    /// <summary>Releases temporary file-backed attachment content owned by the OfficeIMO document.</summary>
     public void Dispose() {
         if (_disposed) return;
-        OfficeReadResult.Dispose();
+        OfficeDocument.Dispose();
         _disposed = true;
     }
 
@@ -214,7 +208,7 @@ public sealed partial class MailFileMessage : IDisposable {
     public MimeMessage ToMimeMessage() => MailFileMimeAdapter.ToMimeMessage(OfficeDocument);
 
     /// <summary>Creates a MimeKit message while retaining OfficeIMO preservation and fidelity diagnostics.</summary>
-    public MailFileMimeMessageConversionResult ConvertToMimeMessage(EmailWriterOptions? options = null) =>
+    public MailFileMimeMessageConversionResult ConvertToMimeMessage(EmailSaveOptions? options = null) =>
         MailFileMimeAdapter.ConvertToMimeMessage(OfficeDocument, options);
 
     /// <summary>Asynchronously creates a MimeKit message from the current OfficeIMO owner document.</summary>
@@ -223,7 +217,7 @@ public sealed partial class MailFileMessage : IDisposable {
 
     /// <summary>Asynchronously creates a MimeKit message while retaining OfficeIMO diagnostics.</summary>
     public Task<MailFileMimeMessageConversionResult> ConvertToMimeMessageAsync(
-        EmailWriterOptions? options = null, CancellationToken cancellationToken = default) =>
+        EmailSaveOptions? options = null, CancellationToken cancellationToken = default) =>
         MailFileMimeAdapter.ConvertToMimeMessageAsync(OfficeDocument, options, cancellationToken);
 
     /// <summary>Attempts to expose the protected MSG payload as a MimeKit entity.</summary>

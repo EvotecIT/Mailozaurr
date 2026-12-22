@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using OfficeIMO;
 using OfficeIMO.Email;
 using Xunit;
 
@@ -66,7 +67,7 @@ public class EmailMessageConversionTests {
         Assert.False(File.Exists(Path.Combine(outputDir, "sample.eml")));
 
         var results = EmailMessage.ConvertMsgToEml(new[] { msgPath }, outputDir, true,
-            new EmailWriterOptions(EmailConversionLossPolicy.Warn)).ToList();
+            new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report }).ToList();
 
         Assert.Single(results);
         Assert.True(results[0].Status);
