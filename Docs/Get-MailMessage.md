@@ -211,7 +211,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## OUTPUTS
 
-- `OfficeIMO.Email.EmailMessage`
+- `Mailozaurr.MailSourceMessage`
 
 ## RELATED LINKS
 

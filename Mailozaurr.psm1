@@ -12,21 +12,26 @@ $script:PowerForgeDesktopAssemblyResolver = $null
 $script:PowerForgeDependencyCheck = $null
 $PowerForgeModuleImportCompleted = $false
 try {
+    $script:PowerForgeImportedAliases = [System.Collections.Generic.List[System.Management.Automation.AliasInfo]]::new()
+    $script:PowerForgeExportImportedAliases = $false
     # The loader runs in its own scope, so its working variables do not stay in the module.
     & {
         # Load the precompiled PowerForge module loader built for this PowerShell edition.
-        if (-not ('PowerForge.ModuleLoader.V2.SharedAssemblyPolicy' -as [type])) {
+        if (-not ('PowerForge.ModuleLoader.V4.ForwardedTypeAccelerators' -as [type])) {
             $PowerForgeLoaderEdition = if ($PSEdition -eq 'Core') {
                 'Core' 
             } else {
                 'Desktop' 
             }
-            $PowerForgeLoaderPath = [IO.Path]::Combine($PowerForgeModuleRoot, 'Loader', $PowerForgeLoaderEdition, 'PowerForge.ModuleLoader.V2.dll')
+            $PowerForgeLoaderPath = [IO.Path]::Combine($PowerForgeModuleRoot, 'Loader', $PowerForgeLoaderEdition, 'PowerForge.ModuleLoader.V4.dll')
             try {
-                Add-Type -Path $PowerForgeLoaderPath -ErrorAction Stop
+                # Import-Module loads the assembly without importing Microsoft.PowerShell.Utility, as Add-Type would.
+                # The loader declares no commands; removing its module object keeps only the loaded types.
+                $PowerForgeLoaderModule = Microsoft.PowerShell.Core\Import-Module -Name $PowerForgeLoaderPath -PassThru -ErrorAction Stop
+                Microsoft.PowerShell.Core\Remove-Module -ModuleInfo $PowerForgeLoaderModule -Force
             } catch {
-                # Another runspace can load the same loader between the probe and Add-Type.
-                if (-not ('PowerForge.ModuleLoader.V2.SharedAssemblyPolicy' -as [type])) {
+                # Another runspace can load the same loader between the probe and the import.
+                if (-not ('PowerForge.ModuleLoader.V4.ForwardedTypeAccelerators' -as [type])) {
                     throw
                 }
             }
@@ -52,7 +57,14 @@ try {
                     }
                 }
             })
-        $BinaryModuleDirectories = [string[]]@($BinaryModulePaths | ForEach-Object { [IO.Path]::GetDirectoryName($_) } | Select-Object -Unique)
+        # Import avoids cmdlets from Microsoft.PowerShell.Utility and .Management; loading either module costs more than the loader.
+        $BinaryModuleDirectorySet = [System.Collections.Generic.HashSet[string]]::new()
+        $BinaryModuleDirectories = [string[]]@(foreach ($BinaryModulePath in $BinaryModulePaths) {
+                $BinaryModuleDirectory = [IO.Path]::GetDirectoryName($BinaryModulePath)
+                if ($BinaryModuleDirectorySet.Add($BinaryModuleDirectory)) {
+                    $BinaryModuleDirectory
+                }
+            })
         if ($PSEdition -ne 'Core' -and $BinaryModuleDirectories.Count -gt 0) {
             # Windows PowerShell holds one copy of an assembly without a strong name per session. Reuse a compatible
             # copy another module already loaded and say so; stop here with one clear message when it cannot work.
@@ -84,7 +96,7 @@ try {
             }.GetNewClosure()
         }
         $LibrariesScript = [IO.Path]::Combine($PowerForgeModuleRoot, 'Mailozaurr.Libraries.ps1')
-        if ($PSEdition -ne 'Core' -and (Test-Path -LiteralPath $LibrariesScript)) {
+        if ($PSEdition -ne 'Core' -and [IO.File]::Exists($LibrariesScript)) {
             # Windows PowerShell loads the dependencies before the module assemblies that need them.
             . $LibrariesScript
         }
@@ -115,7 +127,7 @@ try {
                             $ModuleAssembly,
                             $LibraryDirectory,
                             'AllowList',
-                            [string[]]@('MailKit.Net.Pop3.Pop3Client', 'MailKit.Net.Smtp.SmtpCapability', 'MailKit.Security.SecureSocketOptions', 'MailKit.UniqueId', 'Mailozaurr.ClientSmtp', 'Mailozaurr.Definitions.AttachmentStreamStagingOptions', 'Mailozaurr.Definitions.EmailMessageContent', 'Mailozaurr.Definitions.StreamAttachmentDescriptor', 'Mailozaurr.EmailEncryption', 'Mailozaurr.EmailMessage', 'Mailozaurr.EmailProvider', 'Mailozaurr.FilePendingMessageRepository', 'Mailozaurr.FileSentMessageRepository', 'Mailozaurr.Graph', 'Mailozaurr.GraphApiErrorParser', 'Mailozaurr.GraphAttachment', 'Mailozaurr.GraphContent', 'Mailozaurr.GraphEmailMessage', 'Mailozaurr.GraphEvent', 'Mailozaurr.GraphHttpMethod', 'Mailozaurr.GraphMailboxFolderStatistics', 'Mailozaurr.GraphMailboxPermission', 'Mailozaurr.GraphMessage', 'Mailozaurr.GraphMessageInfo', 'Mailozaurr.GraphSendPolicy', 'Mailozaurr.GraphUploadSessionResult', 'Mailozaurr.HtmlUtils', 'Mailozaurr.ImapEmailMessage', 'Mailozaurr.ImapMessageInfo', 'Mailozaurr.LoggingMessages', 'Mailozaurr.MailozaurrOptions', 'Mailozaurr.MailFileAddress', 'Mailozaurr.MailFileAttachment', 'Mailozaurr.MailFileFormat', 'Mailozaurr.MailFileMessage', 'Mailozaurr.MailFileReader', 'Mailozaurr.MailFileReaderOptions', 'Mailozaurr.MailFileRecipient', 'Mailozaurr.MailFileRecipientType', 'Mailozaurr.MicrosoftGraphUtils', 'Mailozaurr.NonDeliveryReports.NonDeliveryReport', 'Mailozaurr.PendingMessageRecord', 'Mailozaurr.PendingMessageRepositoryOptions', 'Mailozaurr.PendingMessageSenderFactory', 'Mailozaurr.Pop3Connector', 'Mailozaurr.Pop3EmailMessage', 'Mailozaurr.Pop3MessageInfo', 'Mailozaurr.SendLogResolver', 'Mailozaurr.SentMessageRecord', 'Mailozaurr.Smtp', 'Mailozaurr.SmtpConnectionPool', 'Mailozaurr.SmtpConnectionInfo', 'Mailozaurr.SmtpDeliverySession', 'Mailozaurr.SmtpResult', 'Mailozaurr.TemporarySmimeCertificate', 'MimeKit.BodyBuilder', 'MimeKit.MailboxAddress', 'MimeKit.MimeMessage', 'MimeKit.TextPart', 'OfficeIMO.Email.AddressBook.OfflineAddressBookReaderOptions', 'OfficeIMO.Email.AddressBook.OfflineAddressBookObjectType', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchCheckpoint', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchFields', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchMatchMode', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchReport', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchResult', 'OfficeIMO.Email.ContentLineReaderOptions', 'OfficeIMO.Email.Data.EmailDataArtifactKind', 'OfficeIMO.Email.Data.EmailDataOpenOptions', 'OfficeIMO.Email.Data.EmailDataOpenResult', 'OfficeIMO.Email.EmailReaderOptions', 'OfficeIMO.Email.EmailSemanticComparisonOptions', 'OfficeIMO.Email.EmailSemanticComparisonReport', 'OfficeIMO.Email.EmailSemanticFingerprint', 'OfficeIMO.Email.OutlookItemKind', 'OfficeIMO.Email.Store.EmailStoreContentMatchMode', 'OfficeIMO.Email.Store.EmailConversationGraph', 'OfficeIMO.Email.Store.EmailConversationGraphOptions', 'OfficeIMO.Email.Store.EmailStoreContentSearchCheckpoint', 'OfficeIMO.Email.Store.EmailStoreContentSearchFields', 'OfficeIMO.Email.Store.EmailStoreFormat', 'OfficeIMO.Email.Store.EmailStoreItemReadParts', 'OfficeIMO.Email.Store.EmailStoreMergeFolderMode', 'OfficeIMO.Email.Store.EmailStoreMaintenancePlan', 'OfficeIMO.Email.Store.EmailStoreReaderOptions', 'OfficeIMO.Email.Store.EmailStoreSession', 'OfficeIMO.Email.Store.EmailStoreSpecialFolderKind', 'OfficeIMO.Email.Store.EmailStoreValidationMode'),
+                            [string[]]@('MailKit.Net.Pop3.Pop3Client', 'MailKit.Net.Smtp.SmtpCapability', 'MailKit.Security.SecureSocketOptions', 'MailKit.UniqueId', 'Mailozaurr.ClientSmtp', 'Mailozaurr.Definitions.AttachmentStreamStagingOptions', 'Mailozaurr.Definitions.EmailMessageContent', 'Mailozaurr.Definitions.StreamAttachmentDescriptor', 'Mailozaurr.EmailEncryption', 'Mailozaurr.EmailMessage', 'Mailozaurr.EmailProvider', 'Mailozaurr.FilePendingMessageRepository', 'Mailozaurr.FileSentMessageRepository', 'Mailozaurr.Graph', 'Mailozaurr.GraphApiErrorParser', 'Mailozaurr.GraphAttachment', 'Mailozaurr.GraphContent', 'Mailozaurr.GraphEmailMessage', 'Mailozaurr.GraphEvent', 'Mailozaurr.GraphHttpMethod', 'Mailozaurr.GraphMailboxFolderStatistics', 'Mailozaurr.GraphMailboxPermission', 'Mailozaurr.GraphMessage', 'Mailozaurr.GraphMessageInfo', 'Mailozaurr.GraphSendPolicy', 'Mailozaurr.GraphUploadSessionResult', 'Mailozaurr.HtmlUtils', 'Mailozaurr.ImapEmailMessage', 'Mailozaurr.ImapMessageInfo', 'Mailozaurr.LoggingMessages', 'Mailozaurr.MailozaurrOptions', 'Mailozaurr.MailFileAddress', 'Mailozaurr.MailFileAttachment', 'Mailozaurr.MailFileFormat', 'Mailozaurr.MailFileMessage', 'Mailozaurr.MailFileReader', 'Mailozaurr.MailFileReaderOptions', 'Mailozaurr.MailFileRecipient', 'Mailozaurr.MailFileRecipientType', 'Mailozaurr.MicrosoftGraphUtils', 'Mailozaurr.NonDeliveryReports.NonDeliveryReport', 'Mailozaurr.PendingMessageRecord', 'Mailozaurr.PendingMessageRepositoryOptions', 'Mailozaurr.PendingMessageSenderFactory', 'Mailozaurr.Pop3Connector', 'Mailozaurr.Pop3EmailMessage', 'Mailozaurr.Pop3MessageInfo', 'Mailozaurr.SendLogResolver', 'Mailozaurr.SentMessageRecord', 'Mailozaurr.Smtp', 'Mailozaurr.SmtpConnectionPool', 'Mailozaurr.SmtpConnectionInfo', 'Mailozaurr.SmtpDeliverySession', 'Mailozaurr.SmtpResult', 'Mailozaurr.TemporarySmimeCertificate', 'MimeKit.BodyBuilder', 'MimeKit.MailboxAddress', 'MimeKit.MimeMessage', 'MimeKit.TextPart', 'OfficeIMO.Email.AddressBook.OfflineAddressBookReaderOptions', 'OfficeIMO.Email.AddressBook.OfflineAddressBookObjectType', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchCheckpoint', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchFields', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchMatchMode', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchReport', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchResult', 'OfficeIMO.Email.ContentLineLoadOptions', 'OfficeIMO.Email.Data.EmailDataArtifactKind', 'OfficeIMO.Email.Data.EmailDataOpenOptions', 'OfficeIMO.Email.Data.EmailDataOpenResult', 'OfficeIMO.Email.EmailLoadOptions', 'OfficeIMO.Email.EmailSemanticComparisonOptions', 'OfficeIMO.Email.EmailSemanticComparisonReport', 'OfficeIMO.Email.EmailSemanticFingerprint', 'OfficeIMO.Email.OutlookItemKind', 'OfficeIMO.Email.Store.EmailStoreContentMatchMode', 'OfficeIMO.Email.Store.EmailConversationGraph', 'OfficeIMO.Email.Store.EmailConversationGraphOptions', 'OfficeIMO.Email.Store.EmailStoreContentSearchCheckpoint', 'OfficeIMO.Email.Store.EmailStoreContentSearchFields', 'OfficeIMO.Email.Store.EmailStoreFormat', 'OfficeIMO.Email.Store.EmailStoreItemReadParts', 'OfficeIMO.Email.Store.EmailStoreMergeFolderMode', 'OfficeIMO.Email.Store.EmailStoreMaintenancePlan', 'OfficeIMO.Email.Store.EmailStoreReaderOptions', 'OfficeIMO.Email.Store.EmailStoreSession', 'OfficeIMO.Email.Store.EmailStoreSpecialFolderKind', 'OfficeIMO.Email.Store.EmailStoreValidationMode'),
                             [string[]]@(),
                             $PowerForgeModuleName,
                             $PSScriptRoot)
@@ -152,9 +164,9 @@ try {
                     }
                     if ($InnerModule) {
                         # The loader runs in its own scope, where Import-Module leaves the imported module's aliases.
-                        # Define them on the module so its exports publish them.
+                        # Collect them; the module scope defines and exports them after the loader returns.
                         foreach ($ImportedAlias in @($InnerModule.ExportedAliases.Values)) {
-                            Set-Alias -Name $ImportedAlias.Name -Value $ImportedAlias.Definition -Scope Script -Force
+                            $script:PowerForgeImportedAliases.Add($ImportedAlias)
                         }
                         # Import-Module -Assembly inside this script module imports the inner binary module as a nested module,
                         # so its cmdlets and aliases are visible here and Export-ModuleMember can publish them on this module.
@@ -172,7 +184,7 @@ try {
                                     # Inspect existing names without requiring write access; ambiguity fails closed.
                                     try {
                                         $PowerForgeProbeDirectory = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($PowerForgeProbePath))
-                                        $PowerForgeNames = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+                                        $PowerForgeNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
                                         foreach ($PowerForgeEntry in [IO.Directory]::EnumerateFileSystemEntries($PowerForgeProbeDirectory)) {
                                             [void] $PowerForgeNames.Add([IO.Path]::GetFileName($PowerForgeEntry))
                                         }
@@ -212,6 +224,8 @@ try {
                             # that caller's export table. The imported inner module's commands remain available to this script.
                         } else {
                             Export-ModuleMember -Cmdlet ([string[]]@($InnerModule.ExportedCmdlets.Keys)) -Alias ([string[]]@($InnerModule.ExportedAliases.Keys))
+                            # Aliases the loader collected are defined at the module scope later; export them there too.
+                            $script:PowerForgeExportImportedAliases = $true
                         }
                     }
                 } else {
@@ -223,9 +237,9 @@ try {
                     }
                     if ($InnerModule) {
                         # The loader runs in its own scope, where Import-Module leaves the imported module's aliases.
-                        # Define them on the module so its exports publish them.
+                        # Collect them; the module scope defines and exports them after the loader returns.
                         foreach ($ImportedAlias in @($InnerModule.ExportedAliases.Values)) {
-                            Set-Alias -Name $ImportedAlias.Name -Value $ImportedAlias.Definition -Scope Script -Force
+                            $script:PowerForgeImportedAliases.Add($ImportedAlias)
                         }
                     }
                 }
@@ -247,7 +261,7 @@ try {
                     $PowerForgeTypeAcceleratorRegistration = [PowerForge.ModuleLoader.V1.TypeAcceleratorRegistration]::RegisterFromDirectory(
                         ($LoadedDirectory),
                         'AllowList',
-                        [string[]]@('MailKit.Net.Pop3.Pop3Client', 'MailKit.Net.Smtp.SmtpCapability', 'MailKit.Security.SecureSocketOptions', 'MailKit.UniqueId', 'Mailozaurr.ClientSmtp', 'Mailozaurr.Definitions.AttachmentStreamStagingOptions', 'Mailozaurr.Definitions.EmailMessageContent', 'Mailozaurr.Definitions.StreamAttachmentDescriptor', 'Mailozaurr.EmailEncryption', 'Mailozaurr.EmailMessage', 'Mailozaurr.EmailProvider', 'Mailozaurr.FilePendingMessageRepository', 'Mailozaurr.FileSentMessageRepository', 'Mailozaurr.Graph', 'Mailozaurr.GraphApiErrorParser', 'Mailozaurr.GraphAttachment', 'Mailozaurr.GraphContent', 'Mailozaurr.GraphEmailMessage', 'Mailozaurr.GraphEvent', 'Mailozaurr.GraphHttpMethod', 'Mailozaurr.GraphMailboxFolderStatistics', 'Mailozaurr.GraphMailboxPermission', 'Mailozaurr.GraphMessage', 'Mailozaurr.GraphMessageInfo', 'Mailozaurr.GraphSendPolicy', 'Mailozaurr.GraphUploadSessionResult', 'Mailozaurr.HtmlUtils', 'Mailozaurr.ImapEmailMessage', 'Mailozaurr.ImapMessageInfo', 'Mailozaurr.LoggingMessages', 'Mailozaurr.MailozaurrOptions', 'Mailozaurr.MailFileAddress', 'Mailozaurr.MailFileAttachment', 'Mailozaurr.MailFileFormat', 'Mailozaurr.MailFileMessage', 'Mailozaurr.MailFileReader', 'Mailozaurr.MailFileReaderOptions', 'Mailozaurr.MailFileRecipient', 'Mailozaurr.MailFileRecipientType', 'Mailozaurr.MicrosoftGraphUtils', 'Mailozaurr.NonDeliveryReports.NonDeliveryReport', 'Mailozaurr.PendingMessageRecord', 'Mailozaurr.PendingMessageRepositoryOptions', 'Mailozaurr.PendingMessageSenderFactory', 'Mailozaurr.Pop3Connector', 'Mailozaurr.Pop3EmailMessage', 'Mailozaurr.Pop3MessageInfo', 'Mailozaurr.SendLogResolver', 'Mailozaurr.SentMessageRecord', 'Mailozaurr.Smtp', 'Mailozaurr.SmtpConnectionPool', 'Mailozaurr.SmtpConnectionInfo', 'Mailozaurr.SmtpDeliverySession', 'Mailozaurr.SmtpResult', 'Mailozaurr.TemporarySmimeCertificate', 'MimeKit.BodyBuilder', 'MimeKit.MailboxAddress', 'MimeKit.MimeMessage', 'MimeKit.TextPart', 'OfficeIMO.Email.AddressBook.OfflineAddressBookReaderOptions', 'OfficeIMO.Email.AddressBook.OfflineAddressBookObjectType', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchCheckpoint', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchFields', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchMatchMode', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchReport', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchResult', 'OfficeIMO.Email.ContentLineReaderOptions', 'OfficeIMO.Email.Data.EmailDataArtifactKind', 'OfficeIMO.Email.Data.EmailDataOpenOptions', 'OfficeIMO.Email.Data.EmailDataOpenResult', 'OfficeIMO.Email.EmailReaderOptions', 'OfficeIMO.Email.EmailSemanticComparisonOptions', 'OfficeIMO.Email.EmailSemanticComparisonReport', 'OfficeIMO.Email.EmailSemanticFingerprint', 'OfficeIMO.Email.OutlookItemKind', 'OfficeIMO.Email.Store.EmailStoreContentMatchMode', 'OfficeIMO.Email.Store.EmailConversationGraph', 'OfficeIMO.Email.Store.EmailConversationGraphOptions', 'OfficeIMO.Email.Store.EmailStoreContentSearchCheckpoint', 'OfficeIMO.Email.Store.EmailStoreContentSearchFields', 'OfficeIMO.Email.Store.EmailStoreFormat', 'OfficeIMO.Email.Store.EmailStoreItemReadParts', 'OfficeIMO.Email.Store.EmailStoreMergeFolderMode', 'OfficeIMO.Email.Store.EmailStoreMaintenancePlan', 'OfficeIMO.Email.Store.EmailStoreReaderOptions', 'OfficeIMO.Email.Store.EmailStoreSession', 'OfficeIMO.Email.Store.EmailStoreSpecialFolderKind', 'OfficeIMO.Email.Store.EmailStoreValidationMode'),
+                        [string[]]@('MailKit.Net.Pop3.Pop3Client', 'MailKit.Net.Smtp.SmtpCapability', 'MailKit.Security.SecureSocketOptions', 'MailKit.UniqueId', 'Mailozaurr.ClientSmtp', 'Mailozaurr.Definitions.AttachmentStreamStagingOptions', 'Mailozaurr.Definitions.EmailMessageContent', 'Mailozaurr.Definitions.StreamAttachmentDescriptor', 'Mailozaurr.EmailEncryption', 'Mailozaurr.EmailMessage', 'Mailozaurr.EmailProvider', 'Mailozaurr.FilePendingMessageRepository', 'Mailozaurr.FileSentMessageRepository', 'Mailozaurr.Graph', 'Mailozaurr.GraphApiErrorParser', 'Mailozaurr.GraphAttachment', 'Mailozaurr.GraphContent', 'Mailozaurr.GraphEmailMessage', 'Mailozaurr.GraphEvent', 'Mailozaurr.GraphHttpMethod', 'Mailozaurr.GraphMailboxFolderStatistics', 'Mailozaurr.GraphMailboxPermission', 'Mailozaurr.GraphMessage', 'Mailozaurr.GraphMessageInfo', 'Mailozaurr.GraphSendPolicy', 'Mailozaurr.GraphUploadSessionResult', 'Mailozaurr.HtmlUtils', 'Mailozaurr.ImapEmailMessage', 'Mailozaurr.ImapMessageInfo', 'Mailozaurr.LoggingMessages', 'Mailozaurr.MailozaurrOptions', 'Mailozaurr.MailFileAddress', 'Mailozaurr.MailFileAttachment', 'Mailozaurr.MailFileFormat', 'Mailozaurr.MailFileMessage', 'Mailozaurr.MailFileReader', 'Mailozaurr.MailFileReaderOptions', 'Mailozaurr.MailFileRecipient', 'Mailozaurr.MailFileRecipientType', 'Mailozaurr.MicrosoftGraphUtils', 'Mailozaurr.NonDeliveryReports.NonDeliveryReport', 'Mailozaurr.PendingMessageRecord', 'Mailozaurr.PendingMessageRepositoryOptions', 'Mailozaurr.PendingMessageSenderFactory', 'Mailozaurr.Pop3Connector', 'Mailozaurr.Pop3EmailMessage', 'Mailozaurr.Pop3MessageInfo', 'Mailozaurr.SendLogResolver', 'Mailozaurr.SentMessageRecord', 'Mailozaurr.Smtp', 'Mailozaurr.SmtpConnectionPool', 'Mailozaurr.SmtpConnectionInfo', 'Mailozaurr.SmtpDeliverySession', 'Mailozaurr.SmtpResult', 'Mailozaurr.TemporarySmimeCertificate', 'MimeKit.BodyBuilder', 'MimeKit.MailboxAddress', 'MimeKit.MimeMessage', 'MimeKit.TextPart', 'OfficeIMO.Email.AddressBook.OfflineAddressBookReaderOptions', 'OfficeIMO.Email.AddressBook.OfflineAddressBookObjectType', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchCheckpoint', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchFields', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchMatchMode', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchReport', 'OfficeIMO.Email.AddressBook.OfflineAddressBookSearchResult', 'OfficeIMO.Email.ContentLineLoadOptions', 'OfficeIMO.Email.Data.EmailDataArtifactKind', 'OfficeIMO.Email.Data.EmailDataOpenOptions', 'OfficeIMO.Email.Data.EmailDataOpenResult', 'OfficeIMO.Email.EmailLoadOptions', 'OfficeIMO.Email.EmailSemanticComparisonOptions', 'OfficeIMO.Email.EmailSemanticComparisonReport', 'OfficeIMO.Email.EmailSemanticFingerprint', 'OfficeIMO.Email.OutlookItemKind', 'OfficeIMO.Email.Store.EmailStoreContentMatchMode', 'OfficeIMO.Email.Store.EmailConversationGraph', 'OfficeIMO.Email.Store.EmailConversationGraphOptions', 'OfficeIMO.Email.Store.EmailStoreContentSearchCheckpoint', 'OfficeIMO.Email.Store.EmailStoreContentSearchFields', 'OfficeIMO.Email.Store.EmailStoreFormat', 'OfficeIMO.Email.Store.EmailStoreItemReadParts', 'OfficeIMO.Email.Store.EmailStoreMergeFolderMode', 'OfficeIMO.Email.Store.EmailStoreMaintenancePlan', 'OfficeIMO.Email.Store.EmailStoreReaderOptions', 'OfficeIMO.Email.Store.EmailStoreSession', 'OfficeIMO.Email.Store.EmailStoreSpecialFolderKind', 'OfficeIMO.Email.Store.EmailStoreValidationMode'),
                         [string[]]@(),
                         [string[]]@(),
                         $PowerForgeModuleName,
@@ -289,6 +303,24 @@ try {
             $PowerForgeDesktopAssemblyResolver.BootstrapActive = $false
         }
     }
+    # Define the aliases the loader collected at the module scope. The alias provider needs no cmdlet module.
+    foreach ($PowerForgeImportedAlias in $script:PowerForgeImportedAliases) {
+        $null = $ExecutionContext.SessionState.InvokeProvider.Item.Set([string[]]@('Alias:' + $PowerForgeImportedAlias.Name), $PowerForgeImportedAlias.Definition, $true, $true)
+    }
+    if ($script:PowerForgeExportImportedAliases -and $script:PowerForgeImportedAliases.Count -gt 0) {
+        Export-ModuleMember -Alias ([string[]]@(foreach ($PowerForgeImportedAlias in $script:PowerForgeImportedAliases) {
+                    $PowerForgeImportedAlias.Name 
+                }))
+    }
+    foreach ($PowerForgeImportedAliasVariable in @('PowerForgeImportedAlias', 'PowerForgeImportedAliases', 'PowerForgeExportImportedAliases')) {
+        try {
+            $ExecutionContext.SessionState.PSVariable.Remove($PowerForgeImportedAliasVariable)
+        } catch {
+            # Also keeps PowerShell from optimizing these variables into locals that the API cannot remove.
+            Remove-Variable -Name $PowerForgeImportedAliasVariable -Scope Script -Force -ErrorAction SilentlyContinue
+        }
+    }
+    $ExecutionContext.SessionState.PSVariable.Remove('PowerForgeImportedAliasVariable')
     # PowerForge script payload begin
 
     # PowerForge script payload end

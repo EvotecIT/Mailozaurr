@@ -10,7 +10,7 @@ Exports selected items from a PST, OST, OLM, Mbox, EMLX, or mailbox directory.
 
 Delegates to OfficeIMO.Email for EML, MSG, OFT, TNEF, Mbox, Maildir, or EMLX output. The source store remains read-only and the native preservation report is returned.
 
-Unsupported source metadata blocks export unless AllowLoss is specified. The preservation report retains conversion diagnostics.
+Unsupported source metadata blocks export unless AllowLoss is specified: directory formats skip the affected messages, and Mbox writes no file. The preservation report retains conversion diagnostics.
 
 ## SYNTAX
 ### __AllParameterSets

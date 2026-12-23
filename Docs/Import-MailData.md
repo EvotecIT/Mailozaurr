@@ -13,7 +13,7 @@ Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Import-MailData [-InputPath] <string> [-ExpectedKind <EmailDataArtifactKind>] [-UseStreamingEmailReader] [-EmailReaderOptions <EmailReaderOptions>] [-ContentLineReaderOptions <ContentLineReaderOptions>] [-StoreReaderOptions <EmailStoreReaderOptions>] [-AddressBookReaderOptions <OfflineAddressBookReaderOptions>] [<CommonParameters>]
+Import-MailData [-InputPath] <string> [-ExpectedKind <EmailDataArtifactKind>] [-UseStreamingEmailReader] [-EmailReaderOptions <EmailLoadOptions>] [-ContentLineReaderOptions <ContentLineLoadOptions>] [-StoreReaderOptions <EmailStoreReaderOptions>] [-AddressBookReaderOptions <OfflineAddressBookReaderOptions>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -51,7 +51,7 @@ Accept wildcard characters: False
 Optional bounded policy for ICS and VCF content-line artifacts.
 
 ```yaml
-Type: ContentLineReaderOptions
+Type: ContentLineLoadOptions
 Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
@@ -67,7 +67,7 @@ Accept wildcard characters: False
 Optional bounded policy for individual EML, MSG, OFT, or TNEF artifacts.
 
 ```yaml
-Type: EmailReaderOptions
+Type: EmailLoadOptions
 Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:

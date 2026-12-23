@@ -2,7 +2,7 @@
 Module Name: Mailozaurr
 Module Guid: 2b0ea9f1-3ff1-4300-b939-106d5da608fa
 Download Help Link: https://github.com/EvotecIT/MailoZaurr
-Help Version: 3.1.5
+Help Version: 3.1.6
 Locale: en-US
 ---
 # Mailozaurr Module
@@ -160,7 +160,7 @@ Exports selected items from a PST, OST, OLM, Mbox, EMLX, or mailbox directory.
 
 Delegates to OfficeIMO.Email for EML, MSG, OFT, TNEF, Mbox, Maildir, or EMLX output. The source store remains read-only and the native preservation report is returned.
 
-Unsupported source metadata blocks export unless AllowLoss is specified. The preservation report retains conversion diagnostics.
+Unsupported source metadata blocks export unless AllowLoss is specified: directory formats skip the affected messages, and Mbox writes no file. The preservation report retains conversion diagnostics.
 
 ### [Get-DmarcReport](Get-DmarcReport.md)
 Searches for DMARC aggregate reports in a mailbox.
