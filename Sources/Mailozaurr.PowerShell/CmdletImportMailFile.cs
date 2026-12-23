@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Security;
 using System.Management.Automation;
@@ -73,7 +74,7 @@ public sealed class CmdletImportMailFile : AsyncPSCmdlet {
                 .ConfigureAwait(false);
             foreach (EmailDiagnostic diagnostic in message.Diagnostics) {
                 string diagnosticMessage = $"{diagnostic.Code}: {diagnostic.Message}";
-                if (diagnostic.Severity == EmailDiagnosticSeverity.Warning) {
+                if (diagnostic.Severity == OfficeDiagnosticSeverity.Warning) {
                     WriteWarning(diagnosticMessage);
                 } else {
                     WriteVerbose(diagnosticMessage);

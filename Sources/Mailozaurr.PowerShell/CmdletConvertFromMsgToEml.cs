@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 
 namespace Mailozaurr.PowerShell;
@@ -67,7 +68,7 @@ public sealed class CmdletConvertFromMsgToEml : AsyncPSCmdlet {
             return Task.CompletedTask;
         }
 
-        var options = new EmailWriterOptions(AllowLoss.IsPresent ? EmailConversionLossPolicy.Warn : EmailConversionLossPolicy.Block);
+        var options = new EmailSaveOptions { LossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail };
         var outputMessage = EmailMessage.ConvertMsgToEml(InputPath, OutputFolder, Force, options);
         foreach (var obj in outputMessage) {
             WriteObject(obj);

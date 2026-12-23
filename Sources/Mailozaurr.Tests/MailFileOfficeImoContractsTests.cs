@@ -1,5 +1,6 @@
 using MimeKit;
 using MimeKit.Cryptography;
+using OfficeIMO;
 using OfficeIMO.Email;
 using System.Reflection;
 
@@ -65,7 +66,36 @@ public sealed class MailFileOfficeImoContractsTests {
             Assert.Equal("Hello owner", result.BodyText!.Trim());
             Assert.NotNull(result.Headers);
             Assert.DoesNotContain(result.Diagnostics,
-                item => item.Severity == EmailDiagnosticSeverity.Error);
+                item => item.Severity == OfficeDiagnosticSeverity.Error);
+        } finally {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public async Task CallerLoadOptionsStillReportAndStayUnchanged() {
+        string directory = CreateTempDirectory();
+        try {
+            string path = WriteEml(directory, "report.eml", "Reported", "Body");
+            var reports = new List<OfficeConversionReport>();
+            var options = new EmailLoadOptions { SourceName = "caller.eml" };
+            options.OnReport = reports.Add;
+            Action<OfficeConversionReport> callback = options.OnReport;
+            var readerOptions = new MailFileReaderOptions {
+                OfficeReaderOptions = options,
+                IncludeAttachmentContent = false
+            };
+
+            using MailFileMessage read = MailFileReader.Read(path, readerOptions);
+            using MailFileMessage readAsync = await MailFileReader.ReadAsync(path, readerOptions);
+            using MimeMessage mime = read.ToMimeMessage();
+            using MailFileEmailDocumentConversionResult converted = MailFileMimeAdapter.ConvertToEmailDocument(mime, options);
+
+            Assert.Equal(new OfficeConversionReport[] { read.OfficeLoadReport, readAsync.OfficeLoadReport, converted.OfficeLoadReport }, reports);
+            Assert.Same(callback, options.OnReport);
+            Assert.Equal("caller.eml", options.SourceName);
+            Assert.Equal(EmailReadContentStorage.Memory, options.ContentStorage);
+            Assert.True(options.IncludeAttachmentContent);
         } finally {
             Directory.Delete(directory, true);
         }
@@ -76,19 +106,17 @@ public sealed class MailFileOfficeImoContractsTests {
         string directory = CreateTempDirectory();
         try {
             string path = Path.Combine(directory, "contact.msg");
-            var document = new EmailDocument {
-                Format = EmailFileFormat.OutlookMsg,
-                OutlookItemKind = OutlookItemKind.Contact,
-                Subject = "Ada Lovelace",
-                Contact = new OutlookContact {
-                    DisplayName = "Ada Lovelace",
-                    GivenName = "Ada",
-                    Surname = "Lovelace",
-                    CompanyName = "Analytical"
-                }
+            var document = EmailDocument.Create();
+            document.OutlookItemKind = OutlookItemKind.Contact;
+            document.Subject = "Ada Lovelace";
+            document.Contact = new OutlookContact {
+                DisplayName = "Ada Lovelace",
+                GivenName = "Ada",
+                Surname = "Lovelace",
+                CompanyName = "Analytical"
             };
-            document.Contact.Email1.Address = "ada@example.com";
-            new EmailDocumentWriter().Write(document, path, EmailFileFormat.OutlookMsg);
+            document.Contact!.Email1.Address = "ada@example.com";
+            document.Save(path, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
 
             MailFileMessage result = MailFileReader.Read(path);
 
@@ -99,11 +127,11 @@ public sealed class MailFileOfficeImoContractsTests {
             InvalidDataException blocked = Assert.Throws<InvalidDataException>(() => result.ToMimeMessage());
             Assert.Contains("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", blocked.Message, StringComparison.Ordinal);
             MailFileMimeMessageConversionResult conversion = result.ConvertToMimeMessage(
-                new EmailWriterOptions(EmailConversionLossPolicy.Warn));
+                new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report });
             Assert.False(conversion.HasErrors);
             Assert.Contains(conversion.Diagnostics, diagnostic =>
                 diagnostic.Code == "EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML" &&
-                diagnostic.Severity == EmailDiagnosticSeverity.Warning);
+                diagnostic.Severity == OfficeDiagnosticSeverity.Warning);
             using MimeMessage projected = conversion.Message!;
             Assert.Equal("Ada Lovelace", projected.Subject);
         } finally {
@@ -129,7 +157,7 @@ public sealed class MailFileOfficeImoContractsTests {
             Assert.False(File.Exists(roundTripPath));
             MsgConversionResult toEml = await EmailMessage.ConvertMsgToEmlAsync(
                 new FileInfo(msgPath), new FileInfo(roundTripPath), true,
-                new EmailWriterOptions(EmailConversionLossPolicy.Warn), default);
+                new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report }, default);
 
             Assert.True(toMsg.Status, toMsg.Error);
             Assert.Equal("Async owner", imported.Subject);
@@ -155,7 +183,7 @@ public sealed class MailFileOfficeImoContractsTests {
             InvalidDataException blocked = Assert.Throws<InvalidDataException>(() => converted.Save(roundTripPath));
             Assert.Contains("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", blocked.Message, StringComparison.Ordinal);
             Assert.False(File.Exists(roundTripPath));
-            converted.Save(roundTripPath, new EmailWriterOptions(EmailConversionLossPolicy.Warn));
+            converted.Save(roundTripPath, new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report });
 
             Assert.Equal("Simple Mailozaurr API", message.Subject);
             Assert.False(message.HasErrors);
@@ -176,7 +204,7 @@ public sealed class MailFileOfficeImoContractsTests {
             const string existingContent = "existing artifact";
             File.WriteAllText(outputPath, existingContent);
             MailFileMessage message = MailFileMessage.Load(sourcePath);
-            message.OfficeDocument.Attachments.Add(new EmailAttachment {
+            message.OfficeDocument.AddAttachment(new EmailAttachment {
                 FileName = "missing.bin",
                 ContentType = "application/octet-stream",
                 Length = 10
@@ -240,7 +268,7 @@ public sealed class MailFileOfficeImoContractsTests {
             Assert.False(blocked.Status);
             Assert.Contains("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", blocked.Error!, StringComparison.Ordinal);
             Assert.False(File.Exists(roundTripPath));
-            var writerOptions = new EmailWriterOptions(EmailConversionLossPolicy.Warn);
+            var writerOptions = new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report };
             MsgConversionResult toEml = EmailMessage.ConvertMsgToEml(msgFile, roundTripFile, true, writerOptions);
             MsgConversionResult bulk = Assert.Single(EmailMessage.ConvertMsgToEml(
                 new[] { msgFile.FullName }, Path.Combine(directory, "bulk"), true, writerOptions));
@@ -299,7 +327,7 @@ public sealed class MailFileOfficeImoContractsTests {
                 new MailFileReaderOptions {
                     VerifySignature = true,
                     SecurityProvider = OfficeIMO.Security.OfficeSecurityProvider.Default,
-                    OfficeReaderOptions = new EmailReaderOptions(includeAttachmentContent: false)
+                    OfficeReaderOptions = new EmailLoadOptions { IncludeAttachmentContent = false }
                 });
 
             Assert.True(result.SignatureIsValid);
@@ -341,11 +369,10 @@ public sealed class MailFileOfficeImoContractsTests {
         string directory = CreateTempDirectory();
         try {
             string path = Path.Combine(directory, fileName);
-            var document = new EmailDocument {
-                Subject = "Expanded mail-file input",
-                Body = { Text = "Owner-backed content" }
-            };
-            new EmailDocumentWriter().Write(document, path, officeFormat);
+            var document = EmailDocument.Create();
+            document.Subject = "Expanded mail-file input";
+            document.Body.Text = "Owner-backed content";
+            document.Save(path, new EmailSaveOptions { Format = officeFormat });
 
             using MailFileMessage result = MailFileReader.Read(path);
 
@@ -363,18 +390,16 @@ public sealed class MailFileOfficeImoContractsTests {
         try {
             string path = Path.Combine(directory, "protected.msg");
             byte[] cms = { 0x30, 0x03, 0x02, 0x01, 0x01 };
-            var document = new EmailDocument {
-                Format = EmailFileFormat.OutlookMsg,
-                MessageClass = "IPM.Note.SMIME",
-                Subject = "Protected"
-            };
-            document.Attachments.Add(new EmailAttachment {
+            var document = EmailDocument.Create();
+            document.MessageClass = "IPM.Note.SMIME";
+            document.Subject = "Protected";
+            document.AddAttachment(new EmailAttachment {
                 FileName = "smime.p7m",
                 ContentType = "application/pkcs7-mime; smime-type=enveloped-data",
                 Content = cms,
                 Length = cms.Length
             });
-            new EmailDocumentWriter().Write(document, path, EmailFileFormat.OutlookMsg);
+            document.Save(path, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
 
             MailFileMessage result = MailFileReader.Read(path);
 
@@ -393,18 +418,16 @@ public sealed class MailFileOfficeImoContractsTests {
         string directory = CreateTempDirectory();
         try {
             string path = Path.Combine(directory, "malformed-protected.msg");
-            var document = new EmailDocument {
-                Format = EmailFileFormat.OutlookMsg,
-                MessageClass = "IPM.Note.SMIME",
-                Subject = "Malformed protected metadata"
-            };
-            document.Attachments.Add(new EmailAttachment {
+            var document = EmailDocument.Create();
+            document.MessageClass = "IPM.Note.SMIME";
+            document.Subject = "Malformed protected metadata";
+            document.AddAttachment(new EmailAttachment {
                 FileName = "smime.p7m",
                 ContentType = "not-a-content-type",
                 Content = new byte[] { 1, 2, 3 },
                 Length = 3
             });
-            new EmailDocumentWriter().Write(document, path, EmailFileFormat.OutlookMsg);
+            document.Save(path, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
 
             MailFileMessage result = MailFileReader.Read(path);
 
@@ -418,8 +441,9 @@ public sealed class MailFileOfficeImoContractsTests {
 
     [Fact]
     public async Task MimeProjectionRejectsOfficeImoWriterDiagnostics() {
-        var document = new EmailDocument { Subject = "Incomplete attachment" };
-        document.Attachments.Add(new EmailAttachment {
+        var document = EmailDocument.Create();
+        document.Subject = "Incomplete attachment";
+        document.AddAttachment(new EmailAttachment {
             FileName = "missing.bin",
             ContentType = "application/octet-stream",
             Length = 4,
@@ -552,15 +576,15 @@ public sealed class MailFileOfficeImoContractsTests {
         message.To.Add(MailboxAddress.Parse("bob@example.com"));
         message.Subject = "Bounded conversion";
         message.Body = new TextPart("plain") { Text = new string('x', 8192) };
-        var options = new EmailReaderOptions(maxInputBytes: 1024);
+        var options = new EmailLoadOptions { MaxInputBytes = 1024 };
 
-        EmailLimitExceededException syncError = Assert.Throws<EmailLimitExceededException>(() =>
+        OfficeLimitExceededException syncError = Assert.Throws<OfficeLimitExceededException>(() =>
             MailFileMimeAdapter.ConvertToEmailDocument(message, options));
-        EmailLimitExceededException asyncError = await Assert.ThrowsAsync<EmailLimitExceededException>(() =>
+        OfficeLimitExceededException asyncError = await Assert.ThrowsAsync<OfficeLimitExceededException>(() =>
             MailFileMimeAdapter.ConvertToEmailDocumentAsync(message, options));
 
-        Assert.Equal(nameof(EmailReaderOptions.MaxInputBytes), syncError.LimitName);
-        Assert.Equal(nameof(EmailReaderOptions.MaxInputBytes), asyncError.LimitName);
+        Assert.Equal(nameof(EmailLoadOptions.MaxInputBytes), syncError.LimitName);
+        Assert.Equal(nameof(EmailLoadOptions.MaxInputBytes), asyncError.LimitName);
     }
 
     [Fact]
@@ -568,14 +592,15 @@ public sealed class MailFileOfficeImoContractsTests {
         string directory = CreateTempDirectory();
         try {
             string path = Path.Combine(directory, "bounded.msg");
-            var document = new EmailDocument { Subject = "Bounded" };
-            document.Attachments.Add(new EmailAttachment {
+            var document = EmailDocument.Create();
+            document.Subject = "Bounded";
+            document.AddAttachment(new EmailAttachment {
                 FileName = "payload.bin",
                 ContentType = "application/octet-stream",
                 Content = new byte[] { 1, 2, 3, 4 },
                 Length = 4
             });
-            new EmailDocumentWriter().Write(document, path, EmailFileFormat.OutlookMsg);
+            document.Save(path, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
 
             MailFileMessage result = MailFileReader.Read(path, new MailFileReaderOptions {
                 IncludeAttachmentContent = false

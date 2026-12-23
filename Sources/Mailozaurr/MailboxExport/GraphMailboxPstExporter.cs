@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Email.Store;
 
@@ -167,15 +168,15 @@ public sealed partial class GraphMailboxPstExporter {
         return planned;
     }
 
-    private string EnsurePstFolder(PlannedFolder folder) {
-        if (_state.PstFolders.TryGetValue(folder.Key, out string? existing)) return existing;
-        string? parentId = folder.Parent == null ? null : EnsurePstFolder(folder.Parent);
+    private EmailStoreFolderId EnsurePstFolder(PlannedFolder folder) {
+        if (_state.PstFolders.TryGetValue(folder.Key, out string? existing)) return new EmailStoreFolderId(existing);
+        EmailStoreFolderId? parentId = folder.Parent == null ? null : EnsurePstFolder(folder.Parent);
         EmailStorePstWriter writer = _writer ?? throw new InvalidOperationException("No PST part is open.");
         EmailStoreSpecialFolderKind kind = folder.Parent == null ? ToSpecialFolderKind(folder.Source.Role) : EmailStoreSpecialFolderKind.Unknown;
-        string id = kind != EmailStoreSpecialFolderKind.Unknown && EmailStorePstWriter.CanAssignSpecialFolderKind(kind)
+        EmailStoreFolderId id = kind != EmailStoreSpecialFolderKind.Unknown && EmailStorePstWriter.CanAssignSpecialFolderKind(kind)
             ? writer.AddFolder(folder.Source.DisplayName, kind, parentId, folder.ContainerClass)
             : writer.AddFolder(folder.Source.DisplayName, parentId, folder.ContainerClass);
-        _state.PstFolders[folder.Key] = id;
+        _state.PstFolders[folder.Key] = id.Value;
         return id;
     }
 
@@ -230,14 +231,16 @@ public sealed partial class GraphMailboxPstExporter {
             HandleFailure(GraphMailboxExportItemTypes.Mail, folder.Path, message.Id, message.Subject, exception);
             return;
         }
-        EmailDocument document;
+        EmailDocument? loaded = null;
         try {
-            document = EmailDocument.Load(mime, cancellationToken: cancellationToken);
-            ApplyListingMetadata(document, message);
+            loaded = EmailDocument.Load(mime, cancellationToken: cancellationToken);
+            ApplyListingMetadata(loaded, message);
         } catch (Exception exception) when (!IsCancellation(exception, cancellationToken)) {
+            loaded?.Dispose();
             HandleFailure(GraphMailboxExportItemTypes.Mail, folder.Path, message.Id, message.Subject, exception);
             return;
         }
+        using EmailDocument document = loaded;
         if (WriteItem(folder, document, mime.LongLength, message.Id, message.Subject, cancellationToken)) {
             _state.Messages++;
         }
@@ -310,11 +313,13 @@ public sealed partial class GraphMailboxPstExporter {
             CompletePart(isFinalPart: false, cancellationToken);
             StartPart(next);
         }
-        string pstFolderId = EnsurePstFolder(folder);
+        EmailStoreFolderId pstFolderId = EnsurePstFolder(folder);
         try {
             _writer!.AddItem(pstFolderId, document, cancellationToken: cancellationToken);
         } catch (Exception exception) when (!IsCancellation(exception, cancellationToken) &&
-            exception is not IOException && exception is not UnauthorizedAccessException) {
+            exception is not UnauthorizedAccessException &&
+            // A limit concerns this item; any other I/O error concerns the PST being written.
+            (exception is not IOException || exception is OfficeLimitExceededException)) {
             HandleFailure(folder.ItemType, folder.Path, id, subject, exception);
             return false;
         }

@@ -65,17 +65,19 @@ public sealed class CmdletGetMailStoreItem : MailStoreCmdletBase {
     protected override Task ProcessRecordAsync() {
         try {
             EmailStoreSession session = GetStoreSession(InputObject);
-            var enumeration = new EmailStoreEnumerationOptions(
-                FolderId,
-                IncludeDescendants.IsPresent,
-                IncludeAssociatedItems.IsPresent,
-                IncludeOrphanedItems.IsPresent,
-                MaxItems);
+            var enumeration = new EmailStoreEnumerationOptions {
+                FolderId = ParseFolderId(FolderId),
+                IncludeDescendants = IncludeDescendants.IsPresent,
+                IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
+                IncludeOrphanedItems = IncludeOrphanedItems.IsPresent,
+                MaxItems = MaxItems
+            };
             EmailStoreItemReadOptions? readOptions = Read.IsPresent
-                ? new EmailStoreItemReadOptions(
-                    Parts,
-                    MaxDecodedPropertyBytes,
-                    PreferStreamingAttachmentContent.IsPresent)
+                ? new EmailStoreItemReadOptions {
+                    Parts = Parts,
+                    MaxDecodedPropertyBytes = MaxDecodedPropertyBytes,
+                    PreferStreamingAttachmentContent = PreferStreamingAttachmentContent.IsPresent
+                }
                 : null;
             foreach (EmailStoreItemReference reference in session.EnumerateItems(enumeration, CancelToken)) {
                 WriteObject(readOptions == null

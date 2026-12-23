@@ -53,14 +53,15 @@ public sealed class CmdletTestMailStore : MailStoreCmdletBase {
     protected override Task ProcessRecordAsync() {
         try {
             EmailStoreSession session = GetStoreSession(InputObject);
-            var options = new EmailStoreValidationOptions(
-                Mode,
-                FolderId,
-                IncludeDescendants.IsPresent,
-                IncludeAssociatedItems.IsPresent,
-                !ExcludeOrphanedItems.IsPresent,
-                MaxItems,
-                VerifyStructuralIntegrity.IsPresent);
+            var options = new EmailStoreValidationOptions {
+                Mode = Mode,
+                FolderId = ParseFolderId(FolderId),
+                IncludeDescendants = IncludeDescendants.IsPresent,
+                IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
+                IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent,
+                MaxItems = MaxItems,
+                VerifyStructuralIntegrity = VerifyStructuralIntegrity.IsPresent
+            };
             EmailStoreValidationReport report = session.Validate(options, CancelToken);
             WriteObject(report);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {

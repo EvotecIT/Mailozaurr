@@ -6,7 +6,7 @@ namespace Mailozaurr;
 
 internal static class MailFileSignatureProjection {
     internal static MailFileSignatureInfo Evaluate(EmailDocument document, IOfficeSecurityProvider securityProvider,
-        EmailReaderOptions contentReaderOptions) {
+        EmailLoadOptions contentReaderOptions) {
         if (securityProvider == null) throw new ArgumentNullException(nameof(securityProvider));
         EmailSmimeVerificationResult verification = EmailSmime.Verify(
             document,

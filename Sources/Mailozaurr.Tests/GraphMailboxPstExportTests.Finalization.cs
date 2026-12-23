@@ -11,7 +11,7 @@ public sealed partial class GraphMailboxPstExportTests {
     [InlineData(true, true, true)]
     public async Task ResumeRecoversFinalizedPartAndVerifiesPublishedBytes(bool split, bool published, bool modified) {
         var options = NewOptions("publish-resume.pst", GraphMailboxExportItemTypes.Mail);
-        if (split) options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024);
+        if (split) options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024 };
         string output = split ? GraphMailboxPstExporter.GetPartPath(options.DestinationPath, 1) : options.DestinationPath;
         Directory.CreateDirectory(output);
 
@@ -73,7 +73,7 @@ public sealed partial class GraphMailboxPstExportTests {
     [Fact]
     public async Task ResumeReplaysOnlyUncommittedPartWhenFinalizationLosesNativeJournal() {
         var options = NewOptions("lost-journal.pst", GraphMailboxExportItemTypes.Mail);
-        options.Split = new EmailStorePstSplitOptions(maxEstimatedBytesPerPart: 40 * 1024);
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024 };
         options.CheckpointIntervalItems = 2;
         // Part 1 is published; part 2 has two items and the next download would trigger its finalization.
         await InterruptExportAsync(options, "deleted-1");

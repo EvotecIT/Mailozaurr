@@ -51,14 +51,8 @@ public sealed class ProviderEmlArtifactWriter {
             }
             source.Position = 0;
 
-            var readerOptions = new EmailReaderOptions(
-                maxInputBytes: maxBytes,
-                includeAttachmentContent: false);
-            using EmailReadResult readResult = await new EmailDocumentReader(readerOptions)
-                .ReadDocumentAsync(source, EmailReadContentStorage.TemporaryFiles, "message.eml", cancellationToken).ConfigureAwait(false);
-            if (readResult.HasErrors) {
-                throw CreateDiagnosticException("OfficeIMO.Email rejected the provider MIME content", readResult.Diagnostics);
-            }
+            IReadOnlyList<EmailDiagnostic> diagnostics = await ValidateAsync(source, maxBytes, cancellationToken)
+                .ConfigureAwait(false);
 
             using var sha256 = SHA256.Create();
             long bytesWritten = 0;
@@ -75,13 +69,33 @@ public sealed class ProviderEmlArtifactWriter {
                 BytesWritten = bytesWritten,
                 Sha256 = digest,
                 UsedPreservedSource = true,
-                DiagnosticCodes = readResult.Diagnostics.Select(item => item.Code).ToList()
+                DiagnosticCodes = diagnostics.Select(item => item.Code).ToList()
             };
         } finally {
             if (stagedPath != null) {
                 stagedStream?.Dispose();
                 File.Delete(stagedPath);
             }
+        }
+    }
+
+    private static async Task<IReadOnlyList<EmailDiagnostic>> ValidateAsync(Stream source, long maxBytes,
+        CancellationToken cancellationToken) {
+        const string context = "OfficeIMO.Email rejected the provider MIME content";
+        var options = new EmailLoadOptions {
+            MaxInputBytes = maxBytes,
+            IncludeAttachmentContent = false,
+            ContentStorage = EmailReadContentStorage.TemporaryFiles,
+            SourceName = "message.eml"
+        };
+        try {
+            MailFileDocumentLoad load = await MailFileDocumentIO.LoadAsync(source, options, cancellationToken)
+                .ConfigureAwait(false);
+            using EmailDocument document = load.Document;
+            MailFileDiagnostics.ThrowIfErrors(load.Report.NativeDiagnostics, context);
+            return load.Report.NativeDiagnostics;
+        } catch (MailFileLoadException exception) {
+            throw exception.ToInvalidData(context);
         }
     }
 
@@ -101,15 +115,6 @@ public sealed class ProviderEmlArtifactWriter {
         }
         hash?.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
         return total;
-    }
-
-    private static InvalidDataException CreateDiagnosticException(
-        string message,
-        IReadOnlyList<EmailDiagnostic> diagnostics) {
-        var error = diagnostics.FirstOrDefault(item => item.Severity == EmailDiagnosticSeverity.Error);
-        return error == null
-            ? new InvalidDataException(message + ".")
-            : new InvalidDataException($"{message}: {error.Code}: {error.Message}");
     }
 }
 

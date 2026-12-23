@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Email.AddressBook;
 using OfficeIMO.Email.Data;
@@ -38,11 +39,11 @@ public sealed class CmdletImportMailData : MailStoreCmdletBase {
 
     /// <summary>Optional bounded policy for individual EML, MSG, OFT, or TNEF artifacts.</summary>
     [Parameter]
-    public EmailReaderOptions? EmailReaderOptions { get; set; }
+    public EmailLoadOptions? EmailReaderOptions { get; set; }
 
     /// <summary>Optional bounded policy for ICS and VCF content-line artifacts.</summary>
     [Parameter]
-    public ContentLineReaderOptions? ContentLineReaderOptions { get; set; }
+    public ContentLineLoadOptions? ContentLineReaderOptions { get; set; }
 
     /// <summary>Optional bounded policy for PST, OST, OLM, EMLX, Mbox, and mailbox-directory stores.</summary>
     [Parameter]
@@ -60,13 +61,14 @@ public sealed class CmdletImportMailData : MailStoreCmdletBase {
         EmailDataOpenResult? result = null;
         try {
             string path = GetUnresolvedProviderPathFromPSPath(inputPath);
-            var options = new EmailDataOpenOptions(
-                EmailReaderOptions,
-                ContentLineReaderOptions,
-                StoreReaderOptions,
-                AddressBookReaderOptions,
-                ExpectedKind,
-                UseStreamingEmailReader.IsPresent);
+            var options = new EmailDataOpenOptions {
+                ExpectedKind = ExpectedKind,
+                UseStreamingEmailReader = UseStreamingEmailReader.IsPresent
+            };
+            if (EmailReaderOptions != null) options.Email = EmailReaderOptions;
+            if (ContentLineReaderOptions != null) options.ContentLines = ContentLineReaderOptions;
+            if (StoreReaderOptions != null) options.Store = StoreReaderOptions;
+            if (AddressBookReaderOptions != null) options.AddressBook = AddressBookReaderOptions;
             result = EmailDataArtifact.Open(path, options, CancelToken);
             WriteObject(result);
             result = null;
@@ -76,7 +78,7 @@ public sealed class CmdletImportMailData : MailStoreCmdletBase {
             WriteError(new ErrorRecord(exception, "MailDataNotFound", ErrorCategory.ObjectNotFound, inputPath));
         } catch (NotSupportedException exception) {
             WriteError(new ErrorRecord(exception, "MailDataTypeNotSupported", ErrorCategory.InvalidType, inputPath));
-        } catch (InvalidDataException exception) {
+        } catch (Exception exception) when (exception is InvalidDataException or OfficeInvalidFileException) {
             WriteError(new ErrorRecord(exception, "MailDataInvalid", ErrorCategory.InvalidData, inputPath));
         } catch (Exception exception) {
             WriteError(new ErrorRecord(exception, "MailDataImportFailed", ErrorCategory.ReadError, inputPath));

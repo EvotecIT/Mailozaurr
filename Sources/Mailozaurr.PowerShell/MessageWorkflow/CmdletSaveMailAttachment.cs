@@ -1,8 +1,7 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 
 namespace Mailozaurr.PowerShell;
-
-using EmailMessage = OfficeIMO.Email.EmailMessage;
 
 /// <summary>
 /// <para type="synopsis">Saves selected message attachments and inline images.</para>
@@ -28,7 +27,7 @@ public sealed class CmdletSaveMailAttachment : MailAttachmentCmdletBase {
         try {
             string root = GetUnresolvedProviderPathFromPSPath(Path);
             foreach (var group in GetAttachments().GroupBy(a => a.Message)) {
-                EmailMessage message = group.Key;
+                MailSourceMessage message = group.Key;
                 string destination = Flatten.IsPresent ? root : System.IO.Path.Combine(root, message.ExportName);
                 if (!ShouldProcess(destination, "Save mail attachments")) continue;
                 EmailAttachmentExtractionResult result = message.SaveAttachments(destination, group.Select(a => a.Index),
@@ -36,7 +35,7 @@ public sealed class CmdletSaveMailAttachment : MailAttachmentCmdletBase {
                 foreach (EmailDiagnostic diagnostic in result.Diagnostics) WriteWarning($"{diagnostic.Code}: {diagnostic.Message}");
                 foreach (EmailAttachmentExtractionEntry entry in result.Entries) {
                     foreach (EmailDiagnostic diagnostic in entry.Diagnostics) {
-                        if (diagnostic.Severity == EmailDiagnosticSeverity.Error)
+                        if (diagnostic.Severity == OfficeDiagnosticSeverity.Error)
                             WriteError(new ErrorRecord(new IOException(diagnostic.Message), diagnostic.Code, ErrorCategory.WriteError, destination));
                         else WriteWarning($"{diagnostic.Code}: {diagnostic.Message}");
                     }

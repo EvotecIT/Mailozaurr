@@ -1,8 +1,4 @@
-using OfficeIMO.Email;
-
 namespace Mailozaurr.PowerShell;
-
-using EmailMessage = OfficeIMO.Email.EmailMessage;
 
 /// <summary>
 /// <para type="synopsis">Reads messages from local email files or offline archives.</para>
@@ -11,7 +7,7 @@ using EmailMessage = OfficeIMO.Email.EmailMessage;
 /// <example><summary>Read one matching invoice</summary><code>$mail = Get-MailMessage -Path './Archive.pst' -SubjectContains 'invoice' -First 1</code></example>
 /// <example><summary>Read EML and MSG files</summary><code>Get-MailMessage -Path './Mail/*.eml', './Mail/*.msg'</code></example>
 [Cmdlet(VerbsCommon.Get, "MailMessage", DefaultParameterSetName = "Store")]
-[OutputType(typeof(EmailMessage))]
+[OutputType(typeof(MailSourceMessage))]
 public sealed class CmdletGetMailMessage : AsyncPSCmdlet {
     private int _returned;
     /// <summary>Local email or archive paths; wildcard patterns are supported.</summary>
@@ -53,12 +49,12 @@ public sealed class CmdletGetMailMessage : AsyncPSCmdlet {
     /// <summary>Reads the current input scope.</summary>
     protected override Task ProcessRecordAsync() {
         if (_returned >= First) return Task.CompletedTask;
-        var query = new EmailMessageQuery { Folder = Folder, Recurse = Recurse.IsPresent,
+        var query = new MailSourceQuery { Folder = Folder, Recurse = Recurse.IsPresent,
             SubjectContains = SubjectContains, SenderContains = SenderContains, Since = Since, Before = Before,
             First = First - _returned, MaxItemsScanned = MaxItemsScanned };
         if (InputObject != null) {
             object value = InputObject is PSObject ps ? ps.BaseObject : InputObject;
-            if (value is not EmailMessageStore store) throw new PSArgumentException("InputObject must be the store supplied by Invoke-MailStore.");
+            if (value is not MailSourceStore store) throw new PSArgumentException("InputObject must be the store supplied by Invoke-MailStore.");
             Read(() => store.Read(query, CancelToken), store.SourcePath);
         }
         else foreach (string pattern in Path) {
@@ -68,7 +64,7 @@ public sealed class CmdletGetMailMessage : AsyncPSCmdlet {
                     if (provider.Name != "FileSystem") throw new PSArgumentException("A FileSystem path is required.");
                     if (_returned >= First) break;
                     query.First = First - _returned;
-                    Read(() => EmailMessageReader.Read(source, query, CancelToken), source);
+                    Read(() => MailSourceReader.Read(source, query, CancelToken), source);
                 }
             } catch (Exception exception) when (exception is not OperationCanceledException && exception is not PipelineStoppedException) {
                 WriteError(new ErrorRecord(exception, "MailMessagePathInvalid", ErrorCategory.InvalidArgument, pattern));
@@ -76,11 +72,11 @@ public sealed class CmdletGetMailMessage : AsyncPSCmdlet {
         }
         return Task.CompletedTask;
     }
-    private void Read(Func<EmailMessageReadResult> operation, string source) {
+    private void Read(Func<MailSourceReadResult> operation, string source) {
         try {
-            EmailMessageReadResult result = operation();
+            MailSourceReadResult result = operation();
             if (result.StoppedAtScanLimit) WriteWarning($"Search of '{source}' reached MaxItemsScanned ({MaxItemsScanned}). Results may be incomplete.");
-            foreach (EmailMessage message in result.Messages) { WriteObject(message); _returned++; }
+            foreach (MailSourceMessage message in result.Messages) { WriteObject(message); _returned++; }
         } catch (Exception exception) when (exception is not OperationCanceledException && exception is not PipelineStoppedException) {
             WriteError(new ErrorRecord(exception, "MailMessageReadFailed", ErrorCategory.ReadError, source));
         }

@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Email.AddressBook;
 
@@ -88,10 +89,10 @@ public sealed class CmdletSearchMailAddressBook : MailStoreCmdletBase {
             }
             foreach (var diagnostic in report.Diagnostics) {
                 var message = $"{diagnostic.Code}: {diagnostic.Message}";
-                if (diagnostic.Severity == EmailDiagnosticSeverity.Error) {
+                if (diagnostic.Severity == OfficeDiagnosticSeverity.Error) {
                     WriteError(new ErrorRecord(new InvalidDataException(message), diagnostic.Code,
                         ErrorCategory.InvalidData, InputObject));
-                } else if (diagnostic.Severity == EmailDiagnosticSeverity.Warning) {
+                } else if (diagnostic.Severity == OfficeDiagnosticSeverity.Warning) {
                     WriteWarning(message);
                 } else {
                     WriteVerbose(message);
