@@ -119,11 +119,15 @@ public sealed partial class MailDeliveryEngine : IDisposable {
                 MailProfileKind.SendGrid => new SendGridMailSendHandler(secrets, singleAttempt: true),
                 MailProfileKind.Mailgun => new MailgunMailSendHandler(secrets, singleAttempt: true),
                 MailProfileKind.Ses => new SesMailSendHandler(secrets, singleAttempt: true),
+                MailProfileKind.Jmap => new JmapMailSendHandler(new JmapSessionFactory(secrets)),
                 _ => throw new NotSupportedException("The profile is not a send provider.")
             };
             SendResult result = await handler.SendAsync(profile, new SendMessageRequest { ProfileId = profile.Id, Message = draft },
                 cancellationToken).ConfigureAwait(false);
             return DeliveryResult(profile, result);
+        } catch (Exception exception) when (profile.Kind == MailProfileKind.Jmap && IsOperational(exception, cancellationToken)) {
+            // The JMAP handler returns every failure after a submission as a result, so an exception means nothing was sent.
+            return Failure(profile, MailDeliveryOutcome.SafeToFallback, "jmap_not_submitted");
         } catch (Exception exception) when (IsOperational(exception, cancellationToken)) {
             return Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed");
         }

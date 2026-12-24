@@ -37,6 +37,10 @@ public sealed class RoutedMailSendService : IMailSendService {
             throw new NotSupportedException($"Profile '{profile.Id}' does not support '{MailCapability.SendMessages}'.");
         }
 
+        if (!string.IsNullOrWhiteSpace(request.IdentityId) && profile.Kind != MailProfileKind.Jmap) {
+            throw new NotSupportedException($"Profile '{profile.Id}' does not support sending identities.");
+        }
+
         return await handler.SendAsync(profile, request, cancellationToken).ConfigureAwait(false);
     }
 }

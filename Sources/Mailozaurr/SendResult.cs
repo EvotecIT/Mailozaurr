@@ -19,6 +19,9 @@ public sealed class SendResult : OperationResult {
     /// <summary>Provider-native message identifier when available.</summary>
     public string? ProviderMessageId { get; set; }
 
+    /// <summary>Provider submission identifier when it differs from the message identifier, as for JMAP.</summary>
+    public string? ProviderSubmissionId { get; set; }
+
     /// <summary>SMTP host that accepted the message, or the last attempted host on failure.</summary>
     public string? Server { get; set; }
 
@@ -36,12 +39,12 @@ public sealed class SendResult : OperationResult {
 
     internal bool DeliveryRejected { get; set; }
 
-    /// <summary>SMTP envelope recipients accepted with a confirmed submission.</summary>
+    /// <summary>Envelope recipients accepted with a confirmed submission, for providers that report them.</summary>
     public IReadOnlyList<string> AcceptedRecipients { get; set; } = Array.Empty<string>();
-    /// <summary>SMTP envelope recipients explicitly rejected by the server.</summary>
+    /// <summary>Envelope recipients explicitly rejected by the server. Can be set on a successful send that reached the others.</summary>
     public IReadOnlyList<string> RejectedRecipients { get; set; } = Array.Empty<string>();
     /// <summary>Final SMTP submission response, when available.</summary>
     public string? ResponseText { get; set; }
-    /// <summary>Failures after confirmed SMTP acceptance; these do not make delivery retryable.</summary>
+    /// <summary>Failures after confirmed acceptance; these do not make delivery retryable.</summary>
     public IReadOnlyList<string> PostSendErrors { get; set; } = Array.Empty<string>();
 }

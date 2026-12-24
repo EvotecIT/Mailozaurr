@@ -14,6 +14,23 @@ public sealed partial class JmapApiClient {
         JsonTypeInfo<TArguments> argumentsType,
         JsonTypeInfo<TResponse> responseType,
         CancellationToken cancellationToken) {
+        var responses = await CallCoreAsync(
+            session, methodName, JsonSerializer.Serialize(arguments, argumentsType), allowImplicitResponses: false, cancellationToken).ConfigureAwait(false);
+        try {
+            return responses[0].Arguments.Deserialize(responseType)
+                ?? throw new JmapApiException("invalidResponse", $"JMAP method '{methodName}' returned an empty result.");
+        } catch (JsonException) {
+            throw new JmapApiException("invalidResponse", "JMAP returned invalid JSON.");
+        }
+    }
+
+    /// <summary>Calls one method. Implicit responses are the extra ones a server adds for the same call, as EmailSubmission/set does.</summary>
+    private async Task<IReadOnlyList<(string Method, JsonElement Arguments)>> CallCoreAsync(
+        JmapSessionResource session,
+        string methodName,
+        string argumentsJson,
+        bool allowImplicitResponses,
+        CancellationToken cancellationToken) {
         var apiUrl = ResolveApiUrl(session);
         var callId = "c" + Interlocked.Increment(ref _callSequence).ToString(System.Globalization.CultureInfo.InvariantCulture);
         byte[] requestBody;
@@ -24,13 +41,14 @@ public sealed partial class JmapApiClient {
                 writer.WriteStartArray();
                 writer.WriteStringValue(JmapCapabilities.Core);
                 writer.WriteStringValue(JmapCapabilities.Mail);
-                if (methodName.StartsWith("Identity/", StringComparison.Ordinal)) writer.WriteStringValue(JmapCapabilities.Submission);
+                if (methodName.StartsWith("Identity/", StringComparison.Ordinal) ||
+                    methodName.StartsWith("EmailSubmission/", StringComparison.Ordinal)) writer.WriteStringValue(JmapCapabilities.Submission);
                 writer.WriteEndArray();
                 writer.WritePropertyName("methodCalls");
                 writer.WriteStartArray();
                 writer.WriteStartArray();
                 writer.WriteStringValue(methodName);
-                writer.WriteRawValue(JsonSerializer.Serialize(arguments, argumentsType));
+                writer.WriteRawValue(argumentsJson);
                 writer.WriteStringValue(callId);
                 writer.WriteEndArray();
                 writer.WriteEndArray();
@@ -55,7 +73,7 @@ public sealed partial class JmapApiClient {
             request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) {
-                throw new JmapApiException("requestFailed", $"JMAP method request failed ({(int)response.StatusCode}).");
+                throw new JmapApiException("requestFailed", $"JMAP method request failed ({(int)response.StatusCode}).", response.StatusCode);
             }
             var payload = await ReadBoundedAsync(response.Content, cancellationToken).ConfigureAwait(false);
             try {
@@ -69,30 +87,38 @@ public sealed partial class JmapApiClient {
                     throw new JmapApiException("invalidResponse", "JMAP response did not contain methodResponses.");
                 }
                 var tuples = responses.EnumerateArray().ToArray();
-                if (tuples.Length != 1 || tuples[0].ValueKind != JsonValueKind.Array) {
+                if (tuples.Length == 0 || tuples.Length > 1 && !allowImplicitResponses) {
                     throw new JmapApiException("invalidResponse", "JMAP returned an unexpected method response count.");
                 }
-                var tuple = tuples[0].EnumerateArray().ToArray();
-                if (tuple.Length != 3 || tuple[0].ValueKind != JsonValueKind.String || tuple[2].ValueKind != JsonValueKind.String) {
-                    throw new JmapApiException("invalidResponse", "JMAP returned an invalid method response tuple.");
+                var results = new List<(string Method, JsonElement Arguments)>(tuples.Length);
+                foreach (var entry in tuples) {
+                    var tuple = entry.ValueKind == JsonValueKind.Array ? entry.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                    if (tuple.Length != 3 || tuple[0].ValueKind != JsonValueKind.String || tuple[2].ValueKind != JsonValueKind.String) {
+                        throw new JmapApiException("invalidResponse", "JMAP returned an invalid method response tuple.");
+                    }
+                    var returnedMethod = tuple[0].GetString()!;
+                    var returnedCallId = tuple[2].GetString();
+                    if (!string.Equals(returnedCallId, callId, StringComparison.Ordinal)) {
+                        throw new JmapApiException("invalidResponse", "JMAP returned a response for a different call identifier.");
+                    }
+                    if (results.Count > 0) {
+                        results.Add((returnedMethod, tuple[1].Clone()));
+                        continue;
+                    }
+                    if (string.Equals(returnedMethod, "error", StringComparison.Ordinal)) {
+                        var errorType = tuple[1].ValueKind == JsonValueKind.Object && tuple[1].TryGetProperty("type", out var type)
+                            ? type.GetString()
+                            : null;
+                        throw JmapApiException.ForMethod(errorType ?? "methodError", $"JMAP method '{methodName}' failed with '{errorType ?? "methodError"}'.");
+                    }
+                    if (!string.Equals(returnedMethod, methodName, StringComparison.Ordinal)) {
+                        throw new JmapApiException("invalidResponse", "JMAP returned a response for a different method.");
+                    }
+                    results.Add((returnedMethod, tuple[1].Clone()));
                 }
-                var returnedMethod = tuple[0].GetString();
-                var returnedCallId = tuple[2].GetString();
-                if (!string.Equals(returnedCallId, callId, StringComparison.Ordinal)) {
-                    throw new JmapApiException("invalidResponse", "JMAP returned a response for a different call identifier.");
-                }
-                if (string.Equals(returnedMethod, "error", StringComparison.Ordinal)) {
-                    var errorType = tuple[1].ValueKind == JsonValueKind.Object && tuple[1].TryGetProperty("type", out var type)
-                        ? type.GetString()
-                        : null;
-                    throw new JmapApiException(errorType ?? "methodError", $"JMAP method '{methodName}' failed with '{errorType ?? "methodError"}'.");
-                }
-                if (!string.Equals(returnedMethod, methodName, StringComparison.Ordinal)) {
-                    throw new JmapApiException("invalidResponse", "JMAP returned a response for a different method.");
-                }
-                return JsonSerializer.Deserialize(tuple[1].GetRawText(), responseType)
-                    ?? throw new JmapApiException("invalidResponse", $"JMAP method '{methodName}' returned an empty result.");
-            } catch (JsonException) {
+                return results;
+            } catch (Exception exception) when (exception is JsonException or InvalidOperationException) {
+                // InvalidOperationException: a value has a different JSON type than the protocol defines.
                 throw new JmapApiException("invalidResponse", "JMAP returned invalid JSON.");
             }
         } finally {
@@ -130,11 +156,19 @@ public sealed partial class JmapApiClient {
         if (!Uri.TryCreate(session.ApiUrl, UriKind.Absolute, out var apiUrl)) {
             throw new JmapApiException("invalidSession", "The JMAP Session resource did not contain an absolute API URL.");
         }
-        apiUrl = ValidateHttpsUri(apiUrl, "API URL");
-        if (!_allowCrossOriginApiUrl && !HasSameOrigin(SessionUrl, apiUrl)) {
-            throw new JmapApiException("crossOriginApiUrl", "The JMAP API URL uses a different origin; explicit cross-origin authorization is required.");
+        return ValidateEndpoint(apiUrl, "API URL", "crossOriginApiUrl");
+    }
+
+    private Uri ValidateEndpoint(Uri uri, string label, string crossOriginErrorType) {
+        try {
+            uri = ValidateHttpsUri(uri, label);
+        } catch (ArgumentException) {
+            throw new JmapApiException("invalidSession", $"The JMAP {label} must be an absolute HTTPS URL without user information or a fragment.");
         }
-        return apiUrl;
+        if (!_allowCrossOriginApiUrl && !HasSameOrigin(SessionUrl, uri)) {
+            throw new JmapApiException(crossOriginErrorType, $"The JMAP {label} uses a different origin; explicit cross-origin authorization is required.");
+        }
+        return uri;
     }
 
     private void ValidateSession(JmapSessionResource? session) {
@@ -165,7 +199,12 @@ public sealed partial class JmapApiClient {
         using var output = new MemoryStream();
         var buffer = new byte[81920];
         while (true) {
-            var read = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
+            int read;
+            try {
+                read = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
+            } catch (IOException) {
+                throw new JmapApiException(ConnectionFailed, "The connection closed before the JMAP response was complete.");
+            }
             if (read == 0) break;
             if (output.Length + read > maximum) throw new JmapApiException("responseTooLarge", "JMAP response exceeded the configured byte limit.");
             output.Write(buffer, 0, read);

@@ -65,6 +65,16 @@ public sealed class JmapSessionResource {
     /// <summary>Session state token.</summary>
     [JsonPropertyName("state")]
     public string? State { get; set; }
+
+    /// <summary>Whether the server advertises mail submission and the account can create and submit messages.</summary>
+    /// <param name="accountId">Account to check. Defaults to the primary submission account.</param>
+    public bool CanSend(string? accountId = null) {
+        if (string.IsNullOrWhiteSpace(accountId)) PrimaryAccounts.TryGetValue(JmapCapabilities.Submission, out accountId);
+        return Capabilities.ContainsKey(JmapCapabilities.Submission) &&
+            !string.IsNullOrWhiteSpace(accountId) && Accounts.TryGetValue(accountId!, out var account) && !account.IsReadOnly &&
+            account.AccountCapabilities.ContainsKey(JmapCapabilities.Mail) &&
+            account.AccountCapabilities.ContainsKey(JmapCapabilities.Submission);
+    }
 }
 
 /// <summary>One JMAP account and its authoritative account-scoped capabilities.</summary>

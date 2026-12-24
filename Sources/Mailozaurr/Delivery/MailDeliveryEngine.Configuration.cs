@@ -14,9 +14,9 @@ public sealed partial class MailDeliveryEngine {
         MailProfileValidationResult validation = MailProfileValidator.Validate(profile);
         if (!validation.Succeeded) throw new ArgumentException(string.Join(" ", validation.Errors));
         if (profile.Kind is not (MailProfileKind.Graph or MailProfileKind.Smtp or MailProfileKind.Gmail or
-            MailProfileKind.SendGrid or MailProfileKind.Mailgun or MailProfileKind.Ses))
+            MailProfileKind.SendGrid or MailProfileKind.Mailgun or MailProfileKind.Ses or MailProfileKind.Jmap))
             throw new ArgumentException($"Profile '{id}' must support sending.");
-        if (!profile.GetCapabilities().Supports(MailCapability.SendMessages))
+        if (!profile.GetCapabilities(MailCapability.SendMessages).Supports(MailCapability.SendMessages))
             throw new ArgumentException($"Profile '{id}' disables sending.");
         if (profile.Kind == MailProfileKind.Graph && string.IsNullOrWhiteSpace(profile.DefaultMailbox))
             profile.DefaultMailbox = profile.DefaultSender;
@@ -68,6 +68,7 @@ public sealed partial class MailDeliveryEngine {
                 (HasSecret(MailSecretNames.ClientSecret) || HasSetting(MailProfileSettingsKeys.CertificatePath)),
             MailProfileKind.Gmail => HasSecret(MailSecretNames.AccessToken) ||
                 HasSetting(MailProfileSettingsKeys.ClientId) && HasSecret(MailSecretNames.RefreshToken) && HasSecret(MailSecretNames.ClientSecret),
+            MailProfileKind.Jmap => HasSecret(MailSecretNames.AccessToken),
             MailProfileKind.SendGrid or MailProfileKind.Mailgun => HasSecret(MailSecretNames.ApiKey),
             MailProfileKind.Ses => HasSecret(MailSecretNames.AccessKeyId) && HasSecret(MailSecretNames.SecretAccessKey),
             MailProfileKind.Smtp => ValidateSmtpAuthentication(profile, credentials),

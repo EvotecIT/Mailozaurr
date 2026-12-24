@@ -378,6 +378,9 @@ public sealed class MailApplicationBuilder {
         if (_options.EnableSesSendHandler && !sendHandlers.Any(handler => handler.Kind == MailProfileKind.Ses)) {
             sendHandlers.Add(new SesMailSendHandler(secretStore, pendingMessageRepository));
         }
+        if (_options.EnableJmapSendHandler && !sendHandlers.Any(handler => handler.Kind == MailProfileKind.Jmap)) {
+            sendHandlers.Add(new JmapMailSendHandler(jmapSessionFactory));
+        }
 
         var availableCapabilities = MailCapabilityCatalog.ForRegisteredHandlers(
             readHandlers,
