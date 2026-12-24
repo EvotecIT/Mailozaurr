@@ -14,24 +14,25 @@ internal static class PowerShellFileSystemPath {
         return resolved;
     }
 
-    /// <summary>Resolves input files and expands wildcards. A pattern without a match writes an error and is left out.</summary>
+    /// <summary>Resolves input files and expands wildcards. A path that cannot be resolved writes an error and is left out.</summary>
     public static string[] ResolveInputFiles(AsyncPSCmdlet cmdlet, IEnumerable<string> paths) {
         var files = new List<string>();
         foreach (string path in paths) {
-            string literal = Resolve(cmdlet.SessionState, path);
-            // A backtick escapes a wildcard, as tab completion does for mail`[1`].eml, so only the provider can resolve it.
-            if (File.Exists(literal) || !WildcardPattern.ContainsWildcardCharacters(path) && path.IndexOf('`') < 0) {
-                files.Add(literal);
-                continue;
-            }
-            string[] matches;
+            string[] matches = Array.Empty<string>();
+            Exception? failure = null;
             try {
-                matches = cmdlet.SessionState.Path.GetResolvedProviderPathFromPSPath(path, out _).Where(File.Exists).ToArray();
+                string literal = Resolve(cmdlet.SessionState, path);
+                // A backtick escapes a wildcard, as tab completion does for mail`[1`].eml, so only the provider can resolve it.
+                matches = File.Exists(literal) || !WildcardPattern.ContainsWildcardCharacters(path) && path.IndexOf('`') < 0
+                    ? new[] { literal }
+                    : cmdlet.SessionState.Path.GetResolvedProviderPathFromPSPath(path, out _).Where(File.Exists).ToArray();
             } catch (ItemNotFoundException) {
-                matches = Array.Empty<string>();
+                // Reported below, like a pattern without a match.
+            } catch (Exception exception) when (exception is SessionStateException or ProviderInvocationException or PSArgumentException) {
+                failure = exception;
             }
             if (matches.Length == 0) {
-                cmdlet.WriteError(new ErrorRecord(new FileNotFoundException($"No file matches '{path}'."),
+                cmdlet.WriteError(new ErrorRecord(failure ?? new FileNotFoundException($"No file matches '{path}'."),
                     "MailFileNotFound", ErrorCategory.ObjectNotFound, path));
             }
             files.AddRange(matches);

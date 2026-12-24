@@ -59,11 +59,11 @@ Describe 'Mail file paths and conversion errors' {
         Join-Path $script:folder 'eml/two.eml' | Should -Exist
     }
 
-    It 'converts the other files when a wildcard matches nothing' {
-        $result = @(ConvertFrom-EmlToMsg -InputPath ./absent/*.eml, ./none*.eml, ./one.eml -OutputFolder ./msg -ErrorAction SilentlyContinue -ErrorVariable failure)
+    It 'converts the other files when a path cannot be resolved' {
+        $result = @(ConvertFrom-EmlToMsg -InputPath ./absent/*.eml, ./none*.eml, nodrive:/a.eml, ./one.eml -OutputFolder ./msg -ErrorAction SilentlyContinue -ErrorVariable failure)
         $result.Status | Should -Be @($true)
         $failure.FullyQualifiedErrorId | Should -BeLike 'MailFileNotFound*'
-        $failure.TargetObject | Should -Be @('./absent/*.eml', './none*.eml')
+        $failure.TargetObject | Should -Be @('./absent/*.eml', './none*.eml', 'nodrive:/a.eml')
     }
 
     It 'converts a file with brackets in its name from <Path>' -ForEach @(
