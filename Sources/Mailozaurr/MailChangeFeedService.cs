@@ -1,9 +1,10 @@
 using System.Net;
 using System.Text;
+using MailKit.Net.Imap;
 
 namespace Mailozaurr;
 
-/// <summary>Normalizes IMAP IDLE, Graph delta/subscriptions, and Gmail history/watch.</summary>
+/// <summary>Normalizes IMAP synchronization and IDLE, Graph delta/subscriptions, and Gmail history/watch.</summary>
 public sealed class MailChangeFeedService : IMailChangeFeedService {
     private readonly IMailProfileStore _profileStore;
     private readonly IImapSessionFactory _imapSessionFactory;
@@ -35,7 +36,7 @@ public sealed class MailChangeFeedService : IMailChangeFeedService {
             case MailProfileKind.Gmail:
                 return await GetGmailChangesAsync(profile, request, max, cancellationToken).ConfigureAwait(false);
             case MailProfileKind.Imap:
-                throw new NotSupportedException("IMAP IDLE is ephemeral. Use WaitForChangesAsync instead of a durable cursor read.");
+                return await GetImapChangesAsync(profile, request, max, cancellationToken).ConfigureAwait(false);
             default:
                 throw new NotSupportedException($"Change feeds are not supported for profile kind '{profile.Kind}'.");
         }
@@ -150,6 +151,31 @@ public sealed class MailChangeFeedService : IMailChangeFeedService {
         throw new NotSupportedException($"Subscriptions are not supported for profile kind '{profile.Kind}'.");
     }
 
+    private async Task<MailChangeFeedResult> GetImapChangesAsync(
+        MailProfile profile,
+        MailChangeFeedRequest request,
+        int max,
+        CancellationToken cancellationToken) {
+        if (!string.IsNullOrWhiteSpace(request.MailboxId)) {
+            throw new NotSupportedException("IMAP profiles read the signed-in mailbox. Select a folder instead of a mailbox.");
+        }
+        var cursor = string.IsNullOrWhiteSpace(request.Cursor) ? null : ImapSyncCursor.Parse(request.Cursor!, nameof(request));
+        ImapClient client;
+        string scope;
+        if (_imapSessionFactory is ImapSessionFactory factory) {
+            (client, scope) = await factory.ConnectForArchiveAsync(profile, cancellationToken).ConfigureAwait(false);
+        } else {
+            // A custom factory doesn't reveal the account it signs in to, so the cursor is bound to the profile.
+            client = await _imapSessionFactory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
+            scope = "Imap:profile:" + profile.Id;
+        }
+        using (client) {
+            return await ImapChangeReader.ReadAsync(
+                client, profile, scope, ImapMailReadHandler.ResolveFolder(request.FolderId, profile), cursor, max, nameof(request), cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
     private async Task<MailChangeFeedResult> GetGraphChangesAsync(
         MailProfile profile,
         MailChangeFeedRequest request,
@@ -189,6 +215,7 @@ public sealed class MailChangeFeedService : IMailChangeFeedService {
                 FolderId = delta.FolderSelector,
                 NextCursor = nextCursor,
                 CursorKind = "durable-delta",
+                HasMore = nextCursor.IndexOf("skiptoken=", StringComparison.OrdinalIgnoreCase) >= 0,
                 SupportsDeletes = true,
                 Changes = changes
             };
@@ -241,6 +268,7 @@ public sealed class MailChangeFeedService : IMailChangeFeedService {
                 FolderId = history.ResolvedLabelId,
                 NextCursor = nextCursor,
                 CursorKind = "durable-history",
+                HasMore = responsePageToken != null,
                 SupportsDeletes = true,
                 Changes = changes
             };
@@ -480,12 +508,12 @@ public sealed class MailChangeFeedService : IMailChangeFeedService {
         return "gmail-v1." + NormalizeGmailCursor(startHistoryId, nameof(startHistoryId)) + "." + EncodeBase64Url(pageToken);
     }
 
-    private static string EncodeBase64Url(string value) => Convert.ToBase64String(Encoding.UTF8.GetBytes(value))
+    internal static string EncodeBase64Url(string value) => Convert.ToBase64String(Encoding.UTF8.GetBytes(value))
         .TrimEnd('=')
         .Replace('+', '-')
         .Replace('/', '_');
 
-    private static string DecodeBase64Url(string value) {
+    internal static string DecodeBase64Url(string value) {
         var encoded = value.Replace('-', '+').Replace('_', '/');
         switch (encoded.Length % 4) {
             case 2: encoded += "=="; break;
@@ -552,6 +580,7 @@ public sealed class MailChangeFeedService : IMailChangeFeedService {
         FolderId = folder,
         CursorKind = cursorKind,
         ResetRequired = true,
+        ResetReason = "cursor-expired",
         SupportsDeletes = true
     };
 }
