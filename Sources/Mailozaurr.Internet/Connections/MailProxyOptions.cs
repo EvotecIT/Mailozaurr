@@ -58,7 +58,10 @@ public sealed class MailProxyOptions {
         Type = type;
         Host = host.Trim();
         Port = port;
-        _userName = credential?.UserName ?? string.Empty;
+        // PSCredential splits DOMAIN\user into two parts; proxies expect the name as it was typed.
+        _userName = credential == null ? string.Empty : string.IsNullOrEmpty(credential.Domain)
+            ? credential.UserName
+            : $"{credential.Domain}\\{credential.UserName}";
         _password = credential?.Password ?? string.Empty;
     }
 
@@ -124,13 +127,18 @@ public sealed class MailProxyOptions {
         return client;
     }
 
-    private HttpsProxyClient CreateHttpsClient(NetworkCredential? credential) {
+    private ProxyClient CreateHttpsClient(NetworkCredential? credential) {
+#if NETFRAMEWORK
+        // MailKit cannot cancel or time out the TLS handshake with the proxy on .NET Framework.
+        return new CancellableHttpsProxyClient(Host, Port, credential, ServerCertificateValidationCallback);
+#else
         var client = credential == null ? new HttpsProxyClient(Host, Port) : new HttpsProxyClient(Host, Port, credential);
         if (ServerCertificateValidationCallback != null) {
             client.ServerCertificateValidationCallback = ServerCertificateValidationCallback;
         }
 
         return client;
+#endif
     }
 
     /// <summary>

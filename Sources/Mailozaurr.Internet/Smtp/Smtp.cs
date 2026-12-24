@@ -448,7 +448,8 @@ public partial class Smtp {
         var logging = new LoggingConfigurator();
         logging.ConfigureLogging(null, false, true, false, false);
 
-        var smtp = new Smtp(logging) { Proxy = proxy };
+        var smtp = new Smtp(logging);
+        if (proxy != null) smtp.Proxy = proxy;
         _ = smtp.Connect(server, port, secureSocketOptions, useSsl);
 
         string? banner = null;

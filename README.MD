@@ -157,10 +157,10 @@ SMTP, IMAP and POP3 connections can go through a SOCKS4, SOCKS4a, SOCKS5, HTTP o
 Test-SmtpConnection -Server 'smtp.example.com' -Port 587 -Proxy 'socks5://proxy.example.com:1080'
 
 Connect-IMAP -Server 'imap.example.com' -Credential $credential `
-    -Proxy 'http://proxy.example.com:3128' -ProxyCredential $proxyCredential
+    -Proxy 'https://proxy.example.com:3128' -ProxyCredential $proxyCredential
 ```
 
-`Connect-POP3` and `Send-EmailMessage` take the same two parameters. Queued messages keep their proxy, with the password protected the same way as the queue's other secrets. In .NET, pass `MailProxyOptions.Parse(...)` to `Smtp.Proxy` or to a connection request.
+`Connect-POP3` and `Send-EmailMessage` take the same two parameters. An `http://` proxy receives its password unencrypted, so use `https://` when the proxy needs one. Queued messages keep their proxy, with the password protected the same way as the queue's other secrets. In .NET, pass `MailProxyOptions.Parse(...)` to `Smtp.Proxy` or to a connection request.
 
 ## Core dependencies (V2)
 

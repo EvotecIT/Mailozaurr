@@ -14,11 +14,14 @@ public sealed class MailProxyTests {
     [InlineData("socks5", "mail.invalid", null, null)]
     [InlineData("socks5", "mail.invalid", "relay", "proxy-secret")]
     [InlineData("http", "mail.invalid", null, null)]
+    [InlineData("http", "mail.invalid", "ACME\\alice", "secret")]
     [InlineData("http", "mail.invalid", "relay", "proxy-secret")]
     public async Task Smtp_SendsThroughTheProxy(string scheme, string server, string? user, string? password) {
         await using var smtpServer = new LoopbackSmtpServer();
         await using var proxy = new LoopbackProxyServer();
-        var credential = user == null ? null : new NetworkCredential(user, password);
+        // PSCredential.GetNetworkCredential() splits a DOMAIN\user name like this.
+        var parts = user?.Split('\\');
+        var credential = parts == null ? null : new NetworkCredential(parts[parts.Length - 1], password, parts.Length > 1 ? parts[0] : string.Empty);
         var smtp = new Smtp {
             From = "sender@example.com", To = new object[] { "recipient@example.com" }, TextBody = "text",
             AutoCreateMessage = true, Proxy = MailProxyOptions.Parse($"{scheme}://127.0.0.1:{proxy.Port}", credential)
@@ -35,7 +38,6 @@ public sealed class MailProxyTests {
         else Assert.Equal($"{user}:{password}", Assert.Single(proxy.Credentials));
     }
 
-#if NET8_0_OR_GREATER
     [Fact]
     public async Task Smtp_ConnectsThroughAnHttpsProxy() {
         using var rsa = System.Security.Cryptography.RSA.Create(2048);
@@ -58,7 +60,38 @@ public sealed class MailProxyTests {
         Assert.True(connected.Status, connected.Error);
         Assert.Equal($"mail.invalid:{smtpServer.Port}", Assert.Single(proxy.Targets));
     }
-#endif
+
+    [Fact]
+    public async Task HttpsProxy_ThatNeverAnswersTheHandshake_TimesOut() {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var accepted = listener.AcceptTcpClientAsync();
+        var client = new MailProxyOptions(MailProxyType.Https, "127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port).CreateClient();
+        try {
+            var attempt = client.ConnectAsync("mail.invalid", 25, 1000);
+
+            Assert.Same(attempt, await Task.WhenAny(attempt, Task.Delay(TimeSpan.FromSeconds(20))));
+            await Assert.ThrowsAnyAsync<Exception>(() => attempt);
+        } finally {
+            listener.Stop();
+            if (accepted.Status == TaskStatus.RanToCompletion) (await accepted).Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task ConnectionTest_WithoutAProxy_KeepsTheClientFactoryProxy() {
+        await using var smtpServer = new LoopbackSmtpServer();
+        await using var proxy = new LoopbackProxyServer();
+        var originalFactory = Smtp.ClientFactory;
+        Smtp.ClientFactory = _ => new ClientSmtp { ProxyClient = new MailKit.Net.Proxy.Socks5Client("127.0.0.1", proxy.Port) };
+        try {
+            await Task.Run(() => Smtp.TestConnection("mail.invalid", smtpServer.Port, SecureSocketOptions.None, false));
+
+            Assert.Equal($"mail.invalid:{smtpServer.Port}", Assert.Single(proxy.Targets));
+        } finally {
+            Smtp.ClientFactory = originalFactory;
+        }
+    }
 
     [Fact]
     public async Task ConnectionPool_KeepsProxiesApart() {

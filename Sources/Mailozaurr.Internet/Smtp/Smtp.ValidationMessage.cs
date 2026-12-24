@@ -55,7 +55,8 @@ public partial class Smtp {
             ? BuildDefaultValidationBody(testId, sender, recipient, server, port)
             : request.Body!;
 
-        var smtp = new Smtp { Proxy = proxy };
+        var smtp = new Smtp();
+        if (proxy != null) smtp.Proxy = proxy;
         var messageId = MimeUtils.GenerateMessageId(server);
         SmtpResult result;
         try {
