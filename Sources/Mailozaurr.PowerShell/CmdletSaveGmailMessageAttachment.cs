@@ -59,6 +59,7 @@ public sealed class CmdletSaveGmailMessageAttachment : AsyncPSCmdlet {
             AccessToken = net.Password,
             ExpiresOn = System.DateTimeOffset.MaxValue
         };
+        string directory = PowerShellFileSystemPath.Resolve(SessionState, Path!);
         using var client = new GmailApiClient(oauth);
         var list = await client.ListAttachmentsAsync(GmailAccount!, Id!, CancelToken);
         AttachmentFileConflictPolicy policy = AttachmentCmdletConflictPolicy.Resolve(
@@ -68,7 +69,7 @@ public sealed class CmdletSaveGmailMessageAttachment : AsyncPSCmdlet {
         foreach (var att in list) {
             string fileName = att.FileName ?? att.Id!;
             string destinationPath = AttachmentFileStore.ResolvePathInDirectory(
-                Path!,
+                directory,
                 fileName,
                 att.Id);
             if (!ShouldProcess(destinationPath, "Save Gmail message attachment")) continue;

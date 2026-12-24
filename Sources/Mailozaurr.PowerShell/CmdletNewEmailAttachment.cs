@@ -50,7 +50,7 @@ public sealed class CmdletNewEmailAttachment : PSCmdlet {
     /// <inheritdoc />
     protected override void ProcessRecord() {
         AttachmentDescriptor descriptor = ParameterSetName switch {
-            PathParameterSet => new FileAttachmentDescriptor(Path!),
+            PathParameterSet => new FileAttachmentDescriptor(PowerShellFileSystemPath.Resolve(SessionState, Path!)),
             BytesParameterSet => new ByteArrayAttachmentDescriptor(Bytes!, RequireFileName()),
             TextParameterSet => new ByteArrayAttachmentDescriptor((Encoding ?? Encoding.UTF8).GetBytes(Text!), RequireFileName()),
             StreamParameterSet => new StreamAttachmentDescriptor(Stream!, RequireFileName()),

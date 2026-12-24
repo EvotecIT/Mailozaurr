@@ -53,7 +53,7 @@ internal static class AttachmentInputConverter {
                 .OfType<AttachmentDescriptor>());
     }
 
-    private static object UnwrapPowerShellObject(object entry) {
+    internal static object UnwrapPowerShellObject(object entry) {
         while (entry is PSObject powerShellObject &&
                powerShellObject.BaseObject != null &&
                !ReferenceEquals(powerShellObject.BaseObject, entry)) {

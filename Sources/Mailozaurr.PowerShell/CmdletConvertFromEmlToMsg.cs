@@ -60,9 +60,15 @@ public sealed class CmdletConvertFromEmlToMsg : AsyncPSCmdlet {
             return Task.CompletedTask;
         }
 
-        var outputMessage = EmailMessage.ConvertEmlToMsg(InputPath, OutputFolder, Force);
+        string[] inputPaths = PowerShellFileSystemPath.ResolveInputFiles(this, InputPath);
+        string outputFolder = PowerShellFileSystemPath.Resolve(SessionState, OutputFolder);
+        var outputMessage = EmailMessage.ConvertEmlToMsg(inputPaths, outputFolder, Force);
         foreach (var obj in outputMessage) {
             WriteObject(obj);
+            if (!obj.Status) {
+                WriteError(new ErrorRecord(new IOException($"'{obj.EmlFile}' was not converted: {obj.Error}"),
+                    "MailFileConversionFailed", ErrorCategory.WriteError, obj.EmlFile));
+            }
         }
         return Task.CompletedTask;
     }

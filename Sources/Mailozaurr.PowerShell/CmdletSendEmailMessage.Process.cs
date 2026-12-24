@@ -63,6 +63,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// </summary>
     protected override void ProcessRecord() {
         ApplyContent();
+        ResolveFilePaths();
         Attachment = FilterExistingPaths(Attachment, nameof(Attachment));
         InlineAttachment = FilterExistingPaths(InlineAttachment, nameof(InlineAttachment));
         var (fromEmailRaw, fromNameRaw) = Helpers.GetEmailAndName(From);
@@ -684,6 +685,36 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             }
         }
         return merged.Count == 0 ? null : merged.ToArray();
+    }
+
+    private void ResolveFilePaths() {
+        LogPath = ResolveBoundPath(nameof(LogPath));
+        SentLogPath = ResolveBoundPath(nameof(SentLogPath));
+        MimeMessagePath = ResolveBoundPath(nameof(MimeMessagePath));
+        CertificatePath = ResolveBoundPath(nameof(CertificatePath));
+        PublicKeyPath = ResolveBoundPath(nameof(PublicKeyPath));
+        PrivateKeyPath = ResolveBoundPath(nameof(PrivateKeyPath));
+        Attachment = ResolveAttachmentPaths(Attachment);
+        InlineAttachment = ResolveAttachmentPaths(InlineAttachment);
+    }
+
+    // The location can change between piped messages, so each one starts from the path the caller passed.
+    private string? ResolveBoundPath(string parameterName) => PowerShellFileSystemPath.ResolveOptional(SessionState,
+        MyInvocation.BoundParameters.TryGetValue(parameterName, out object? path) ? path as string : null);
+
+    private object[]? ResolveAttachmentPaths(object[]? attachments) => attachments?.Select(entry =>
+        entry != null && AttachmentInputConverter.UnwrapPowerShellObject(entry) is string path
+            ? ResolveAttachmentPath(path)
+            : entry!).ToArray();
+
+    // An attachment on an unknown drive is reported as missing, like any other missing file.
+    private string ResolveAttachmentPath(string path) {
+        if (string.IsNullOrWhiteSpace(path)) return path;
+        try {
+            return PowerShellFileSystemPath.Resolve(SessionState, path);
+        } catch (Exception exception) when (exception is SessionStateException || exception is PSArgumentException) {
+            return path;
+        }
     }
 
     private object[]? FilterExistingPaths(object[]? paths, string parameterName) {
