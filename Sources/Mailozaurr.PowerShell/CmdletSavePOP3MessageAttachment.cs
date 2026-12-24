@@ -50,16 +50,17 @@ public sealed class CmdletSavePOP3MessageAttachment : AsyncPSCmdlet {
         var conn = Client ?? DefaultSessions.Pop3Session;
         if (conn != null && conn.Data != null) {
             if (Index < conn.Data.Count) {
+                string? path = PowerShellFileSystemPath.ResolveOptional(SessionState, Path);
                 var message = await conn.Data.GetMessageAsync(Index, CancelToken).ConfigureAwait(false);
-                if (Path is not null) {
+                if (path is not null) {
                     AttachmentFileConflictPolicy policy = AttachmentCmdletConflictPolicy.Resolve(
                         this,
                         Force,
                         ConflictPolicy);
-                    if (ShouldProcess(Path, "Save POP3 message attachments")) {
+                    if (ShouldProcess(path, "Save POP3 message attachments")) {
                     IReadOnlyList<AttachmentFileSaveResult> results = await MimeKitUtils.SaveAttachmentsAsync(
                         message.Attachments,
-                        Path,
+                        path,
                         policy,
                         CancelToken).ConfigureAwait(false);
                         if (PassThru.IsPresent) WriteObject(results, enumerateCollection: true);

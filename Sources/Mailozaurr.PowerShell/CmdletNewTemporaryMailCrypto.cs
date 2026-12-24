@@ -55,14 +55,15 @@ public sealed class CmdletNewTemporaryMailCrypto : PSCmdlet {
 
     /// <inheritdoc />
     protected override void ProcessRecord() {
+        string? outputPath = OutputPath == string.Empty ? null : PowerShellFileSystemPath.Resolve(SessionState, OutputPath);
         if (ParameterSetName == "Pgp") {
-            WriteObject(TemporaryPgpKeyPair.Create(Identity, PassPhrase, KeySize, OutputPath == string.Empty ? null : OutputPath, !NoDispose.IsPresent));
+            WriteObject(TemporaryPgpKeyPair.Create(Identity, PassPhrase, KeySize, outputPath, !NoDispose.IsPresent));
         } else {
             string? outputPassword = OutputPassword == null ? null : CredentialHelpers.ToPlainText(OutputPassword);
             WriteObject(TemporarySmimeCertificate.CreateSelfSigned(
                 SubjectName,
                 ValidDays,
-                OutputPath == string.Empty ? null : OutputPath,
+                outputPath,
                 outputPassword));
         }
     }

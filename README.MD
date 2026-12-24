@@ -223,14 +223,18 @@ Import-MailFile './message.msg' | Export-MailFile './message.eml'
 Import-MailFile './message.eml' | Export-MailFile './message.msg'
 ```
 
+EML has no place for some Outlook metadata, so converting MSG to EML stops with an error when that metadata would be lost. Add `-AllowLoss` to write the message without it.
+
 `Export-MailFile` consumes and disposes each input message after an attempted export, including when conversion reports an error. Previewed or rejected operations such as `-WhatIf` or an existing destination without `-Force` leave the message open. Add `-KeepInputOpen` when a retained `$mail` variable must remain usable after export. Add `-Force` to replace an existing destination or `-PassThru` to return its `FileInfo`. Use `-IncludeHeaders` when merged headers are needed, `-ExcludeAttachments` for message metadata only, or `-ExcludeAttachmentContent` to retain attachment names and sizes without loading decoded bytes. EML input also exposes its native `MimeMessage`; MSG input can produce one with `$mail.ToMimeMessage()` when it needs to enter a Mailozaurr cryptography or transport workflow.
 
 The direction-specific conversion commands remain available for scripts that write batches to an output folder:
 
 ```powershell
 ConvertFrom-EmlToMsg -InputPath './message.eml' -OutputFolder './converted'
-ConvertFrom-MsgToEml -InputPath './message.msg' -OutputFolder './converted'
+ConvertFrom-MsgToEml -InputPath './message.msg' -OutputFolder './converted' -AllowLoss
 ```
+
+Both return one result per file. A file that could not be converted has `Status` set to `False` and also writes an error, so `-ErrorAction Stop` stops the script.
 
 The .NET API follows the same load/save shape:
 

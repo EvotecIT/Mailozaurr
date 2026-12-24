@@ -69,9 +69,15 @@ public sealed class CmdletConvertFromMsgToEml : AsyncPSCmdlet {
         }
 
         var options = new EmailSaveOptions { LossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail };
-        var outputMessage = EmailMessage.ConvertMsgToEml(InputPath, OutputFolder, Force, options);
+        string[] inputPaths = PowerShellFileSystemPath.ResolveInputFiles(SessionState, InputPath);
+        string outputFolder = PowerShellFileSystemPath.Resolve(SessionState, OutputFolder);
+        var outputMessage = EmailMessage.ConvertMsgToEml(inputPaths, outputFolder, Force, options);
         foreach (var obj in outputMessage) {
             WriteObject(obj);
+            if (!obj.Status) {
+                WriteError(new ErrorRecord(new IOException($"'{obj.MsgFile}' was not converted: {obj.Error}"),
+                    "MailFileConversionFailed", ErrorCategory.WriteError, obj.MsgFile));
+            }
         }
         return Task.CompletedTask;
     }

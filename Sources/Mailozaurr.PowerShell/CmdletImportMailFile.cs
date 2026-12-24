@@ -70,7 +70,7 @@ public sealed class CmdletImportMailFile : AsyncPSCmdlet {
         };
         MailFileMessage? message = null;
         try {
-            message = await MailFileMessage.LoadAsync(inputPath!, options, CancelToken)
+            message = await MailFileMessage.LoadAsync(PowerShellFileSystemPath.Resolve(SessionState, inputPath!), options, CancelToken)
                 .ConfigureAwait(false);
             foreach (EmailDiagnostic diagnostic in message.Diagnostics) {
                 string diagnosticMessage = $"{diagnostic.Code}: {diagnostic.Message}";

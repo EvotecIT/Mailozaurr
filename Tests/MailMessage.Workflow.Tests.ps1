@@ -135,7 +135,8 @@ Describe 'Message-centric local email workflows' {
         $mail | Export-MailFile $msg -ErrorAction Stop
         $destination = Join-Path $TestDrive 'converted-msg'
 
-        $strict = ConvertFrom-MsgToEml -InputPath $msg -OutputFolder $destination -ErrorAction Stop
+        $strict = ConvertFrom-MsgToEml -InputPath $msg -OutputFolder $destination -ErrorAction SilentlyContinue -ErrorVariable failure
+        $failure.Count | Should -Be 1
         $strict.Status | Should -BeFalse
         $strict.Error | Should -Match 'EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML'
         Test-Path -LiteralPath (Join-Path $destination 'portable.eml') | Should -BeFalse

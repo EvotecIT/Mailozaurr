@@ -42,7 +42,7 @@ public sealed class CmdletUnprotectMimeMessage : PSCmdlet {
                 if (string.IsNullOrEmpty(PrivateKeyPath)) {
                     ThrowTerminatingError(new ErrorRecord(new PSArgumentException("PrivateKeyPath is required"), "MissingPrivateKeyPath", ErrorCategory.InvalidArgument, InputObject));
                 }
-                var decryptedPgp = MimeKitUtils.DecryptPgp(message, PrivateKeyPath!, PrivateKeyPassword ?? string.Empty);
+                var decryptedPgp = MimeKitUtils.DecryptPgp(message, PowerShellFileSystemPath.Resolve(SessionState, PrivateKeyPath!), PrivateKeyPassword ?? string.Empty);
                 WriteObject(decryptedPgp);
                 break;
             case EmailEncryption.SmimeEncrypted:

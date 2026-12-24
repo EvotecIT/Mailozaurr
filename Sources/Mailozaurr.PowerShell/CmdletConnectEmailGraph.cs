@@ -255,21 +255,21 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
             cred = new GraphCredential {
                 ClientId = ClientId!,
                 DirectoryId = DirectoryId!,
-                CertificatePath = CertificatePath!,
+                CertificatePath = PowerShellFileSystemPath.Resolve(SessionState, CertificatePath!),
                 CertificatePassword = CertificatePassword!
             };
         } else if (ParameterSetName == "CertificateSecureString") {
             cred = new GraphCredential {
                 ClientId = ClientId!,
                 DirectoryId = DirectoryId!,
-                CertificatePath = CertificatePath!,
+                CertificatePath = PowerShellFileSystemPath.Resolve(SessionState, CertificatePath!),
                 CertificatePassword = certificatePassword
             };
         } else if (ParameterSetName == "CertificateSecretManagement") {
             cred = new GraphCredential {
                 ClientId = ClientId!,
                 DirectoryId = DirectoryId!,
-                CertificatePath = CertificatePath!,
+                CertificatePath = PowerShellFileSystemPath.Resolve(SessionState, CertificatePath!),
                 CertificatePassword = certificatePassword
             };
         } else if (ParameterSetName == "CertificateBytes") {
@@ -297,7 +297,7 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
             cred = new GraphCredential {
                 ClientId = ClientId!,
                 DirectoryId = DirectoryId!,
-                CertificatePemPath = CertificatePemPath!
+                CertificatePemPath = PowerShellFileSystemPath.Resolve(SessionState, CertificatePemPath!)
             };
         } else if (ParameterSetName == "DeviceCode") {
             cred = new GraphCredential {

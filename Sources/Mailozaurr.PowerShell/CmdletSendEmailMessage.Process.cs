@@ -63,6 +63,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// </summary>
     protected override void ProcessRecord() {
         ApplyContent();
+        ResolveFilePaths();
         Attachment = FilterExistingPaths(Attachment, nameof(Attachment));
         InlineAttachment = FilterExistingPaths(InlineAttachment, nameof(InlineAttachment));
         var (fromEmailRaw, fromNameRaw) = Helpers.GetEmailAndName(From);
@@ -684,6 +685,32 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             }
         }
         return merged.Count == 0 ? null : merged.ToArray();
+    }
+
+    private void ResolveFilePaths() {
+        LogPath = PowerShellFileSystemPath.ResolveOptional(SessionState, LogPath);
+        SentLogPath = PowerShellFileSystemPath.ResolveOptional(SessionState, SentLogPath);
+        MimeMessagePath = PowerShellFileSystemPath.ResolveOptional(SessionState, MimeMessagePath);
+        CertificatePath = PowerShellFileSystemPath.ResolveOptional(SessionState, CertificatePath);
+        PublicKeyPath = PowerShellFileSystemPath.ResolveOptional(SessionState, PublicKeyPath);
+        PrivateKeyPath = PowerShellFileSystemPath.ResolveOptional(SessionState, PrivateKeyPath);
+        Attachment = ResolveAttachmentPaths(Attachment);
+        InlineAttachment = ResolveAttachmentPaths(InlineAttachment);
+    }
+
+    private object[]? ResolveAttachmentPaths(object[]? attachments) => attachments?.Select(entry =>
+        entry != null && AttachmentInputConverter.UnwrapPowerShellObject(entry) is string path
+            ? ResolveAttachmentPath(path)
+            : entry!).ToArray();
+
+    // An attachment on an unknown drive is reported as missing, like any other missing file.
+    private string ResolveAttachmentPath(string path) {
+        if (string.IsNullOrWhiteSpace(path)) return path;
+        try {
+            return PowerShellFileSystemPath.Resolve(SessionState, path);
+        } catch (Exception exception) when (exception is SessionStateException || exception is PSArgumentException) {
+            return path;
+        }
     }
 
     private object[]? FilterExistingPaths(object[]? paths, string parameterName) {

@@ -57,19 +57,20 @@ public sealed class CmdletSaveIMAPMessageAttachment : AsyncPSCmdlet {
     protected override async Task ProcessRecordAsync() {
         var conn = Client ?? DefaultSessions.ImapSession;
         if (conn != null && conn.Data != null) {
+            string? path = PowerShellFileSystemPath.ResolveOptional(SessionState, Path);
             var uid = new UniqueId(Uid);
             var mailFolder = conn.Data.GetCachedFolder(Folder ?? conn.Folder?.FullName, FolderAccess.ReadOnly);
             conn.Folders[mailFolder.FullName] = (ImapFolder)mailFolder;
             var message = await mailFolder.GetMessageAsync(uid, CancelToken).ConfigureAwait(false);
-            if (Path is not null) {
+            if (path is not null) {
                 AttachmentFileConflictPolicy policy = AttachmentCmdletConflictPolicy.Resolve(
                     this,
                     Force,
                     ConflictPolicy);
-                if (ShouldProcess(Path, "Save IMAP message attachments")) {
+                if (ShouldProcess(path, "Save IMAP message attachments")) {
                     IReadOnlyList<AttachmentFileSaveResult> results = await MimeKitUtils.SaveAttachmentsAsync(
                         message.Attachments,
-                        Path,
+                        path,
                         policy,
                         CancelToken).ConfigureAwait(false);
                     if (PassThru.IsPresent) WriteObject(results, enumerateCollection: true);

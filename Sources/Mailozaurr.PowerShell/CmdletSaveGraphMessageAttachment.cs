@@ -44,10 +44,11 @@ public class CmdletSaveGraphMessageAttachment : PSCmdlet {
                 this,
                 Force,
                 ConflictPolicy);
-            if (!ShouldProcess(Path, "Save Microsoft Graph message attachments")) return;
+            string path = PowerShellFileSystemPath.Resolve(SessionState, Path);
+            if (!ShouldProcess(path, "Save Microsoft Graph message attachments")) return;
             IReadOnlyList<AttachmentFileSaveResult> results = MicrosoftGraphUtils.SaveAttachments(
                 Attachment,
-                Path,
+                path,
                 policy);
             if (PassThru.IsPresent) WriteObject(results, enumerateCollection: true);
         }

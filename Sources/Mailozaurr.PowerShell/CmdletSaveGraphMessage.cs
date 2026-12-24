@@ -34,17 +34,16 @@ public class CmdletSaveGraphMessage : PSCmdlet {
     /// Saves the specified mail messages to disk at the given path.
     /// </summary>
     protected override void ProcessRecord() {
-        var targetPath = Path;
-        if (Message is null || string.IsNullOrEmpty(targetPath)) {
+        if (Message is null || string.IsNullOrEmpty(Path)) {
             return;
         }
+        string targetPath = PowerShellFileSystemPath.Resolve(SessionState, Path!);
         foreach (var m in Message) {
             if (m.BaseObject is EmailGraphMessage gm) {
-                MicrosoftGraphUtils.SaveMailMessages(new[] { gm }, targetPath!);
+                MicrosoftGraphUtils.SaveMailMessages(new[] { gm }, targetPath);
             } else if (m.BaseObject is MimeKit.MimeMessage mm) {
-                var resolved = System.IO.Path.GetFullPath(targetPath!);
-                if (!System.IO.Directory.Exists(resolved)) System.IO.Directory.CreateDirectory(resolved);
-                var file = System.IO.Path.Combine(resolved, System.IO.Path.ChangeExtension(System.IO.Path.GetRandomFileName(), "eml"));
+                if (!System.IO.Directory.Exists(targetPath)) System.IO.Directory.CreateDirectory(targetPath);
+                var file = System.IO.Path.Combine(targetPath, System.IO.Path.ChangeExtension(System.IO.Path.GetRandomFileName(), "eml"));
                 mm.WriteTo(file);
             }
         }

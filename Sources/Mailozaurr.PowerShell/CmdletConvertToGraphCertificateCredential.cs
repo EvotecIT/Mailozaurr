@@ -95,7 +95,7 @@ public class CmdletConvertToGraphCertificateCredential : AsyncPSCmdlet {
             token = await Mailozaurr.OAuthHelpers.AcquireGraphCertificateTokenAsync(
                     ClientId!,
                     TenantId!,
-                    CertificatePath!,
+                    PowerShellFileSystemPath.Resolve(SessionState, CertificatePath!),
                     certificatePassword!,
                     Scopes);
         } catch (System.Exception ex) {

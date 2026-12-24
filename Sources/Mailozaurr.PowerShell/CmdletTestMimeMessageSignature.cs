@@ -31,7 +31,7 @@ public sealed class CmdletTestMimeMessageSignature : PSCmdlet {
 
         var enc = MimeKitUtils.GetEncryption(message);
         bool result = enc switch {
-            EmailEncryption.PgpSigned => MimeKitUtils.VerifyPgpSignature(message, PublicKeyPath!),
+            EmailEncryption.PgpSigned => MimeKitUtils.VerifyPgpSignature(message, PowerShellFileSystemPath.ResolveOptional(SessionState, PublicKeyPath)!),
             EmailEncryption.SmimeSigned => MimeKitUtils.VerifySmimeSignature(message, Certificate!),
             _ => false
         };
