@@ -203,6 +203,7 @@ public sealed class SmtpDeliverySession : IDisposable {
             writer.Write(request.SkipCertificateValidation);
             writer.Write(request.SkipCertificateRevocation);
             writer.Write(request.DryRun);
+            writer.Write(request.Proxy?.CreateIdentity() ?? string.Empty);
             foreach (var endpoint in endpoints) {
                 writer.Write(endpoint.Server.ToUpperInvariant());
                 writer.Write(endpoint.Port);
@@ -228,6 +229,8 @@ public sealed class SmtpDeliverySession : IDisposable {
         smtp.SkipCertificateValidation = request.SkipCertificateValidation;
         smtp.CheckCertificateRevocation = !request.SkipCertificateRevocation;
         smtp.DryRun = request.DryRun;
+        if (request.Proxy != null) smtp.Proxy = request.Proxy;
+        smtp.Dkim = request.Dkim;
         smtp.SuppressDiagnostics = smtp.LogCollector == null && smtp.Logging == null;
     }
 

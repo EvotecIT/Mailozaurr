@@ -117,10 +117,24 @@ public sealed class CmdletTestSmtpConnection : AsyncPSCmdlet {
     public SwitchParameter HighPriority { get; set; }
 
     /// <summary>
+    /// Proxy used for every connection of the test, such as socks5://proxy.example.com:1080.
+    /// </summary>
+    [Parameter]
+    public string? Proxy { get; set; }
+
+    /// <summary>
+    /// Credentials for the proxy.
+    /// </summary>
+    [Parameter]
+    [Credential]
+    public PSCredential? ProxyCredential { get; set; }
+
+    /// <summary>
     /// Tests the SMTP server connection and outputs capability information.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override Task ProcessRecordAsync() {
+        var proxy = MailProxyCmdletSupport.Create(Proxy, ProxyCredential);
         var effectiveServer = ResolveServer();
         var effectivePort = ExchangeOnlineDirect.IsPresent && !MyInvocation.BoundParameters.ContainsKey(nameof(Port))
             ? 25
@@ -151,7 +165,7 @@ public sealed class CmdletTestSmtpConnection : AsyncPSCmdlet {
             };
         }
 
-        var info = Smtp.TestConnection(effectiveServer, effectivePort, SecureSocketOptions.Auto, UseSsl.IsPresent, Recipient, Sender, HeloHost, validationMessage);
+        var info = Smtp.TestConnection(effectiveServer, effectivePort, SecureSocketOptions.Auto, UseSsl.IsPresent, Recipient, Sender, HeloHost, validationMessage, proxy);
         WriteObject(info);
         return Task.CompletedTask;
     }

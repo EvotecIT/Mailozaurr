@@ -24,6 +24,29 @@ public partial class Smtp {
         string heloHost = "localhost",
         SecureSocketOptions secureSocketOptions = SecureSocketOptions.Auto,
         bool useSsl = false) {
+        return TestRecipient(server, port, recipient, sender, heloHost, secureSocketOptions, useSsl, null);
+    }
+
+    /// <summary>
+    /// Tests recipient acceptance at envelope stage, optionally through a proxy, without sending message DATA.
+    /// </summary>
+    /// <param name="server">SMTP server name.</param>
+    /// <param name="port">Port number.</param>
+    /// <param name="recipient">Recipient address used in RCPT TO.</param>
+    /// <param name="sender">Envelope sender address used in MAIL FROM.</param>
+    /// <param name="heloHost">EHLO/HELO name sent by the probe.</param>
+    /// <param name="secureSocketOptions">Controls SSL/TLS usage.</param>
+    /// <param name="useSsl">Compatibility flag overriding <paramref name="secureSocketOptions"/> when set.</param>
+    /// <param name="proxy">Optional proxy used to reach the server.</param>
+    public static SmtpRecipientProbeInfo TestRecipient(
+        string server,
+        int port,
+        string recipient,
+        string sender,
+        string heloHost,
+        SecureSocketOptions secureSocketOptions,
+        bool useSsl,
+        MailProxyOptions? proxy) {
         if (!SmtpValidation.TryValidateServer(server, port, out var validationError)) {
             return new SmtpRecipientProbeInfo(server ?? string.Empty, port, heloHost, sender, recipient, null, false, null, null, null, null, false, validationError);
         }
@@ -54,18 +77,29 @@ public partial class Smtp {
 
         try {
             using var tcpClient = new TcpClient();
-            tcpClient.ReceiveTimeout = RecipientProbeTimeoutMilliseconds;
-            tcpClient.SendTimeout = RecipientProbeTimeoutMilliseconds;
-            var connectTask = tcpClient.ConnectAsync(server, port);
-            if (!connectTask.Wait(RecipientProbeTimeoutMilliseconds)) {
-                return new SmtpRecipientProbeInfo(server, port, heloHost, sender, recipient, null, false, null, null, null, null, false, "Connection timed out after " + RecipientProbeTimeoutMilliseconds + " ms.");
+            Stream stream;
+            if (proxy != null) {
+                stream = proxy.CreateClient().Connect(server, port, RecipientProbeTimeoutMilliseconds);
+                if (stream.CanTimeout) {
+                    stream.ReadTimeout = RecipientProbeTimeoutMilliseconds;
+                    stream.WriteTimeout = RecipientProbeTimeoutMilliseconds;
+                }
+            } else {
+                tcpClient.ReceiveTimeout = RecipientProbeTimeoutMilliseconds;
+                tcpClient.SendTimeout = RecipientProbeTimeoutMilliseconds;
+                var connectTask = tcpClient.ConnectAsync(server, port);
+                if (!connectTask.Wait(RecipientProbeTimeoutMilliseconds)) {
+                    return new SmtpRecipientProbeInfo(server, port, heloHost, sender, recipient, null, false, null, null, null, null, false, "Connection timed out after " + RecipientProbeTimeoutMilliseconds + " ms.");
+                }
+
+                if (connectTask.IsFaulted) {
+                    throw connectTask.Exception?.GetBaseException() ?? new SocketException();
+                }
+
+                stream = tcpClient.GetStream();
             }
 
-            if (connectTask.IsFaulted) {
-                throw connectTask.Exception?.GetBaseException() ?? new SocketException();
-            }
-
-            Stream stream = tcpClient.GetStream();
+            using var transport = stream;
             var effectiveOptions = secureSocketOptions.ResolveEffective(useSsl);
 
             if (effectiveOptions == SecureSocketOptions.SslOnConnect

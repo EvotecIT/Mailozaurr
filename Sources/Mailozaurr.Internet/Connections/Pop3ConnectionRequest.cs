@@ -46,6 +46,11 @@ public sealed class Pop3ConnectionRequest {
         RetryDelayBackoff = retryDelayBackoff;
     }
 
+    /// <summary>
+    /// Gets or initializes the proxy used to reach the server.
+    /// </summary>
+    public MailProxyOptions? Proxy { get; init; }
+
     /// <summary>POP3 server hostname.</summary>
     public string Server { get; }
 

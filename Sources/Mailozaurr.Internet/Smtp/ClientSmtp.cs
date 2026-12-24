@@ -40,6 +40,8 @@ public partial class ClientSmtp : SmtpClient {
     public DeliveryStatusNotificationType DeliveryStatusNotificationType { get; set; }
     /// <summary>Custom headers to add to the message.</summary>
     public IDictionary<string, string>? Headers { get; set; }
+    /// <summary>Unsubscribe headers added to the message, replacing custom headers of the same name.</summary>
+    public ListUnsubscribeOptions? ListUnsubscribe { get; set; }
     /// <summary>Download remote images referenced in HtmlBody and embed them.</summary>
     public bool AutoEmbedRemoteImages { get; set; } = false;
     /// <summary>Security and resource limits used when downloading remote images.</summary>
@@ -146,6 +148,7 @@ public partial class ClientSmtp : SmtpClient {
         await BuildMessageBodyAsync(message, cancellationToken).ConfigureAwait(false);
         message.Subject = Subject;
         AddHeaders(message);
+        ListUnsubscribe?.ApplyTo(message);
         Message = message;
     }
 

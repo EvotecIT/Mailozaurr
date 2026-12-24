@@ -46,6 +46,8 @@ public sealed partial class CmdletSendEmailMessage {
             MaxDelayMilliseconds = MaxDelayMilliseconds,
             JitterMilliseconds = JitterMilliseconds,
             RetryAlways = RetryAlways.IsPresent,
+            Proxy = _proxy,
+            Dkim = _dkim,
             SkipCertificateValidation = SkipCertificateValidation,
             SkipCertificateRevocation = SkipCertificateRevocation,
             Authenticate = UseDefaultCredentials || networkCredential != null || !string.IsNullOrWhiteSpace(Username) || !string.IsNullOrWhiteSpace(Password),

@@ -191,6 +191,9 @@ public static class GraphMimePreparation {
             if (header == null ||
                 string.IsNullOrWhiteSpace(header.Field) ||
                 !header.Field.StartsWith("x-", StringComparison.OrdinalIgnoreCase)) {
+                if (header?.Id == HeaderId.ListUnsubscribe) {
+                    LoggingMessages.Logger.WriteWarning("Microsoft Graph only accepts custom headers starting with 'x-'. List-Unsubscribe headers were not sent.");
+                }
                 continue;
             }
 

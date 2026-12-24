@@ -15,17 +15,17 @@ Supports advanced options such as certificate validation skipping, custom timeou
 ## SYNTAX
 ### OAuth2
 ```powershell
-Connect-POP3 [-Server <string>] [-Port <int>] [-Credential <pscredential>] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-Options <SecureSocketOptions>] [-EnableExplicit] [-TimeOut <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-OAuth2] [<CommonParameters>]
+Connect-POP3 [-Server <string>] [-Port <int>] [-Credential <pscredential>] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-Options <SecureSocketOptions>] [-EnableExplicit] [-TimeOut <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-Proxy <string>] [-ProxyCredential <pscredential>] [-OAuth2] [<CommonParameters>]
 ```
 
 ### Credential
 ```powershell
-Connect-POP3 [-Server <string>] [-Port <int>] [-Credential <pscredential>] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-Options <SecureSocketOptions>] [-EnableExplicit] [-TimeOut <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [<CommonParameters>]
+Connect-POP3 [-Server <string>] [-Port <int>] [-Credential <pscredential>] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-Options <SecureSocketOptions>] [-EnableExplicit] [-TimeOut <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-Proxy <string>] [-ProxyCredential <pscredential>] [<CommonParameters>]
 ```
 
 ### ClearText
 ```powershell
-Connect-POP3 -UserName <string> -Password <string> [-Server <string>] [-Port <int>] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-Options <SecureSocketOptions>] [-EnableExplicit] [-TimeOut <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [<CommonParameters>]
+Connect-POP3 -UserName <string> -Password <string> [-Server <string>] [-Port <int>] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-Options <SecureSocketOptions>] [-EnableExplicit] [-TimeOut <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-Proxy <string>] [-ProxyCredential <pscredential>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -136,6 +136,38 @@ Specifies the port to use for the POP3 connection. Default is 995 (POPS).
 
 ```yaml
 Type: Int32
+Parameter Sets: OAuth2, Credential, ClearText
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Proxy
+Proxy used to reach the server, such as socks5://proxy.example.com:1080. Schemes: socks4, socks4a, socks5, http and https.
+
+```yaml
+Type: String
+Parameter Sets: OAuth2, Credential, ClearText
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ProxyCredential
+Credentials for the proxy.
+
+```yaml
+Type: PSCredential
 Parameter Sets: OAuth2, Credential, ClearText
 Aliases: None
 Possible values:

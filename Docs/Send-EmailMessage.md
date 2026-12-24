@@ -15,42 +15,42 @@ Authentication can be provided via credentials, OAuth2, or provider-specific tok
 ## SYNTAX
 ### Compatibility (Default)
 ```powershell
-Send-EmailMessage -Server <string[]> -From <Object> [-Content <Object>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -Server <string[]> -From <Object> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### DefaultCredentials
 ```powershell
-Send-EmailMessage -Server <string[]> -From <Object> [-Content <Object>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-UseDefaultCredentials <bool>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -Server <string[]> -From <Object> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-UseDefaultCredentials <bool>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### SecureString
 ```powershell
-Send-EmailMessage -Server <string[]> -From <Object> [-Content <Object>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-Username <string>] [-Password <string>] [-AuthenticationMechanism <AuthenticationMechanism>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-AsSecureString] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -Server <string[]> -From <Object> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-Username <string>] [-Password <string>] [-AuthenticationMechanism <AuthenticationMechanism>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-AsSecureString] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### oAuth
 ```powershell
-Send-EmailMessage -Server <string[]> -From <Object> -Credential <pscredential> [-Content <Object>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-OAuth2] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -Server <string[]> -From <Object> -Credential <pscredential> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-Strategy <SmtpServerStrategy>] [-CircuitBreakMinutes <int>] [-DeliverySession <SmtpDeliverySession>] [-Port <int>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-Encoding <string>] [-DeliveryNotificationOption <DeliveryNotification[]>] [-DeliveryStatusNotificationType <DeliveryStatusNotificationType>] [-SecureSocketOptions <SecureSocketOptions>] [-UseSsl] [-SkipCertificateRevocation] [-SkipCertificateValidation] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-Timeout <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-OAuth2] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-MimeMessagePath <string>] [-LocalDomain <string>] [-SignOrEncrypt <EmailActionEncryption>] [-CertificatePath <string>] [-CertificatePassword <string>] [-CertificatePasswordAsSecureString <bool>] [-CertificateThumbprint <string>] [-Certificate <X509Certificate2>] [-PublicKeyPath <string>] [-PrivateKeyPath <string>] [-PrivateKeyPassword <string>] [-PrivateKeyPasswordAsSecureString <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Graph
 ```powershell
-Send-EmailMessage -From <Object> -Credential <pscredential> [-Content <Object>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-GraphMaxConcurrency <int>] [-EnableSmtpFallback] [-ChunkSize <int>] [-RequestReadReceipt] [-RequestDeliveryReceipt] [-Graph] [-DoNotSaveToSentItems] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -From <Object> -Credential <pscredential> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-GraphMaxConcurrency <int>] [-EnableSmtpFallback] [-ChunkSize <int>] [-RequestReadReceipt] [-RequestDeliveryReceipt] [-Graph] [-DoNotSaveToSentItems] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### MgGraphRequest
 ```powershell
-Send-EmailMessage -From <Object> [-Content <Object>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-GraphMaxConcurrency <int>] [-ChunkSize <int>] [-RequestReadReceipt] [-RequestDeliveryReceipt] [-Graph] [-MgGraphRequest] [-DoNotSaveToSentItems] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -From <Object> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-GraphMaxConcurrency <int>] [-ChunkSize <int>] [-RequestReadReceipt] [-RequestDeliveryReceipt] [-Graph] [-MgGraphRequest] [-DoNotSaveToSentItems] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### SendGrid
 ```powershell
-Send-EmailMessage -From <Object> -Credential <pscredential> [-Content <Object>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-SendGrid] [-SeparateTo] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -From <Object> -Credential <pscredential> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-SendGrid] [-SeparateTo] [-Suppress] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### EmailProviders
 ```powershell
-Send-EmailMessage -From <Object> -Credential <pscredential> -EmailProvider <EmailProvider> [-Content <Object>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-Region <string>] [-GmailAccount <string>] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-EmailMessage -From <Object> -Credential <pscredential> -EmailProvider <EmailProvider> [-Content <Object>] [-DkimDomain <string>] [-DkimSelector <string>] [-DkimPrivateKeyPath <string>] [-DkimPrivateKey <string>] [-DkimHeader <string[]>] [-ListUnsubscribe <string[]>] [-ListUnsubscribeOneClick] [-Proxy <string>] [-ProxyCredential <pscredential>] [-ReplyTo <string>] [-Cc <Object[]>] [-Bcc <Object[]>] [-To <Object[]>] [-Subject <string>] [-Priority <MessagePriority>] [-HTML <string[]>] [-Text <string[]>] [-Attachment <Object[]>] [-InlineAttachment <Object[]>] [-Headers <hashtable>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-MaxDelayMilliseconds <int>] [-JitterMilliseconds <int>] [-RetryAlways] [-Region <string>] [-GmailAccount <string>] [-UseConnectionPool] [-ConnectionPoolSize <int>] [-LogPath <string>] [-SentLogPath <string>] [-LogConsole] [-LogObject] [-LogTimestamps] [-LogSecrets] [-LogTimeStampsFormat <string>] [-LogServerPrefix <string>] [-LogClientPrefix <string>] [-LogOverwrite] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -380,6 +380,86 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -DkimDomain
+Domain that signs the message with DKIM (the d= tag). SMTP only. Requires -DkimSelector and a private key.
+
+```yaml
+Type: String
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -DkimHeader
+Headers to DKIM sign instead of the default set. From and the unsubscribe headers are always signed.
+
+```yaml
+Type: String[]
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -DkimPrivateKey
+PEM text of the DKIM private key, for keys kept in a secret store. Use instead of -DkimPrivateKeyPath.
+
+```yaml
+Type: String
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -DkimPrivateKeyPath
+Path to the unencrypted PEM private key used for DKIM signing (RSA or Ed25519).
+
+```yaml
+Type: String
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -DkimSelector
+Selector under which the DKIM public key is published (the s= tag).
+
+```yaml
+Type: String
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -DoNotSaveToSentItems
 Prevents saving the email to Sent Items (Graph API only).
 
@@ -563,6 +643,38 @@ Jitter window in milliseconds added to each retry delay. 0 disables jitter. Appl
 
 ```yaml
 Type: Int32
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ListUnsubscribe
+Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.
+
+```yaml
+Type: String[]
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ListUnsubscribeOneClick
+Adds List-Unsubscribe-Post for RFC 8058 one-click unsubscribe. The https URL given to -ListUnsubscribe must accept the POST.
+
+```yaml
+Type: SwitchParameter
 Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
 Aliases: None
 Possible values:
@@ -884,6 +996,38 @@ Path to the sender's private key used for PGP signing.
 ```yaml
 Type: String
 Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Proxy
+Proxy for the SMTP connection, such as socks5://proxy.example.com:1080. Schemes: socks4, socks4a, socks5, http and https. SMTP only.
+
+```yaml
+Type: String
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ProxyCredential
+Credentials for the proxy.
+
+```yaml
+Type: PSCredential
+Parameter Sets: Compatibility, DefaultCredentials, SecureString, oAuth, Graph, MgGraphRequest, SendGrid, EmailProviders
 Aliases: None
 Possible values:
 

@@ -135,6 +135,29 @@ public partial class Smtp {
         set => Client.Headers = value;
     }
 
+    /// <summary>
+    /// DKIM signing applied to each message just before it is submitted or queued, after any
+    /// S/MIME or PGP processing.
+    /// </summary>
+    public DkimSigningOptions? Dkim { get; set; }
+
+    /// <summary>Unsubscribe headers added to the message.</summary>
+    public ListUnsubscribeOptions? ListUnsubscribe {
+        get => Client.ListUnsubscribe;
+        set => Client.ListUnsubscribe = value;
+    }
+
+    private MailProxyOptions? _proxy;
+
+    /// <summary>Proxy used by later connections. Set it before calling Connect.</summary>
+    public MailProxyOptions? Proxy {
+        get => _proxy;
+        set {
+            _proxy = value;
+            Client.ProxyClient = value?.CreateClient();
+        }
+    }
+
     /// <summary>The sender address.</summary>
     public object? From {
         get => Client.From;
@@ -396,10 +419,36 @@ public partial class Smtp {
         string sender,
         string heloHost,
         SmtpValidationMessageRequest? validationMessage) {
+        return TestConnection(server, port, secureSocketOptions, useSsl, recipient, sender, heloHost, validationMessage, null);
+    }
+
+    /// <summary>
+    /// Connects to the specified SMTP server, optionally through a proxy, and optionally tests recipient
+    /// acceptance or sends a validation message.
+    /// </summary>
+    /// <param name="server">SMTP server name.</param>
+    /// <param name="port">Port number.</param>
+    /// <param name="secureSocketOptions">Controls SSL/TLS usage.</param>
+    /// <param name="useSsl">Compatibility flag overriding <paramref name="secureSocketOptions"/> when set.</param>
+    /// <param name="recipient">Optional recipient address used in RCPT TO.</param>
+    /// <param name="sender">Envelope sender address used in MAIL FROM when <paramref name="recipient"/> is supplied.</param>
+    /// <param name="heloHost">EHLO/HELO name sent during the recipient probe.</param>
+    /// <param name="validationMessage">Optional validation message request.</param>
+    /// <param name="proxy">Optional proxy used for every connection of the test.</param>
+    public static SmtpConnectionInfo TestConnection(
+        string server,
+        int port,
+        SecureSocketOptions secureSocketOptions,
+        bool useSsl,
+        string? recipient,
+        string sender,
+        string heloHost,
+        SmtpValidationMessageRequest? validationMessage,
+        MailProxyOptions? proxy) {
         var logging = new LoggingConfigurator();
         logging.ConfigureLogging(null, false, true, false, false);
 
-        var smtp = new Smtp(logging);
+        var smtp = new Smtp(logging) { Proxy = proxy };
         _ = smtp.Connect(server, port, secureSocketOptions, useSsl);
 
         string? banner = null;
@@ -436,12 +485,12 @@ public partial class Smtp {
 
         SmtpRecipientProbeInfo? recipientProbe = null;
         if (!string.IsNullOrWhiteSpace(recipient)) {
-            recipientProbe = TestRecipient(server, port, recipient!, sender, heloHost, secureSocketOptions, useSsl);
+            recipientProbe = TestRecipient(server, port, recipient!, sender, heloHost, secureSocketOptions, useSsl, proxy);
         }
 
         SmtpValidationMessageInfo? validationMessageInfo = null;
         if (validationMessage != null) {
-            validationMessageInfo = SendValidationMessage(server, port, validationMessage, secureSocketOptions, useSsl);
+            validationMessageInfo = SendValidationMessage(server, port, validationMessage, secureSocketOptions, useSsl, proxy);
         }
 
         return new SmtpConnectionInfo(server, port, banner, software, capabilities, persistent, recipientProbe, validationMessageInfo);

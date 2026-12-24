@@ -131,7 +131,8 @@ public partial class Smtp {
     private string GetPoolTransportPolicy() {
         var callback = Client.ServerCertificateValidationCallback;
         var callbackIdentity = callback == null ? 0 : CallbackIdentities.GetValue(callback, _ => new CallbackIdentity()).Value;
-        return $"{_activeSecureSocketOptions}|{_activeUseSsl}|{Client.CheckCertificateRevocation}|{callbackIdentity}|{Client.LocalDomain}";
+        return $"{_activeSecureSocketOptions}|{_activeUseSsl}|{Client.CheckCertificateRevocation}|{callbackIdentity}|{Client.LocalDomain}|" +
+            MailProxyOptions.IdentityOf(Client.ProxyClient);
     }
 
     internal TimeSpan CalculateRetryDelay(int attempt) =>
@@ -194,6 +195,7 @@ public partial class Smtp {
                 : credentialProtector.Protect(Credential!.Password),
             ProviderData = CreateProviderDataSnapshot()
         };
+        Proxy?.WriteTo(record.ProviderData, credentialProtector);
         await PendingMessageRepository.SaveAsync(record, cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -369,6 +371,19 @@ public partial class Smtp {
         var readinessResult = await EnsureMessageReadyAsync(cancellationToken).ConfigureAwait(false);
         if (readinessResult != null) return readinessResult;
         var messageId = EnsureMessageId();
+        // Headers first, signature last. A queued copy is taken from the signed message.
+        ListUnsubscribe?.ApplyTo(Message);
+        if (Dkim != null) {
+            try {
+                Dkim.Sign(Message);
+            } catch (Exception exception) when (ErrorAction != ActionPreference.Stop) {
+                var error = "DKIM signing failed: " + exception.Message;
+                LogWarning($"Send-EmailMessage - {error}");
+                return new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, "", error) {
+                    MessageId = messageId
+                };
+            }
+        }
         MarkTransportAttempted();
         var postSendErrors = new List<string>();
         MailKit.SendResult sendResult;
