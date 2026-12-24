@@ -66,6 +66,15 @@ Describe 'Mail file paths and conversion errors' {
         $failure.TargetObject | Should -Be @('./absent/*.eml', './none*.eml')
     }
 
+    It 'converts a file with brackets in its name from <Path>' -ForEach @(
+        @{ Path = './mail[1].eml' }
+        @{ Path = './mail`[1`].eml' }
+    ) {
+        Copy-Item -LiteralPath ./one.eml -Destination './mail[1].eml'
+        (ConvertFrom-EmlToMsg -InputPath $Path -OutputFolder ./msg -ErrorAction Stop).Status | Should -BeTrue
+        Test-Path -LiteralPath './msg/mail[1].msg' | Should -BeTrue
+    }
+
     It 'New-TemporaryMailCrypto accepts an unset output path' {
         $crypto = New-TemporaryMailCrypto -Smime -OutputPath $null -ErrorAction Stop
         try { $crypto | Should -Not -BeNullOrEmpty } finally { $crypto.Dispose() }

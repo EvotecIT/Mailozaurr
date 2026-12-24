@@ -19,7 +19,8 @@ internal static class PowerShellFileSystemPath {
         var files = new List<string>();
         foreach (string path in paths) {
             string literal = Resolve(cmdlet.SessionState, path);
-            if (!WildcardPattern.ContainsWildcardCharacters(path) || File.Exists(literal)) {
+            // A backtick escapes a wildcard, as tab completion does for mail`[1`].eml, so only the provider can resolve it.
+            if (File.Exists(literal) || !WildcardPattern.ContainsWildcardCharacters(path) && path.IndexOf('`') < 0) {
                 files.Add(literal);
                 continue;
             }
