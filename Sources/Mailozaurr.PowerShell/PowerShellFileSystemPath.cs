@@ -14,14 +14,29 @@ internal static class PowerShellFileSystemPath {
         return resolved;
     }
 
-    /// <summary>Resolves input files and expands wildcards. A pattern without a match is returned as a literal path.</summary>
-    public static string[] ResolveInputFiles(SessionState sessionState, IEnumerable<string> paths) =>
-        paths.SelectMany(path => {
-            string literal = Resolve(sessionState, path);
-            if (!WildcardPattern.ContainsWildcardCharacters(path) || File.Exists(literal)) return new[] { literal };
-            string[] matches = sessionState.Path.GetResolvedProviderPathFromPSPath(path, out _).Where(File.Exists).ToArray();
-            return matches.Length == 0 ? new[] { literal } : matches;
-        }).ToArray();
+    /// <summary>Resolves input files and expands wildcards. A pattern without a match writes an error and is left out.</summary>
+    public static string[] ResolveInputFiles(AsyncPSCmdlet cmdlet, IEnumerable<string> paths) {
+        var files = new List<string>();
+        foreach (string path in paths) {
+            string literal = Resolve(cmdlet.SessionState, path);
+            if (!WildcardPattern.ContainsWildcardCharacters(path) || File.Exists(literal)) {
+                files.Add(literal);
+                continue;
+            }
+            string[] matches;
+            try {
+                matches = cmdlet.SessionState.Path.GetResolvedProviderPathFromPSPath(path, out _).Where(File.Exists).ToArray();
+            } catch (ItemNotFoundException) {
+                matches = Array.Empty<string>();
+            }
+            if (matches.Length == 0) {
+                cmdlet.WriteError(new ErrorRecord(new FileNotFoundException($"No file matches '{path}'."),
+                    "MailFileNotFound", ErrorCategory.ObjectNotFound, path));
+            }
+            files.AddRange(matches);
+        }
+        return files.ToArray();
+    }
 
     /// <summary>Resolves an optional path. A missing or blank one is returned unchanged.</summary>
     public static string? ResolveOptional(SessionState sessionState, string? path) =>

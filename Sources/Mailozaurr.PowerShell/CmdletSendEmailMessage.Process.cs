@@ -688,15 +688,19 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     }
 
     private void ResolveFilePaths() {
-        LogPath = PowerShellFileSystemPath.ResolveOptional(SessionState, LogPath);
-        SentLogPath = PowerShellFileSystemPath.ResolveOptional(SessionState, SentLogPath);
-        MimeMessagePath = PowerShellFileSystemPath.ResolveOptional(SessionState, MimeMessagePath);
-        CertificatePath = PowerShellFileSystemPath.ResolveOptional(SessionState, CertificatePath);
-        PublicKeyPath = PowerShellFileSystemPath.ResolveOptional(SessionState, PublicKeyPath);
-        PrivateKeyPath = PowerShellFileSystemPath.ResolveOptional(SessionState, PrivateKeyPath);
+        LogPath = ResolveBoundPath(nameof(LogPath));
+        SentLogPath = ResolveBoundPath(nameof(SentLogPath));
+        MimeMessagePath = ResolveBoundPath(nameof(MimeMessagePath));
+        CertificatePath = ResolveBoundPath(nameof(CertificatePath));
+        PublicKeyPath = ResolveBoundPath(nameof(PublicKeyPath));
+        PrivateKeyPath = ResolveBoundPath(nameof(PrivateKeyPath));
         Attachment = ResolveAttachmentPaths(Attachment);
         InlineAttachment = ResolveAttachmentPaths(InlineAttachment);
     }
+
+    // The location can change between piped messages, so each one starts from the path the caller passed.
+    private string? ResolveBoundPath(string parameterName) => PowerShellFileSystemPath.ResolveOptional(SessionState,
+        MyInvocation.BoundParameters.TryGetValue(parameterName, out object? path) ? path as string : null);
 
     private object[]? ResolveAttachmentPaths(object[]? attachments) => attachments?.Select(entry =>
         entry != null && AttachmentInputConverter.UnwrapPowerShellObject(entry) is string path

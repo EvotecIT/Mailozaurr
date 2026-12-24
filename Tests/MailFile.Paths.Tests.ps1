@@ -59,6 +59,32 @@ Describe 'Mail file paths and conversion errors' {
         Join-Path $script:folder 'eml/two.eml' | Should -Exist
     }
 
+    It 'converts the other files when a wildcard matches nothing' {
+        $result = @(ConvertFrom-EmlToMsg -InputPath ./absent/*.eml, ./none*.eml, ./one.eml -OutputFolder ./msg -ErrorAction SilentlyContinue -ErrorVariable failure)
+        $result.Status | Should -Be @($true)
+        $failure.FullyQualifiedErrorId | Should -BeLike 'MailFileNotFound*'
+        $failure.TargetObject | Should -Be @('./absent/*.eml', './none*.eml')
+    }
+
+    It 'New-TemporaryMailCrypto accepts an unset output path' {
+        $crypto = New-TemporaryMailCrypto -Smime -OutputPath $null -ErrorAction Stop
+        try { $crypto | Should -Not -BeNullOrEmpty } finally { $crypto.Dispose() }
+    }
+
+    It 'Send-EmailMessage follows the location of each piped message' {
+        $send = @{
+            From = 'ada@example.test'; To = 'ben@example.test'; Server = '127.0.0.1'; Port = 1
+            LogPath = './smtp.log'; WarningAction = 'SilentlyContinue'; ErrorAction = 'SilentlyContinue'
+        }
+        $null = New-Item -ItemType Directory ./first, ./second
+        'first', 'second' | ForEach-Object {
+            Set-Location (Join-Path $script:folder $_)
+            [pscustomobject]@{ Subject = $_; TextBody = 'Body' }
+        } | Send-EmailMessage @send | Out-Null
+        Join-Path $script:folder 'first/smtp.log' | Should -Exist
+        Join-Path $script:folder 'second/smtp.log' | Should -Exist
+    }
+
     It '<Command> returns the failed result and writes an error' -ForEach @(
         @{ Command = 'ConvertFrom-EmlToMsg'; File = 'missing.eml' }
         @{ Command = 'ConvertFrom-MsgToEml'; File = 'missing.msg' }

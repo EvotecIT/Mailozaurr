@@ -55,7 +55,7 @@ public sealed class CmdletNewTemporaryMailCrypto : PSCmdlet {
 
     /// <inheritdoc />
     protected override void ProcessRecord() {
-        string? outputPath = OutputPath == string.Empty ? null : PowerShellFileSystemPath.Resolve(SessionState, OutputPath);
+        string? outputPath = string.IsNullOrEmpty(OutputPath) ? null : PowerShellFileSystemPath.Resolve(SessionState, OutputPath);
         if (ParameterSetName == "Pgp") {
             WriteObject(TemporaryPgpKeyPair.Create(Identity, PassPhrase, KeySize, outputPath, !NoDispose.IsPresent));
         } else {

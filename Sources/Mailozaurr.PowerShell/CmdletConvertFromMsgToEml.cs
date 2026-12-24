@@ -69,7 +69,7 @@ public sealed class CmdletConvertFromMsgToEml : AsyncPSCmdlet {
         }
 
         var options = new EmailSaveOptions { LossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail };
-        string[] inputPaths = PowerShellFileSystemPath.ResolveInputFiles(SessionState, InputPath);
+        string[] inputPaths = PowerShellFileSystemPath.ResolveInputFiles(this, InputPath);
         string outputFolder = PowerShellFileSystemPath.Resolve(SessionState, OutputFolder);
         var outputMessage = EmailMessage.ConvertMsgToEml(inputPaths, outputFolder, Force, options);
         foreach (var obj in outputMessage) {
