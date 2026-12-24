@@ -37,6 +37,7 @@ public sealed class MailApplicationBuilder {
     private IMailMessageActionService? _messageActionService;
     private IMailSendService? _sendService;
     private IMailQueueService? _queueService;
+    private bool _usesInMemoryInbox;
     private IDraftMimeMessageFactory? _draftMimeMessageFactory;
     private IPendingMessageRepository? _pendingMessageRepository;
     private IPendingMessageDeadLetterRepository? _pendingMessageDeadLetterRepository;
@@ -314,6 +315,17 @@ public sealed class MailApplicationBuilder {
         return this;
     }
 
+    /// <summary>Sends mail for every provider to an in-memory inbox instead, replacing registered send handlers and any send service.</summary>
+    /// <remarks>Processing the pending-message queue is refused, because queued messages would go to their real providers.</remarks>
+    public MailApplicationBuilder UseInMemoryInbox(InMemoryMailInbox inbox) {
+        if (inbox == null) throw new ArgumentNullException(nameof(inbox));
+        _usesInMemoryInbox = true;
+        _sendService = null;
+        _sendHandlers.Clear();
+        _sendHandlers.AddRange(MailCapabilityCatalog.SendServiceProfileKinds.Select(inbox.CreateSendHandler));
+        return this;
+    }
+
     /// <summary>
     /// Builds the composed application.
     /// </summary>
@@ -440,7 +452,12 @@ public sealed class MailApplicationBuilder {
         var messageActionBatchService = _messageActionBatchService ?? new MailMessageActionBatchService(messageActionPlanService);
         var messageActionPlanRegistryService = _messageActionPlanRegistryService ?? new MailMessageActionPlanRegistryService(messageActionPlanBatchStore, messageActionPlanExchangeService, messageActionPreviewService, messageActionPlanService, messageActionBatchService, profileStore);
         var sendService = _sendService ?? new RoutedMailSendService(profileStore, sendHandlers);
-        var queueService = _queueService ?? new PendingMailQueueService(pendingMessageRepository, ResolvePendingMessageDeadLetterRepository());
+        var queueService = _queueService ?? new PendingMailQueueService(
+            pendingMessageRepository,
+            ResolvePendingMessageDeadLetterRepository(),
+            _usesInMemoryInbox
+                ? (_, _, _, _) => throw new NotSupportedException("The pending-message queue can't be processed with an in-memory inbox.")
+                : null);
 
         return new MailApplication(
             profileStore,

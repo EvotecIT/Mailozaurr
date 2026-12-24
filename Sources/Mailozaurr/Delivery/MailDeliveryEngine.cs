@@ -13,16 +13,21 @@ public sealed partial class MailDeliveryEngine : IDisposable {
     private readonly IMailCredentialResolver _credentials;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Random _random = new();
+    private readonly InMemoryMailInbox? _inbox;
     private bool _disposed;
 
     /// <summary>Snapshots and validates typed configuration without reading credentials or opening a connection.</summary>
-    public MailDeliveryEngine(MailDeliveryConfiguration configuration, IMailCredentialResolver? credentials = null) {
+    public MailDeliveryEngine(MailDeliveryConfiguration configuration, IMailCredentialResolver? credentials = null)
+        : this(null, configuration, credentials) { }
+
+    internal MailDeliveryEngine(InMemoryMailInbox? inbox, MailDeliveryConfiguration configuration, IMailCredentialResolver? credentials = null) {
         if (configuration == null) throw new ArgumentNullException(nameof(configuration));
+        _inbox = inbox;
         _credentials = credentials ?? new MailCredentialResolver();
         foreach (var entry in configuration.Profiles ?? throw new ArgumentException("Profiles must be an object.")) {
             ValidateId(entry.Key);
             MailDeliveryProfile profile = SnapshotProfile(entry.Key, entry.Value);
-            if (_credentials is MailCredentialResolver)
+            if (_inbox == null && _credentials is MailCredentialResolver)
                 foreach (MailCredentialReference reference in profile.Credentials.Values) MailCredentialResolver.Validate(reference);
             _profiles.Add(entry.Key, profile);
         }
@@ -91,6 +96,10 @@ public sealed partial class MailDeliveryEngine : IDisposable {
 
     private async Task<MailDeliveryAttempt> SendAttemptAsync(MailDeliveryProfile configured, DraftMessage draft, CancellationToken cancellationToken) {
         MailProfile profile = configured.Profile;
+        if (_inbox != null) {
+            using var captured = await new DraftMimeMessageFactory().CreateAsync(profile, draft, cancellationToken).ConfigureAwait(false);
+            return DeliveryResult(profile, _inbox.Submit(profile, captured));
+        }
         var secrets = new InMemoryMailSecretStore();
         foreach (var reference in configured.Credentials) {
             try {
