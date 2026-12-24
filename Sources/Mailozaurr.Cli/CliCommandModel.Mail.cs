@@ -92,7 +92,7 @@ internal static partial class CliCommandModel {
         Leaf("archive-eml", "Resume and verify an explicit inventory of EML messages.",
             required: ["profile", "path"],
             optional: ["mailbox", "folder", "message-id", "ids-file", "max-bytes"]),
-        Leaf("changes", "Read one Graph delta or Gmail history page.",
+        Leaf("changes", "Read one page of IMAP, Graph or Gmail changes and a cursor to continue from.",
             required: ["profile"], optional: ["mailbox", "folder", "cursor", "limit"]),
         Leaf("wait-changes", "Wait for a bounded IMAP IDLE change batch.",
             required: ["profile"], optional: ["folder", "limit", "timeout-seconds"]),

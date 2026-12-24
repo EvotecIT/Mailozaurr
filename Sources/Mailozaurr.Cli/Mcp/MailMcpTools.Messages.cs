@@ -6,10 +6,10 @@ namespace Mailozaurr.Cli.Mcp;
 
 public sealed partial class MailMcpTools {
     [McpServerTool(ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Reads one provider-neutral Graph delta or Gmail history batch from a durable cursor.")]
+    [Description("Reads one page of new, changed and deleted messages from an IMAP, Graph or Gmail folder, with a durable cursor to continue from.")]
     public Task<MailChangeFeedResult> mail_changes_get(
         [Description("The profile identifier to query.")] string profileId,
-        [Description("The Graph delta URL or opaque Gmail history cursor. Gmail requires a cursor.")] string? cursor = null,
+        [Description("The nextCursor value from an earlier read. IMAP and Graph list the folder without one. Gmail requires a cursor.")] string? cursor = null,
         [Description("Optional mailbox identifier.")] string? mailboxId = null,
         [Description("Optional folder or label identifier.")] string? folderId = null,
         [Description("Requested provider page size. Provider pages are never truncated.")] int maxChanges = 100,
@@ -464,10 +464,12 @@ public sealed partial class MailMcpTools {
         [Description("Optional From email address override.")] string? from = null,
         [Description("Optional attachment file paths on the server filesystem.")] string[]? attachmentPaths = null,
         [Description("When true, persists a failed send in the retry queue.")] bool queueOnFailure = false,
+        [Description("Optional JMAP sending identity identifier.")] string? identityId = null,
         CancellationToken cancellationToken = default) =>
         _application.Send.SendAsync(new SendMessageRequest {
             ProfileId = profileId,
             QueueOnFailure = queueOnFailure,
+            IdentityId = identityId,
             Message = BuildDraftMessage(profileId, to, subject, textBody, htmlBody, cc, bcc, replyTo, from, attachmentPaths)
         }, cancellationToken);
 }

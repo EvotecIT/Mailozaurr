@@ -250,6 +250,9 @@ Lists or filters a message's attachment descriptions.
 
 Includes regular files, inline resources and hidden attachments by default. The command reads metadata already present on the message and does not reopen the source or save bytes.
 
+### [Get-MailChange](Get-MailChange.md)
+Reads new, changed and deleted messages since an earlier cursor.
+
 ### [Get-MailMessage](Get-MailMessage.md)
 Reads messages from local email files or offline archives.
 
@@ -495,6 +498,9 @@ Sends pending messages stored in a file-based repository.
 
 ### [Send-GmailMessage](Send-GmailMessage.md)
 Sends an email using the Gmail API.
+
+### [Send-JMAPEmail](Send-JMAPEmail.md)
+Sends an email through a JMAP profile.
 
 ### [Set-GraphEvent](Set-GraphEvent.md)
 Updates an existing calendar event via Microsoft Graph.
