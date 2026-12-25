@@ -48,7 +48,7 @@ public partial class ClientSmtp {
         }
     }
 
-    private IEnumerable<MailboxAddress> ConvertToMailboxAddress(object input) {
+    internal static IEnumerable<MailboxAddress> ConvertToMailboxAddress(object input) {
         switch (input) {
             case string str:
                 foreach (var address in ConvertStringToMailboxAddresses(str)) {
@@ -76,7 +76,7 @@ public partial class ClientSmtp {
         }
     }
 
-    private IEnumerable<MailboxAddress> ConvertStringToMailboxAddresses(string value) {
+    private static IEnumerable<MailboxAddress> ConvertStringToMailboxAddresses(string value) {
         MailboxAddress mailbox;
         try {
             mailbox = MailboxAddress.Parse(value);
@@ -91,7 +91,7 @@ public partial class ClientSmtp {
         }
     }
 
-    private IEnumerable<MailboxAddress> ConvertDictionaryToMailboxAddresses(IDictionary dict) {
+    private static IEnumerable<MailboxAddress> ConvertDictionaryToMailboxAddresses(IDictionary dict) {
         if (dict.Contains("Name") && dict.Contains("Email")) {
             var name = Convert.ToString(dict["Name"]) ?? string.Empty;
             var email = Convert.ToString(dict["Email"]);
@@ -101,7 +101,7 @@ public partial class ClientSmtp {
         }
     }
 
-    private IEnumerable<MailboxAddress> ConvertListToMailboxAddresses(IEnumerable<object> list) {
+    private static IEnumerable<MailboxAddress> ConvertListToMailboxAddresses(IEnumerable<object> list) {
         foreach (var item in list) {
             foreach (var address in ConvertToMailboxAddress(item)) {
                 yield return address;

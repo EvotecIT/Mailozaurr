@@ -64,6 +64,8 @@ public sealed partial class CmdletSendEmailMessage {
             } else if (!string.IsNullOrWhiteSpace(Username)) {
                 smtpClient.ConnectionPoolIdentity = Username;
             }
+            // Sets the recipients shown by ShouldProcess. The message itself is composed after connecting.
+            if (_prepared != null) smtpClient.UseMessage(_prepared);
             if (useDeliverySession) {
                 ProcessSmtpDeliverySession(smtpClient, logCollector);
                 return;
@@ -73,7 +75,7 @@ public sealed partial class CmdletSendEmailMessage {
                 logCollector.LogVerbose("Send-EmailMessage - Skipping authentication");
                 var useSslFlagDryRun = UseSsl.IsPresent && !this.MyInvocation.BoundParameters.ContainsKey(nameof(SecureSocketOptions));
                 smtpClient.Connect(Server?.FirstOrDefault() ?? string.Empty, Port, SecureSocketOptions, useSslFlagDryRun);
-                smtpClient.CreateMessage(CancellationToken.None);
+                ComposeMessage(smtpClient);
                 var dryRunStatus = smtpClient.Send();
                 LogEmitter.EmitLogs(logCollector, this);
                 if (!Suppress) {
@@ -103,7 +105,7 @@ public sealed partial class CmdletSendEmailMessage {
                 return;
             }
 
-            smtpClient.CreateMessage(CancellationToken.None);
+            ComposeMessage(smtpClient);
 
             status = ApplySmtpEncryption(smtpClient, status);
             if (!status.Status) {

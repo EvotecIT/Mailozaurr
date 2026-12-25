@@ -41,7 +41,8 @@ public sealed class GmailMailSendHandler : IMailSendHandler {
         }
 
         using var session = await _sessionFactory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
-        var message = await _draftMimeMessageFactory.CreateAsync(profile, request.Message, cancellationToken).ConfigureAwait(false);
+        var message = await ProviderMailSendHandlerSupport.CreateMimeMessageAsync(
+            _draftMimeMessageFactory, profile, request, cancellationToken).ConfigureAwait(false);
         var queueEnabled = _pendingMessageRepository != null && request.QueueOnFailure;
         session.Client.PendingMessageRepository = queueEnabled ? _pendingMessageRepository : null;
 
@@ -58,7 +59,7 @@ public sealed class GmailMailSendHandler : IMailSendHandler {
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
         } catch (Exception ex) when (queueEnabled && !string.IsNullOrWhiteSpace(message.MessageId)) {
-            var queued = await _pendingMessageRepository!.GetByMessageIdAsync(message.MessageId!, cancellationToken).ConfigureAwait(false);
+            var queued = await _pendingMessageRepository!.GetByMessageIdAsync(PreparedMessage.GetQueueId(message)!, cancellationToken).ConfigureAwait(false);
             if (queued != null) {
                 return new SendResult {
                     Succeeded = true,

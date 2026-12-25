@@ -382,6 +382,11 @@ public partial class Graph : IDisposable {
     private async Task<GraphSmtpResult> SendSmtpFallbackAsync(Smtp smtp, GraphSmtpResult current, CancellationToken cancellationToken) {
         var result = current;
         try {
+            if (_preparedMessage != null) {
+                smtp.UseMessage(PreparedMessage.FromMimeMessage(_preparedMessage));
+                smtp.WebhookUrl = this.WebhookUrl;
+                return result = await SendSmtpFallbackMessageAsync(smtp, current, prepared: true, cancellationToken).ConfigureAwait(false);
+            }
             smtp.From = this.From;
             smtp.To = this.To;
             smtp.Cc = this.Cc;
@@ -412,22 +417,7 @@ public partial class Graph : IDisposable {
                 AddFileAttachmentSourcesToSmtpFallback(smtp);
             }
 
-            LogCollector.LogVerbose("Send-EmailMessage - Sending via SMTP fallback after Graph failure.");
-            SmtpResult fallbackResult;
-            if (SuppressSensitiveDiagnostics) {
-                fallbackResult = await smtp.CreateAndSendSafelyAsync(cancellationToken).ConfigureAwait(false);
-            } else {
-                await smtp.CreateMessageAsync(cancellationToken).ConfigureAwait(false);
-                fallbackResult = await smtp.SendAsync(cancellationToken).ConfigureAwait(false);
-            }
-            string? fallbackError = SuppressSensitiveDiagnostics && !fallbackResult.DeliveryUnknown
-                ? (fallbackResult.Status ? string.Empty : SafeSendFailure)
-                : fallbackResult.Error;
-            result = new GraphSmtpResult(fallbackResult, fallbackError) {
-                Message = SuppressSensitiveDiagnostics ? string.Empty : fallbackResult.Message,
-                PostSendErrors = SuppressSensitiveDiagnostics ? current.PostSendErrors : current.PostSendErrors.Concat(fallbackResult.PostSendErrors).ToList(),
-                GraphError = current.GraphError
-            };
+            result = await SendSmtpFallbackMessageAsync(smtp, current, prepared: false, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
         } catch (SmtpDeliveryUnknownException ex) {
@@ -454,6 +444,25 @@ public partial class Graph : IDisposable {
             }
         }
         return result;
+    }
+
+    private async Task<GraphSmtpResult> SendSmtpFallbackMessageAsync(Smtp smtp, GraphSmtpResult current, bool prepared, CancellationToken cancellationToken) {
+        LogCollector.LogVerbose("Send-EmailMessage - Sending via SMTP fallback after Graph failure.");
+        SmtpResult fallbackResult;
+        if (SuppressSensitiveDiagnostics) {
+            fallbackResult = await smtp.SendSafelyAsync(createMessage: !prepared, cancellationToken).ConfigureAwait(false);
+        } else {
+            if (!prepared) await smtp.CreateMessageAsync(cancellationToken).ConfigureAwait(false);
+            fallbackResult = await smtp.SendAsync(cancellationToken).ConfigureAwait(false);
+        }
+        string? fallbackError = SuppressSensitiveDiagnostics && !fallbackResult.DeliveryUnknown
+            ? (fallbackResult.Status ? string.Empty : SafeSendFailure)
+            : fallbackResult.Error;
+        return new GraphSmtpResult(fallbackResult, fallbackError) {
+            Message = SuppressSensitiveDiagnostics ? string.Empty : fallbackResult.Message,
+            PostSendErrors = SuppressSensitiveDiagnostics ? current.PostSendErrors : current.PostSendErrors.Concat(fallbackResult.PostSendErrors).ToList(),
+            GraphError = current.GraphError
+        };
     }
 
     internal void AddFileAttachmentSourcesToSmtpFallback(Smtp smtp) {

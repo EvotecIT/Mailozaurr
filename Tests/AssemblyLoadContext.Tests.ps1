@@ -143,6 +143,9 @@ foreach (`$dependencyName in `$isolatedDependencyNames) {
     'OfficeIMO.Email.Data.EmailDataArtifactKind'
     'OfficeIMO.Email.Data.EmailDataOpenOptions'
     'OfficeIMO.Email.Data.EmailDataOpenResult'
+    'OfficeIMO.Email.EmailAddress'
+    'OfficeIMO.Email.EmailComposer'
+    'OfficeIMO.Email.EmailDocument'
     'OfficeIMO.Email.EmailLoadOptions'
     'OfficeIMO.Email.EmailSemanticComparisonOptions'
     'OfficeIMO.Email.EmailSemanticComparisonReport'
@@ -279,8 +282,8 @@ try {
             $dependency.ALC | Should -Be 'Mailozaurr'
             $dependency.ALCIsDefault | Should -BeFalse
         }
-        $result.AllowedTypeCount | Should -Be 88
-        $result.ActualAllowedTypeCount | Should -Be 88
+        $result.AllowedTypeCount | Should -Be 91
+        $result.ActualAllowedTypeCount | Should -Be 91
         @($result.MissingAllowedTypes).Count | Should -Be 0
         @($result.UnexpectedAllowedTypes).Count | Should -Be 0
         @($result.WrongAllowedTypeContexts).Count | Should -Be 0

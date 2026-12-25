@@ -1,4 +1,5 @@
 using Mailozaurr;
+using MimeKit;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 
@@ -472,4 +473,39 @@ public sealed partial class MailMcpTools {
             IdentityId = identityId,
             Message = BuildDraftMessage(profileId, to, subject, textBody, htmlBody, cc, bcc, replyTo, from, attachmentPaths)
         }, cancellationToken);
+
+    [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
+    [Description("Sends a complete EML, MSG, OFT or TNEF message file as it is, using a configured Mailozaurr profile. Without overrides it goes to the recipients in the file.")]
+    public async Task<SendResult> mail_send_file(
+        [Description("The profile identifier to use for sending.")] string profileId,
+        [Description("Message file path on the server filesystem.")] string messagePath,
+        [Description("Optional recipients. They replace every To, Cc and Bcc recipient of the file.")] string[]? to = null,
+        [Description("Optional CC recipients that replace those of the file. An empty list removes them.")] string[]? cc = null,
+        [Description("Optional BCC recipients that replace those of the file. An empty list removes them.")] string[]? bcc = null,
+        [Description("Optional From email address override. Not possible for signed or encrypted messages.")] string? from = null,
+        [Description("Optional subject override. Not possible for signed or encrypted messages.")] string? subject = null,
+        [Description("When true, persists a failed send in the retry queue.")] bool queueOnFailure = false,
+        [Description("Optional JMAP sending identity identifier.")] string? identityId = null,
+        CancellationToken cancellationToken = default) {
+        try {
+            return await _application.Send.SendAsync(new SendMessageRequest {
+                ProfileId = profileId,
+                QueueOnFailure = queueOnFailure,
+                IdentityId = identityId,
+                PreparedMessage = PreparedMailFile.Load(messagePath).WithOverrides(new PreparedMessageOverrides {
+                    From = string.IsNullOrWhiteSpace(from) ? null : ToMailboxes(new[] { from! })!.Single(),
+                    To = ToMailboxes(to),
+                    Cc = ToMailboxes(cc),
+                    Bcc = ToMailboxes(bcc),
+                    Subject = subject
+                })
+            }, cancellationToken).ConfigureAwait(false);
+        } catch (MessageContentException exception) {
+            return new SendResult { ProfileId = profileId, Code = "message_not_sendable", Message = exception.Message };
+        }
+    }
+
+    // An empty list removes the recipients of the file. A missing one keeps them.
+    private static MailboxAddress[]? ToMailboxes(string[]? addresses) =>
+        addresses?.Where(address => !string.IsNullOrWhiteSpace(address)).Select(address => new MailboxAddress(string.Empty, address.Trim())).ToArray();
 }

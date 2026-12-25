@@ -10,8 +10,9 @@ namespace Mailozaurr.PowerShell;
 
 public sealed partial class CmdletSendEmailMessage {
     /// <summary>
-    /// <para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</para>
-    /// <para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</para>
+    /// <para>Specifies a complete message to send as it is, or content for a new message.</para>
+    /// <para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</para>
+    /// <para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</para>
     /// </summary>
     [Parameter(Mandatory = false, ValueFromPipeline = true, ParameterSetName = "DefaultCredentials")]
     [Parameter(Mandatory = false, ValueFromPipeline = true, ParameterSetName = "SecureString")]
@@ -21,11 +22,14 @@ public sealed partial class CmdletSendEmailMessage {
     [Parameter(Mandatory = false, ValueFromPipeline = true, ParameterSetName = "Compatibility")]
     [Parameter(Mandatory = false, ValueFromPipeline = true, ParameterSetName = "SendGrid")]
     [Parameter(Mandatory = false, ValueFromPipeline = true, ParameterSetName = "EmailProviders")]
-    [Alias("EmailContent", "RenderResult")]
+    [Alias("Message", "EmailContent", "RenderResult")]
     public object? Content { get; set; }
 
     private void ApplyContent() {
         if (Content == null) {
+            if (IsBound(nameof(Content)) && !new[] { nameof(HTML), nameof(Text), nameof(Attachment), nameof(InlineAttachment) }.Any(IsBound)) {
+                throw new MessageContentException("The content to send is null.");
+            }
             return;
         }
 
@@ -55,122 +59,45 @@ public sealed partial class CmdletSendEmailMessage {
         }
     }
 
-    private static EmailMessageContent ConvertContent(object input) {
+    private EmailMessageContent ConvertContent(object input) {
         var adapted = PSObject.AsPSObject(input);
         if (adapted.BaseObject is EmailMessageContent existing) {
             return existing;
         }
 
-        var result = new EmailMessageContent {
-            Subject = ReadString(adapted, "Subject"),
-            HtmlBody = ReadString(adapted, "Html", "HtmlBody"),
-            TextBody = ReadString(adapted, "PlainText", "TextBody")
-        };
-        var hasSupportedShape = HasProperty(adapted, "Subject", "Html", "HtmlBody", "PlainText", "TextBody", "InlineResources", "Attachments", "Headers");
-        if (!hasSupportedShape) {
-            throw new ArgumentException(
-                $"Type '{adapted.BaseObject.GetType().FullName}' does not expose a supported email content shape.",
-                nameof(input));
-        }
-
-        AddResources(ReadValue(adapted, "InlineResources"), result.InlineAttachments, inline: true);
-        AddResources(ReadValue(adapted, "Attachments"), result.Attachments, inline: false);
-        AddHeaders(ReadValue(adapted, "Headers"), result.Headers);
-        return result;
-    }
-
-    private static bool HasProperty(PSObject source, params string[] names) =>
-        names.Any(name => source.Properties[name] != null);
-
-    private static object? ReadValue(PSObject source, params string[] names) {
-        foreach (var name in names) {
-            var property = source.Properties[name];
-            if (property != null) return property.Value;
-        }
-        return null;
-    }
-
-    private static string ReadString(PSObject source, params string[] names) =>
-        ReadValue(source, names)?.ToString() ?? string.Empty;
-
-    private static void AddResources(object? resources, IList<AttachmentDescriptor> destination, bool inline) {
-        if (resources == null || resources is string) return;
-
-        var adaptedResources = PSObject.AsPSObject(resources);
-        if (adaptedResources.BaseObject is AttachmentDescriptor || HasProperty(adaptedResources, "Data", "Bytes")) {
-            AddResource(resources, destination, inline);
-            return;
-        }
-
-        if (resources is not IEnumerable enumerable) return;
-
-        foreach (var resource in enumerable) {
-            if (resource == null) continue;
-            AddResource(resource, destination, inline);
-        }
-    }
-
-    private static void AddResource(object resource, IList<AttachmentDescriptor> destination, bool inline) {
-        var adapted = PSObject.AsPSObject(resource);
-        if (adapted.BaseObject is AttachmentDescriptor descriptor) {
-            destination.Add(descriptor);
-            return;
-        }
-
-        var data = ReadValue(adapted, "Data", "Bytes") as byte[];
-        if (data == null) return;
-        var contentId = ReadString(adapted, "ContentId");
-        var fileName = ReadString(adapted, "FileName", "Name");
-        if (string.IsNullOrWhiteSpace(fileName)) {
-            fileName = inline && !string.IsNullOrWhiteSpace(contentId) ? contentId : "attachment";
-        }
-        var mimeType = ReadString(adapted, "MimeType", "ContentType");
-        destination.Add(new ByteArrayAttachmentDescriptor(data, fileName) {
-            ContentType = string.IsNullOrWhiteSpace(mimeType) ? "application/octet-stream" : mimeType,
-            ContentId = string.IsNullOrWhiteSpace(contentId) ? null : contentId,
-            ContentDisposition = new ContentDisposition(inline ? ContentDisposition.Inline : ContentDisposition.Attachment)
-        });
-    }
-
-    private static void AddHeaders(object? headers, IDictionary<string, string> destination) {
-        if (headers == null) return;
-
-        var adaptedHeaders = PSObject.AsPSObject(headers);
-        var baseHeaders = adaptedHeaders.BaseObject;
-        if (baseHeaders is IDictionary dictionary) {
-            foreach (DictionaryEntry entry in dictionary) {
-                var key = entry.Key?.ToString();
-                if (!string.IsNullOrWhiteSpace(key) && entry.Value != null) destination[key!] = entry.Value.ToString() ?? string.Empty;
-            }
-            return;
-        }
-
-        if (baseHeaders is IEnumerable enumerable && baseHeaders is not string) {
-            foreach (var item in enumerable) {
-                if (item == null) continue;
-                if (item is DictionaryEntry entry) {
-                    var dictionaryKey = entry.Key?.ToString();
-                    if (!string.IsNullOrWhiteSpace(dictionaryKey) && entry.Value != null) {
-                        destination[dictionaryKey!] = entry.Value.ToString() ?? string.Empty;
-                    }
-                    continue;
-                }
-
-                var adaptedEntry = PSObject.AsPSObject(item);
-                var key = ReadValue(adaptedEntry, "Key")?.ToString();
-                var value = ReadValue(adaptedEntry, "Value");
-                if (!string.IsNullOrWhiteSpace(key) && value != null) {
-                    destination[key!] = value.ToString() ?? string.Empty;
-                }
-            }
-            return;
-        }
-
-        foreach (var property in adaptedHeaders.Properties) {
-            if (!string.IsNullOrWhiteSpace(property.Name) && property.Value != null) {
-                destination[property.Name] = property.Value.ToString() ?? string.Empty;
+        var content = RenderedContentReader.Read(adapted, ReadContentProperty, replacesBody: IsBound(nameof(HTML)) || IsBound(nameof(Text)),
+            addsAttachments: IsBound(nameof(Attachment)) || IsBound(nameof(InlineAttachment)), adapted.BaseObject.GetType().FullName);
+        foreach (string name in new[] { "To", "Cc", "Bcc" }) {
+            if (ReadContentProperty(adapted, name, out var recipients) && !IsBound(name) &&
+                recipients is not null and not string { Length: 0 } and not ICollection { Count: 0 }) {
+                WriteWarning($"Send-EmailMessage - The content has '{name}' recipients, which are not used. Specify -{name}.");
             }
         }
+        return content;
+    }
+
+    private bool IsBound(string parameterName) => MyInvocation.BoundParameters.ContainsKey(parameterName);
+
+    private static bool ReadContentProperty(object source, string name, out object? value) {
+        if (source is IDictionary dictionary) {
+            value = dictionary.Contains(name) ? UnwrapValue(dictionary[name]) : null;
+            return dictionary.Contains(name);
+        }
+
+        var property = PSObject.AsPSObject(source).Properties[name];
+        value = UnwrapValue(property?.Value);
+        if (name == "Headers" && value is PSObject custom && custom.Properties["Value"] == null) {
+            // An object with one property for each header.
+            var headers = new Hashtable(StringComparer.OrdinalIgnoreCase);
+            foreach (var header in custom.Properties) headers[header.Name] = header.Value;
+            value = headers;
+        }
+        return property != null;
+    }
+
+    private static object? UnwrapValue(object? value) {
+        if (value is PSObject { BaseObject: not PSCustomObject } wrapped) value = wrapped.BaseObject;
+        return value is object[] or ArrayList ? ((IEnumerable)value).Cast<object?>().Select(UnwrapValue).ToArray() : value;
     }
 
     private static object[]? MergeAttachments(IEnumerable<AttachmentDescriptor> contentAttachments, object[]? explicitAttachments) {

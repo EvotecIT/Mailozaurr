@@ -12,6 +12,9 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
     /// <summary>Provider-data key storing the Graph mailbox user id.</summary>
     public const string UserIdKey = "UserId";
 
+    /// <summary>Provider-data key set when the stored MIME message has to be sent unchanged.</summary>
+    internal const string SendAsIsKey = "SendAsIs";
+
     /// <summary>Provider-data key storing the Graph mailbox user name.</summary>
     public const string UserNameKey = "UserName";
 
@@ -68,6 +71,10 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
         var credential = await ResolveCredentialAsync(record.ProviderData, userId, ct).ConfigureAwait(false);
 
         using var client = clientFactory(credential);
+        if (record.ProviderData.ContainsKey(SendAsIsKey)) {
+            await client.SendMimeAsync(GraphMimeContent.Create(message), userId, ct).ConfigureAwait(false);
+            return;
+        }
         await GraphMimeMessageSender.SendAsync(client, userId, message, ct).ConfigureAwait(false);
     }
 

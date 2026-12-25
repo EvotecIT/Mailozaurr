@@ -37,7 +37,7 @@ public sealed partial class CmdletSendEmailMessage {
     public string[]? DkimHeader { get; set; }
 
     /// <summary>
-    /// <para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</para>
+    /// <para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</para>
     /// </summary>
     [Parameter]
     public string[]? ListUnsubscribe { get; set; }
@@ -92,7 +92,7 @@ public sealed partial class CmdletSendEmailMessage {
         }
 
         if (ListUnsubscribe is { Length: > 0 }) {
-            if (graph) {
+            if (graph && _prepared == null) {
                 throw new PSArgumentException("Microsoft Graph only accepts custom headers starting with 'x-', so List-Unsubscribe cannot be sent. Use SMTP or another provider.");
             }
 

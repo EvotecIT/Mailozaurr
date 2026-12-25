@@ -21,7 +21,7 @@ public sealed partial class CmdletSendEmailMessage {
             CircuitBreakMinutes = CircuitBreakMinutes,
             MaxAttempts = (int)Math.Min(int.MaxValue, Math.Max((long)(Server?.Length ?? 0), (long)RetryCount + 1))
         };
-        smtpClient.CreateMessage(CancellationToken.None);
+        ComposeMessage(smtpClient);
         if (!ShouldProcess(smtpClient.SentTo, "Sending email message")) {
             if (!Suppress) {
                 WriteObject(new SmtpResult(false, EmailAction.Send, smtpClient.SentTo, smtpClient.SentFrom,

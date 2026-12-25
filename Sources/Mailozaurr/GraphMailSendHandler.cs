@@ -41,7 +41,10 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
         }
 
         using var session = await _sessionFactory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
-        var message = await _draftMimeMessageFactory.CreateAsync(profile, request.Message, cancellationToken).ConfigureAwait(false);
+        var message = await ProviderMailSendHandlerSupport.CreateMimeMessageAsync(
+            _draftMimeMessageFactory, profile, request, cancellationToken).ConfigureAwait(false);
+        // Checked before anything is queued, because a message over the limit can never be sent this way.
+        if (request.PreparedMessage != null) _ = GraphMimeContent.Create(message);
         if (request.NotBefore.HasValue) {
             if (_pendingMessageRepository == null) {
                 throw new NotSupportedException("Queue-backed Graph sends require a pending-message repository.");
@@ -51,6 +54,7 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
                 profile,
                 session,
                 message,
+                request.PreparedMessage != null,
                 request.NotBefore,
                 cancellationToken).ConfigureAwait(false);
             return new SendResult {
@@ -85,7 +89,7 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
                 Message = ex.Message
             };
         } catch (Exception ex) when (request.QueueOnFailure && _pendingMessageRepository != null) {
-            var queued = await QueueMessageAsync(profile, session, message, null, cancellationToken).ConfigureAwait(false);
+            var queued = await QueueMessageAsync(profile, session, message, request.PreparedMessage != null, null, cancellationToken).ConfigureAwait(false);
             return new SendResult {
                 Succeeded = true,
                 ProfileId = profile.Id,
@@ -104,6 +108,10 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
         MimeMessage message,
         CancellationToken cancellationToken) {
         cancellationToken.ThrowIfCancellationRequested();
+        if (request.PreparedMessage != null) {
+            await session.Client.SendMimeAsync(GraphMimeContent.Create(message), session.UserId, cancellationToken).ConfigureAwait(false);
+            return new GraphMessage();
+        }
         return await GraphMimeMessageSender.SendAsync(session.Client, session.UserId, message, cancellationToken).ConfigureAwait(false);
     }
 
@@ -111,6 +119,7 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
         MailProfile profile,
         GraphSession session,
         MimeMessage message,
+        bool sendAsIs,
         DateTimeOffset? notBefore,
         CancellationToken cancellationToken) {
         if (string.IsNullOrWhiteSpace(message.MessageId)) {
@@ -122,7 +131,7 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
 
         var now = DateTimeOffset.UtcNow;
         var record = new PendingMessageRecord {
-            MessageId = message.MessageId!,
+            MessageId = PreparedMessage.GetQueueId(message)!,
             MimeMessage = Convert.ToBase64String(stream.ToArray()),
             Timestamp = now,
             NextAttemptAt = notBefore?.ToUniversalTime() ?? now,
@@ -130,6 +139,7 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
         };
 
         record.ProviderData[GraphPendingMessageSender.UserIdKey] = session.UserId;
+        if (sendAsIs) record.ProviderData[GraphPendingMessageSender.SendAsIsKey] = bool.TrueString;
         var credential = session.Credential;
         var userName = !string.IsNullOrWhiteSpace(credential?.UserName)
             ? credential!.UserName

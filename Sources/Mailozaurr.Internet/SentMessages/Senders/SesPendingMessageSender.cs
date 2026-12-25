@@ -41,7 +41,7 @@ public sealed class SesPendingMessageSender : IPendingMessageSender {
             ? regionValue
             : "us-east-1";
 
-        var body = BuildRequestBody(record.MimeMessage);
+        var body = SesRequestFactory.CreateRawEmailBody(record.MimeMessage);
         var request = SesRequestFactory.Create(accessKey, secretKey, region, body, utcNow());
 
         using (request)
@@ -57,10 +57,6 @@ public sealed class SesPendingMessageSender : IPendingMessageSender {
                     $"SES returned {(int)response.StatusCode} ({response.StatusCode}): {error}");
             }
         }
-    }
-
-    private static string BuildRequestBody(string mimeMessageBase64) {
-        return $"Action=SendRawEmail&RawMessage.Data={Uri.EscapeDataString(mimeMessageBase64)}&Version=2010-12-01";
     }
 
     private static string ResolveAccessKey(Dictionary<string, string> providerData) {

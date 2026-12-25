@@ -34,20 +34,24 @@ public sealed class SendGridMailSendHandler : IMailSendHandler {
         using var client = CreateClient();
 
         client.Credentials = new NetworkCredential(string.Empty, apiKey);
-        client.From = ProviderMailSendHandlerSupport.ToSendGridAddress(
-                ProviderMailSendHandlerSupport.ResolveSender(profile, request.Message));
-        client.To = ProviderMailSendHandlerSupport.SendGridRecipients(request.Message.To);
-        client.Cc = ProviderMailSendHandlerSupport.SendGridRecipients(request.Message.Cc);
-        client.Bcc = ProviderMailSendHandlerSupport.SendGridRecipients(request.Message.Bcc);
-        client.ReplyTo = ProviderMailSendHandlerSupport.ResolveReplyTo(request.Message) is { } replyTo
-                ? ProviderMailSendHandlerSupport.ToSendGridAddress(replyTo)
-                : null;
-        client.Subject = request.Message.Subject;
-        client.Text = request.Message.TextBody ?? string.Empty;
-        client.Html = request.Message.HtmlBody ?? string.Empty;
-        client.Priority = request.Message.Priority;
-        client.Headers = request.Message.Headers;
-        client.Attachments = ProviderMailSendHandlerSupport.Attachments(request.Message);
+        if (request.PreparedMessage != null) {
+            client.UseMessage(ProviderMailSendHandlerSupport.ResolvePreparedMessage(profile, request));
+        } else {
+            client.From = ProviderMailSendHandlerSupport.ToSendGridAddress(
+                    ProviderMailSendHandlerSupport.ResolveSender(profile, request.Message));
+            client.To = ProviderMailSendHandlerSupport.SendGridRecipients(request.Message.To);
+            client.Cc = ProviderMailSendHandlerSupport.SendGridRecipients(request.Message.Cc);
+            client.Bcc = ProviderMailSendHandlerSupport.SendGridRecipients(request.Message.Bcc);
+            client.ReplyTo = ProviderMailSendHandlerSupport.ResolveReplyTo(request.Message) is { } replyTo
+                    ? ProviderMailSendHandlerSupport.ToSendGridAddress(replyTo)
+                    : null;
+            client.Subject = request.Message.Subject;
+            client.Text = request.Message.TextBody ?? string.Empty;
+            client.Html = request.Message.HtmlBody ?? string.Empty;
+            client.Priority = request.Message.Priority;
+            client.Headers = request.Message.Headers;
+            client.Attachments = ProviderMailSendHandlerSupport.Attachments(request.Message);
+        }
         client.PendingMessageRepository = request.QueueOnFailure ? _pendingMessageRepository : null;
 
         ProviderMailSendHandlerSupport.ApplyRetrySettings(profile, (count, delay, backoff, max, jitter, always) => {
@@ -58,7 +62,7 @@ public sealed class SendGridMailSendHandler : IMailSendHandler {
             client.JitterMilliseconds = jitter;
             client.RetryAlways = always;
         });
-        client.CreateMessage();
+        if (request.PreparedMessage == null) client.CreateMessage();
 
         var result = await _sendAsync(client, cancellationToken).ConfigureAwait(false);
         return ProviderMailSendHandlerSupport.ToResult(profile, result);

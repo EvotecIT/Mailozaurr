@@ -2,6 +2,7 @@ using Mailozaurr.NonDeliveryReports;
 using MimeKit;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Mailozaurr;
 
@@ -223,7 +224,7 @@ public static class MimeKitUtils {
         return result;
     }
 
-    /// <summary>Verifies a PGP signed message using the given public key.</summary>
+    /// <summary>Verifies a PGP signed message using the given public key. Returns false when the content does not match its signature.</summary>
     public static bool VerifyPgpSignature(MimeMessage message, string publicKeyPath) {
         if (GetEncryption(message) != EmailEncryption.PgpSigned) return false;
         using var ctx = new EphemeralOpenPgpContext();
@@ -234,8 +235,7 @@ public static class MimeKitUtils {
         }
 
         var signatures = signed.Verify(ctx);
-        foreach (var sig in signatures) sig.Verify();
-        return true;
+        return signatures.Count > 0 && signatures.All(signature => signature.Verify());
     }
 
     /// <summary>Verifies an S/MIME signed message.</summary>
@@ -248,7 +248,6 @@ public static class MimeKitUtils {
         }
 
         var signatures = signed.Verify(ctx);
-        foreach (var sig in signatures) sig.Verify(true);
-        return true;
+        return signatures.Count > 0 && signatures.All(signature => signature.Verify(true));
     }
 }

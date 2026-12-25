@@ -33,6 +33,7 @@ public class SendGridMessage {
     /// Gets or sets the reply-to address for the message.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("reply_to")]
     public SendGridEmailAddress? ReplyTo { get; set; }
 
     /// <summary>Attachments to include with the message.</summary>

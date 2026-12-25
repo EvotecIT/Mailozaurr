@@ -54,6 +54,28 @@ public sealed class JmapSendTests {
     }
 
     [Fact]
+    public async Task PreparedMessageIsImportedUnchangedAndSubmittedWithItsEnvelope() {
+        var server = new JmapServer { Submission = "{\"created\":{\"submission\":{\"id\":\"s1\"}}}" };
+        const string content = "From: sender@example.test\r\nTo: to@example.test\r\nSubject: Invitation\r\nMessage-ID: <original@example.test>\r\n" +
+            "Date: Thu, 1 Jan 2026 10:00:00 +0000\r\nMIME-Version: 1.0\r\nContent-Type: text/calendar; method=REQUEST\r\n\r\nBEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
+        var message = MimeKit.MimeMessage.Load(new MemoryStream(Encoding.ASCII.GetBytes("Bcc: hidden@example.test\r\n" + content)));
+
+        var result = await SendAsync(server, new SendMessageRequest { ProfileId = "jmap", PreparedMessage = PreparedMessage.FromMimeMessage(message) });
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal("e1", result.ProviderMessageId);
+        Assert.Equal(content, server.Uploaded);
+        var email = server.Call("Email/import").GetProperty("emails").GetProperty("message");
+        Assert.Equal("blob-1", email.GetProperty("blobId").GetString());
+        Assert.True(email.GetProperty("mailboxIds").GetProperty("drafts-id").GetBoolean());
+        var submission = server.Call("EmailSubmission/set").GetProperty("create").GetProperty("submission");
+        Assert.Equal("i1", submission.GetProperty("identityId").GetString());
+        Assert.Equal("sender@example.test", submission.GetProperty("envelope").GetProperty("mailFrom").GetProperty("email").GetString());
+        Assert.Equal(new[] { "to@example.test", "hidden@example.test" },
+            submission.GetProperty("envelope").GetProperty("rcptTo").EnumerateArray().Select(address => address.GetProperty("email").GetString()));
+    }
+
+    [Fact]
     public async Task RecipientFailuresAndFilingProblemsAreReportedOnASubmittedMessage() {
         var server = new JmapServer {
             Submission = "{\"created\":{\"submission\":{\"id\":\"s1\"}}}",
@@ -213,11 +235,14 @@ public sealed class JmapSendTests {
         Assert.DoesNotContain(server.Calls, call => call.Method != "Identity/get");
     }
 
-    private static async Task<SendResult> SendAsync(JmapServer server, DraftMessage draft, string? identityId = null) {
+    private static Task<SendResult> SendAsync(JmapServer server, DraftMessage draft, string? identityId = null) =>
+        SendAsync(server, new SendMessageRequest { ProfileId = "jmap", Message = draft, IdentityId = identityId });
+
+    private static async Task<SendResult> SendAsync(JmapServer server, SendMessageRequest request) {
         var profiles = new InMemoryMailProfileStore();
         await profiles.SaveAsync(Profile());
         return await new RoutedMailSendService(profiles, new[] { new JmapMailSendHandler(server.CreateSessionFactory()) })
-            .SendAsync(new SendMessageRequest { ProfileId = "jmap", Message = draft, IdentityId = identityId });
+            .SendAsync(request);
     }
 
     private static MailProfile Profile() => new() {
@@ -287,6 +312,7 @@ public sealed class JmapSendTests {
                 "Mailbox/query" => "{\"queryState\":\"q\",\"position\":0,\"ids\":[\"drafts-id\",\"sent-id\"],\"total\":2}",
                 "Mailbox/get" => "{\"list\":[{\"id\":\"drafts-id\",\"role\":\"drafts\"},{\"id\":\"sent-id\",\"role\":\"sent\"}]}",
                 "Email/set" => call[1].TryGetProperty("create", out _) ? "{\"created\":{\"message\":{\"id\":\"e1\"}}}" : "{\"destroyed\":[\"e1\"]}",
+                "Email/import" => "{\"created\":{\"message\":{\"id\":\"e1\"}}}",
                 "EmailSubmission/set" => Submission,
                 "EmailSubmission/get" => "{\"list\":[" + (DeliveryStatus == null ? "" : "{\"id\":\"s1\",\"deliveryStatus\":" + DeliveryStatus + "}") + "]}",
                 _ => throw new InvalidOperationException("Unexpected method " + method)

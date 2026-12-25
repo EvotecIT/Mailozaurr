@@ -349,6 +349,31 @@ public sealed partial class MailMcpToolsTests {
     }
 
     [Fact]
+    public async Task MailSendFileReportsAnUnreadableFileAndSendsAReadableOne() {
+        using var fixture = new TestFixture();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".eml");
+        try {
+            File.WriteAllText(path, string.Empty);
+            var refused = await fixture.Tools.mail_send_file("gmail-work", path);
+            Assert.False(refused.Succeeded);
+            Assert.Contains(path, refused.Message);
+            Assert.Null(fixture.SendService.LastRequest);
+
+            File.WriteAllText(path, "From: author@example.com\r\nTo: one@example.com\r\nSubject: Report\r\n\r\nBODY-MARKER\r\n");
+            Assert.True((await fixture.Tools.mail_send_file("gmail-work", path)).Succeeded);
+            Assert.Contains("BODY-MARKER", fixture.SendService.LastRequest!.PreparedMessage!.CreateMessage().TextBody);
+
+            File.WriteAllText(path, "From: author@example.com\r\nTo: one@example.com\r\nBcc: hidden@example.com\r\nSubject: Report\r\n\r\nBody\r\n");
+            await fixture.Tools.mail_send_file("gmail-work", path);
+            Assert.Equal(2, fixture.SendService.LastRequest!.PreparedMessage!.Recipients.Count);
+            await fixture.Tools.mail_send_file("gmail-work", path, bcc: Array.Empty<string>());
+            Assert.Equal("one@example.com", Assert.Single(fixture.SendService.LastRequest!.PreparedMessage!.Recipients).Address);
+        } finally {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task MailDraftSaveAndListRoundTripsThroughDraftService() {
         using var fixture = new TestFixture();
 

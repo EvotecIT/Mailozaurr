@@ -152,7 +152,7 @@ public class SendGridCreateMessageTests {
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             var attachment = Assert.Single(doc.RootElement.GetProperty("Attachments").EnumerateArray());
             Assert.Equal("inline", attachment.GetProperty("Disposition").GetString());
-            Assert.Equal(Path.GetFileName(tmp), attachment.GetProperty("ContentId").GetString());
+            Assert.Equal(Path.GetFileName(tmp), attachment.GetProperty("content_id").GetString());
             Assert.Null(descriptor.ContentDisposition);
 
             using var regularClient = new SendGridClient {
@@ -197,7 +197,7 @@ public class SendGridCreateMessageTests {
             Assert.Equal(2, attachments.GetArrayLength());
             Assert.Equal("attachment", attachments[0].GetProperty("Disposition").GetString());
             Assert.Equal("inline", attachments[1].GetProperty("Disposition").GetString());
-            Assert.Equal(Path.GetFileName(tmp), attachments[1].GetProperty("ContentId").GetString());
+            Assert.Equal(Path.GetFileName(tmp), attachments[1].GetProperty("content_id").GetString());
         } finally {
             File.Delete(tmp);
         }

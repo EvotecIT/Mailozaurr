@@ -203,6 +203,39 @@ Describe 'Send-EmailMessage - MgGraphRequest attachments' {
         $message.message.internetMessageHeaders.name | Should -Contain 'X-Workflow'
     }
 
+    It 'sends a complete message as MIME to its own recipients' {
+        $script:mgGraphRequestCalls = [System.Collections.Generic.List[object]]::new()
+
+        function global:Invoke-MgGraphRequest {
+            param(
+                [string] $Method,
+                [string] $Uri,
+                [string] $ContentType,
+                [object] $Body,
+                [hashtable] $Headers
+            )
+
+            $script:mgGraphRequestCalls.Add([pscustomobject] @{ Uri = $Uri; ContentType = $ContentType; Body = $Body })
+            return @{}
+        }
+
+        $path = Join-Path $TestDrive 'invitation.eml'
+        [System.IO.File]::WriteAllText($path, "From: from@example.com`r`nTo: to@example.com`r`nSubject: Invitation`r`nMIME-Version: 1.0`r`n" +
+            "Content-Type: text/calendar; method=REQUEST`r`n`r`nBEGIN:VCALENDAR`r`nEND:VCALENDAR`r`n")
+        try {
+            $result = Get-Item $path | Send-EmailMessage -MgGraphRequest -Confirm:$false
+        } finally {
+            Remove-Item -Path function:global:Invoke-MgGraphRequest -ErrorAction SilentlyContinue
+        }
+
+        $script:mgGraphRequestCalls.Count | Should -Be 1
+        $script:mgGraphRequestCalls[0].Uri | Should -BeLike '*/users/from@example.com/sendMail'
+        $script:mgGraphRequestCalls[0].ContentType | Should -Be 'text/plain'
+        $mime = [System.Text.Encoding]::ASCII.GetString([System.Convert]::FromBase64String($script:mgGraphRequestCalls[0].Body))
+        $mime | Should -BeLike "*Content-Type: text/calendar; method=REQUEST`r`n*`r`n`r`nBEGIN:VCALENDAR`r`nEND:VCALENDAR`r`n"
+        $result.SentTo | Should -Be 'to@example.com'
+    }
+
     It 'maps generic key-value header collections without exposing collection properties' {
         $script:mgGraphRequestCalls = [System.Collections.Generic.List[object]]::new()
 

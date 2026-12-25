@@ -36,14 +36,7 @@ public sealed class MailgunPendingMessageSender : IPendingMessageSender {
         }
         var apiKey = ResolveApiKey(record.ProviderData);
         var endpoint = ResolveEndpoint(record.ProviderData, domain);
-        var bytes = Convert.FromBase64String(record.MimeMessage);
-
-        using var content = new MultipartFormDataContent();
-        using var messageContent = new ByteArrayContent(bytes);
-        messageContent.Headers.ContentType = new MediaTypeHeaderValue("message/rfc822");
-        var fileName = string.IsNullOrWhiteSpace(record.MessageId) ? "message.eml" : $"{record.MessageId}.eml";
-        content.Add(messageContent, "message", fileName);
-
+        using var content = MailgunMimeRequest.CreateContent(MimeTransport.Parse(Convert.FromBase64String(record.MimeMessage)));
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) {
             Content = content
         };
@@ -67,7 +60,7 @@ public sealed class MailgunPendingMessageSender : IPendingMessageSender {
         if (providerData.TryGetValue(EndpointKey, out var value) && !string.IsNullOrWhiteSpace(value) && Uri.TryCreate(value, UriKind.Absolute, out var uri)) {
             return uri;
         }
-        return new Uri($"https://api.mailgun.net/v3/{domain}/messages.mime");
+        return MailgunMimeRequest.GetEndpoint(domain);
     }
 
     private static string ResolveApiKey(Dictionary<string, string> providerData) {

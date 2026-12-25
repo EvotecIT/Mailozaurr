@@ -141,6 +141,35 @@ public sealed class ApplicationGraphMailSendHandlerTests {
         Assert.True(queued.NextAttemptAt >= scheduledFor.ToUniversalTime().AddSeconds(-1));
     }
 
+    [Fact]
+    public async Task QueuedPreparedMessageIsSentAsMimeWithoutConversion() {
+        var directory = CreateTemporaryDirectory();
+        try {
+            var repository = new FilePendingMessageRepository(new PendingMessageRepositoryOptions { DirectoryPath = directory });
+            var responses = new RecordingHandler(new HttpResponseMessage(HttpStatusCode.Accepted));
+            using var http = new HttpClient(responses) { BaseAddress = new Uri("https://graph.microsoft.com/v1.0/") };
+            var message = MimeKit.MimeMessage.Load(new MemoryStream(System.Text.Encoding.ASCII.GetBytes(
+                "From: sender@example.com\r\nTo: alice@example.com\r\nSubject: Invitation\r\nMIME-Version: 1.0\r\n" +
+                "Content-Type: text/calendar; method=REQUEST\r\n\r\nBEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")));
+
+            var result = await new GraphMailSendHandler(new FakeGraphSessionFactory(http), pendingMessageRepository: repository).SendAsync(
+                new MailProfile { Id = "work-graph", DisplayName = "Work Graph", Kind = MailProfileKind.Graph, DefaultMailbox = "user@example.com" },
+                new SendMessageRequest { ProfileId = "work-graph", NotBefore = DateTimeOffset.UtcNow.AddMinutes(15), PreparedMessage = PreparedMessage.FromMimeMessage(message) });
+            Assert.True(result.Queued, result.Message);
+            Assert.Empty(responses.Requests);
+            var queued = await repository.GetByMessageIdAsync(result.QueueMessageId!, CancellationToken.None);
+            await new GraphPendingMessageSender(credential => new GraphApiClient(http, credential: credential)).SendAsync(queued!, CancellationToken.None);
+
+            var request = Assert.Single(responses.Requests);
+            Assert.EndsWith("/sendMail", request.RequestUri!.AbsoluteUri);
+            var sent = System.Text.Encoding.ASCII.GetString(Convert.FromBase64String(await request.Content!.ReadAsStringAsync()));
+            Assert.Contains("Content-Type: text/calendar; method=REQUEST\r\n", sent);
+            Assert.EndsWith("\r\n\r\nBEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", sent);
+        } finally {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private sealed class DraftFailureHandler(bool failOnSubmission) : HttpMessageHandler {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
             if (failOnSubmission && request.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)) {

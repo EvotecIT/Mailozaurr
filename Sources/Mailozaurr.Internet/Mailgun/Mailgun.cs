@@ -138,6 +138,21 @@ public class MailgunClient : IDisposable {
         _ownsClient = true;
     }
 
+    private MimeMessage? _preparedMessage;
+
+    /// <summary>Sends a complete message instead of building one from the properties of this client.</summary>
+    /// <param name="message">Message to send.</param>
+    /// <exception cref="MessageContentException">The message has no sender or no recipients.</exception>
+    public void UseMessage(PreparedMessage message) {
+        if (message == null) throw new ArgumentNullException(nameof(message));
+        _preparedMessage = message.CreateMessage();
+        From = message.Sender!;
+        To = _preparedMessage.To.Mailboxes.ToList<object>();
+        Cc = _preparedMessage.Cc.Mailboxes.ToList<object>();
+        Bcc = _preparedMessage.Bcc.Mailboxes.ToList<object>();
+        Subject = _preparedMessage.Subject;
+    }
+
     /// <summary>
     /// Converts an address object into the format required by the Mailgun API.
     /// </summary>
@@ -193,6 +208,7 @@ public class MailgunClient : IDisposable {
     /// <param name="cancellationToken">Token to cancel asynchronous operations.</param>
     /// <returns>The constructed multipart content.</returns>
     private Task<MultipartFormDataContent> CreateContentAsync(CancellationToken cancellationToken) {
+        if (_preparedMessage != null) return Task.FromResult(MailgunMimeRequest.CreateContent(_preparedMessage));
         var content = new MultipartFormDataContent();
         content.Add(new StringContent(ConvertAddress(From)), "from");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -225,6 +241,7 @@ public class MailgunClient : IDisposable {
     }
 
     private MimeMessage BuildMimeMessage() {
+        if (_preparedMessage != null) return _preparedMessage;
         var smtp = new Smtp {
             From = From,
             To = To,
@@ -333,7 +350,7 @@ public class MailgunClient : IDisposable {
 
         var messageId = string.IsNullOrEmpty(message.MessageId)
             ? MimeKit.Utils.MimeUtils.GenerateMessageId(domain)
-            : message.MessageId!;
+            : PreparedMessage.GetQueueId(message)!;
 
         using var stream = new MemoryStream();
         await message.WriteToAsync(stream, cancellationToken).ConfigureAwait(false);
@@ -390,7 +407,9 @@ public class MailgunClient : IDisposable {
             LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping Mailgun send.");
             return new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "MailgunApi", 0, Stopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
         }
-        var url = $"https://api.mailgun.net/v3/{EmailDomain}/messages";
+        var url = _preparedMessage != null
+            ? MailgunMimeRequest.GetEndpoint(EmailDomain)
+            : new Uri($"https://api.mailgun.net/v3/{EmailDomain}/messages");
         var auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"api:{ApiKey}"));
 
         int attempts = 0;

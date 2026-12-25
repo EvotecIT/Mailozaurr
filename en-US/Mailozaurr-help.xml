@@ -32201,11 +32201,12 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -32344,12 +32345,12 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -32407,7 +32408,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -33070,11 +33071,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -33213,12 +33215,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -33276,7 +33278,7 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -33981,11 +33983,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -34124,12 +34127,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -34187,7 +34190,7 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -34874,11 +34877,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -35029,12 +35033,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -35092,7 +35096,7 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -35707,11 +35711,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -35816,12 +35821,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -35903,7 +35908,7 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -36326,11 +36331,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -36411,12 +36417,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -36498,7 +36504,7 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -36921,11 +36927,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -37006,12 +37013,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -37069,7 +37076,7 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -37480,11 +37487,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
           <maml:name>Content</maml:name>
           <maml:description>
-            <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-            <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+            <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+            <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+            <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -37585,12 +37593,12 @@ StartTls to be used automatically.</maml:para>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>From</maml:name>
           <maml:description>
-            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+            <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
           <dev:type>
             <maml:name>Object</maml:name>
             <maml:uri />
@@ -37660,7 +37668,7 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ListUnsubscribe</maml:name>
           <maml:description>
-            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+            <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -38161,11 +38169,12 @@ StartTls to be used automatically.</maml:para>
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="EmailContent,RenderResult">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="Message,EmailContent,RenderResult">
         <maml:name>Content</maml:name>
         <maml:description>
-          <maml:para>Specifies transport-neutral content created by Mailozaurr or returned by a compatible renderer.</maml:para>
-          <maml:para>Explicit Subject, HTML, Text, Headers, Attachment, and InlineAttachment parameters override or extend this content.</maml:para>
+          <maml:para>Specifies a complete message to send as it is, or content for a new message.</maml:para>
+          <maml:para>A complete message is an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, a MimeKit MimeMessage, or a message read from a mailbox. It goes to its own To, Cc and Bcc recipients with its own From. The From, To, Cc, Bcc, ReplyTo, Subject, Priority, Headers and ListUnsubscribe parameters override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+          <maml:para>Content for a new message comes from Mailozaurr or a compatible renderer, with Subject, Html, PlainText, Attachments, InlineResources and Headers properties. Explicit parameters override or extend it. An object with content that can't be mapped is refused.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -38360,12 +38369,12 @@ StartTls to be used automatically.</maml:para>
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>From</maml:name>
         <maml:description>
-          <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</maml:para>
+          <maml:para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</maml:para>
         </maml:description>
-        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
         <dev:type>
           <maml:name>Object</maml:name>
           <maml:uri />
@@ -38459,7 +38468,7 @@ StartTls to be used automatically.</maml:para>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ListUnsubscribe</maml:name>
         <maml:description>
-          <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. Not supported with Microsoft Graph.</maml:para>
+          <maml:para>Unsubscribe targets for the List-Unsubscribe header: a mailto address, an https URL, or one of each. With Microsoft Graph only for a complete message.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
         <dev:type>
@@ -39154,6 +39163,26 @@ StartTls to be used automatically.</maml:para>
           <maml:para></maml:para>
         </dev:remarks>
       </command:example>
+      <command:example>
+        <maml:title>Send an existing message file to the recipients it contains</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Send-EmailMessage -Message 'C:\Mail\invoice.eml' -Server 'smtp.office365.com' -Credential (Get-Credential)</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Send Outlook messages from a folder to another recipient</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Get-ChildItem 'C:\Mail' -Filter *.msg | Send-EmailMessage -To 'archive@example.com' -Server 'smtp.office365.com' -Credential (Get-Credential)</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
     </command:examples>
     <command:relatedLinks>
       <maml:navigationLink>
@@ -39728,6 +39757,19 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="none">
+          <maml:name>Message</maml:name>
+          <maml:description>
+            <maml:para>Complete message to send as it is: an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, or a MimeKit MimeMessage.</maml:para>
+            <maml:para>From, To, Cc, Bcc, ReplyTo, Subject and Headers override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
+          <dev:type>
+            <maml:name>Object</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ProfileDirectory</maml:name>
           <maml:description>
@@ -39921,6 +39963,19 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="named" aliases="none">
+        <maml:name>Message</maml:name>
+        <maml:description>
+          <maml:para>Complete message to send as it is: an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, or a MimeKit MimeMessage.</maml:para>
+          <maml:para>From, To, Cc, Bcc, ReplyTo, Subject and Headers override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Object</command:parameterValue>
+        <dev:type>
+          <maml:name>Object</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ProfileDirectory</maml:name>
         <maml:description>
@@ -40029,6 +40084,13 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:example>
         <maml:title>Send a message with an attachment</maml:title>
         <dev:code>Send-JMAPEmail -ProfileId 'jmap-work' -To 'ops@example.com' -Subject 'Report' -Text 'Attached.' -Attachment '.\report.pdf'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Send a message file as it is</maml:title>
+        <dev:code>Send-JMAPEmail -ProfileId 'jmap-work' -Message '.\approved.eml'</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>

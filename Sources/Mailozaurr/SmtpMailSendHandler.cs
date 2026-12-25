@@ -57,7 +57,8 @@ public sealed class SmtpMailSendHandler : IMailSendHandler {
 
         var session = await _sessionFactory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
         try {
-            var message = await _draftMimeMessageFactory.CreateAsync(profile, request.Message, cancellationToken).ConfigureAwait(false);
+            var message = await ProviderMailSendHandlerSupport.CreateMimeMessageAsync(
+                _draftMimeMessageFactory, profile, request, cancellationToken).ConfigureAwait(false);
             var queueEnabled = _pendingMessageRepository != null && request.QueueOnFailure;
             session.PendingMessageRepository = queueEnabled ? _pendingMessageRepository : null;
 
@@ -115,7 +116,8 @@ public sealed class SmtpMailSendHandler : IMailSendHandler {
         if (_sessionFactory is not SmtpSessionFactory) {
             throw new NotSupportedException("SMTP delivery policies require SmtpSessionFactory.");
         }
-        using var message = await _draftMimeMessageFactory.CreateAsync(profile, request.Message, cancellationToken).ConfigureAwait(false);
+        using var message = await ProviderMailSendHandlerSupport.CreateMimeMessageAsync(
+            _draftMimeMessageFactory, profile, request, cancellationToken).ConfigureAwait(false);
         return await SendPreparedAsync(profile, message, cancellationToken).ConfigureAwait(false);
     }
 

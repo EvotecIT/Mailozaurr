@@ -76,7 +76,70 @@ public sealed partial class JmapApiClient {
             return Fail(result, exception);
         }
 
-        await SubmitAsync(result, sentId, cancellationToken).ConfigureAwait(false);
+        return await SubmitAndFollowUpAsync(result, sentId, sender: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a complete message as it is and files it in the Sent mailbox.</summary>
+    /// <remarks>
+    /// The message is imported unchanged and submitted to exactly the recipients given here and the identity's own Bcc.
+    /// Results and failures are the same as for <see cref="SendEmailAsync"/>.
+    /// </remarks>
+    /// <param name="message">Message to send.</param>
+    /// <param name="accountId">Account to use. Defaults to the primary submission account.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public async Task<JmapSendResult> SendRawEmailAsync(
+        JmapRawEmail message,
+        string? accountId = null,
+        CancellationToken cancellationToken = default) {
+        if (message == null) throw new ArgumentNullException(nameof(message));
+        if (message.Content.Length == 0) throw new ArgumentException("The message has no content.", nameof(message));
+        if (message.Recipients.Count == 0) throw new ArgumentException("At least one recipient is required.", nameof(message));
+        foreach (var address in message.Recipients.Concat(new[] { message.Sender })) ValidateAddress(address, nameof(message));
+        var result = new JmapSendResult { Outcome = JmapSendOutcome.Rejected, MessageId = message.MessageId };
+
+        string? sentId;
+        try {
+            sentId = await ImportMessageAsync(message, accountId, result, cancellationToken).ConfigureAwait(false);
+        } catch (Exception exception) when (IsServerFailure(exception, cancellationToken)) {
+            return Fail(result, exception);
+        }
+        return await SubmitAndFollowUpAsync(result, sentId, message.Sender, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string?> ImportMessageAsync(
+        JmapRawEmail message, string? requestedAccountId, JmapSendResult result, CancellationToken cancellationToken) {
+        var context = await ResolveSubmissionAccountAsync(requestedAccountId, cancellationToken).ConfigureAwait(false);
+        var accountId = result.AccountId = context.AccountId;
+        var identity = SelectIdentity(await ListIdentitiesAsync(accountId, cancellationToken).ConfigureAwait(false), message.IdentityId, message.Sender);
+        result.IdentityId = identity.Id;
+        var (initialId, sentId) = await FindSendMailboxesAsync(accountId, cancellationToken).ConfigureAwait(false);
+        result.Recipients = message.Recipients.Select(address => address.Trim())
+            .Concat(identity.Bcc.Where(address => !string.IsNullOrWhiteSpace(address.Email)).Select(address => address.Email!.Trim()))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        JmapBlob blob;
+        using (var content = new MemoryStream(message.Content, writable: false)) {
+            blob = await UploadBlobAsync(content, "message/rfc822", accountId, cancellationToken).ConfigureAwait(false);
+        }
+        var arguments = WriteJson(writer => {
+            writer.WriteStartObject();
+            writer.WriteString("accountId", accountId);
+            writer.WriteStartObject("emails");
+            writer.WriteStartObject(EmailCreationId);
+            writer.WriteString("blobId", blob.BlobId);
+            WriteTrueMap(writer, "mailboxIds", initialId);
+            WriteTrueMap(writer, "keywords", "$draft", "$seen");
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        });
+        await CreateEmailAsync("Email/import", arguments, result, cancellationToken).ConfigureAwait(false);
+        return sentId;
+    }
+
+    /// <summary>Submits the created message, then removes it when rejected or reads its delivery status.</summary>
+    private async Task<JmapSendResult> SubmitAndFollowUpAsync(JmapSendResult result, string? sentId, string? sender, CancellationToken cancellationToken) {
+        await SubmitAsync(result, sentId, sender, cancellationToken).ConfigureAwait(false);
         if (result.Outcome == JmapSendOutcome.Unconfirmed) return result;
         if (result.Outcome == JmapSendOutcome.Rejected) {
             await RemoveRejectedEmailAsync(result, cancellationToken).ConfigureAwait(false);
@@ -91,15 +154,9 @@ public sealed partial class JmapApiClient {
         JmapOutgoingEmail email, string? requestedAccountId, JmapSendResult result, CancellationToken cancellationToken) {
         var context = await ResolveSubmissionAccountAsync(requestedAccountId, cancellationToken).ConfigureAwait(false);
         var accountId = result.AccountId = context.AccountId;
-        var identity = SelectIdentity(await ListIdentitiesAsync(accountId, cancellationToken).ConfigureAwait(false), email);
+        var identity = SelectIdentity(await ListIdentitiesAsync(accountId, cancellationToken).ConfigureAwait(false), email.IdentityId, email.From?.Email);
         result.IdentityId = identity.Id;
-
-        var mailboxes = await ListMailboxesAsync(accountId, cancellationToken).ConfigureAwait(false);
-        string? FindMailbox(string role) => mailboxes.FirstOrDefault(mailbox =>
-            string.Equals(mailbox.Role, role, StringComparison.OrdinalIgnoreCase) && mailbox.MyRights?.MayAddItems != false)?.Id;
-        var sentId = FindMailbox("sent");
-        var initialId = FindMailbox("drafts") ?? sentId ??
-            throw new JmapApiException("mailboxNotFound", "The JMAP account has no writable Drafts or Sent mailbox to create the message in.");
+        var (initialId, sentId) = await FindSendMailboxesAsync(accountId, cancellationToken).ConfigureAwait(false);
 
         var from = email.From ?? new JmapEmailAddress { Name = identity.Name, Email = identity.Email };
         var bcc = email.Bcc.Concat(identity.Bcc.Where(address => !string.IsNullOrWhiteSpace(address.Email))).ToList();
@@ -141,18 +198,33 @@ public sealed partial class JmapApiClient {
             writer.WriteEndObject();
             writer.WriteEndObject();
         });
+        await CreateEmailAsync("Email/set", arguments, result, cancellationToken).ConfigureAwait(false);
+        return sentId;
+    }
+
+    private async Task<(string InitialId, string? SentId)> FindSendMailboxesAsync(string accountId, CancellationToken cancellationToken) {
+        var mailboxes = await ListMailboxesAsync(accountId, cancellationToken).ConfigureAwait(false);
+        string? FindMailbox(string role) => mailboxes.FirstOrDefault(mailbox =>
+            string.Equals(mailbox.Role, role, StringComparison.OrdinalIgnoreCase) && mailbox.MyRights?.MayAddItems != false)?.Id;
+        var sentId = FindMailbox("sent");
+        return (FindMailbox("drafts") ?? sentId ??
+            throw new JmapApiException("mailboxNotFound", "The JMAP account has no writable Drafts or Sent mailbox to create the message in."), sentId);
+    }
+
+    /// <summary>Calls Email/set or Email/import and records the identifier of the created message.</summary>
+    private async Task CreateEmailAsync(string method, string arguments, JmapSendResult result, CancellationToken cancellationToken) {
         // Listing mailboxes and uploading can take several requests, so use the newest session data.
-        context = await ResolveSubmissionAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
-        var response = (await CallCoreAsync(context.Session, "Email/set", arguments, allowImplicitResponses: false, cancellationToken).ConfigureAwait(false))[0].Arguments;
+        var context = await ResolveSubmissionAccountAsync(result.AccountId, cancellationToken).ConfigureAwait(false);
+        var response = (await CallCoreAsync(context.Session, method, arguments, allowImplicitResponses: false, cancellationToken).ConfigureAwait(false))[0].Arguments;
         if (TryGetObject(response, "created", EmailCreationId, out var created) &&
             created.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String) {
             result.EmailId = id.GetString();
-            return sentId;
+            return;
         }
         throw new JmapApiException(GetSetError(response, "notCreated", EmailCreationId) ?? "invalidResponse", "JMAP did not create the message.");
     }
 
-    private async Task SubmitAsync(JmapSendResult result, string? sentId, CancellationToken cancellationToken) {
+    private async Task SubmitAsync(JmapSendResult result, string? sentId, string? sender, CancellationToken cancellationToken) {
         var arguments = WriteJson(writer => {
             writer.WriteStartObject();
             writer.WriteString("accountId", result.AccountId);
@@ -160,6 +232,7 @@ public sealed partial class JmapApiClient {
             writer.WriteStartObject(SubmissionCreationId);
             writer.WriteString("identityId", result.IdentityId);
             writer.WriteString("emailId", result.EmailId);
+            if (sender != null) WriteEnvelope(writer, sender, result.Recipients);
             writer.WriteEndObject();
             writer.WriteEndObject();
             // The server files the message only when it accepts the submission.
@@ -211,6 +284,21 @@ public sealed partial class JmapApiClient {
             return;
         }
         SetUnconfirmed(result, "invalidResponse");
+    }
+
+    private static void WriteEnvelope(Utf8JsonWriter writer, string sender, IEnumerable<string> recipients) {
+        writer.WriteStartObject("envelope");
+        writer.WriteStartObject("mailFrom");
+        writer.WriteString("email", sender);
+        writer.WriteEndObject();
+        writer.WriteStartArray("rcptTo");
+        foreach (var recipient in recipients) {
+            writer.WriteStartObject();
+            writer.WriteString("email", recipient);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+        writer.WriteEndObject();
     }
 
     private static void SetUnconfirmed(JmapSendResult result, string errorType) {
@@ -271,12 +359,12 @@ public sealed partial class JmapApiClient {
             : throw new JmapApiException("accountCapabilityMissing", "The selected JMAP account does not allow creating and submitting mail.");
     }
 
-    private static JmapIdentity SelectIdentity(IReadOnlyList<JmapIdentity> identities, JmapOutgoingEmail email) {
+    private static JmapIdentity SelectIdentity(IReadOnlyList<JmapIdentity> identities, string? identityId, string? sender) {
         JmapIdentity? identity;
-        if (!string.IsNullOrWhiteSpace(email.IdentityId)) {
-            identity = identities.FirstOrDefault(candidate => string.Equals(candidate.Id, email.IdentityId!.Trim(), StringComparison.Ordinal));
-        } else if (email.From != null) {
-            var address = email.From.Email!.Trim();
+        if (!string.IsNullOrWhiteSpace(identityId)) {
+            identity = identities.FirstOrDefault(candidate => string.Equals(candidate.Id, identityId!.Trim(), StringComparison.Ordinal));
+        } else if (sender != null) {
+            var address = sender.Trim();
             // RFC 8621 identities can cover a whole domain with "*@example.com".
             var wildcard = "*" + address.Substring(address.LastIndexOf('@'));
             identity = identities.FirstOrDefault(candidate => string.Equals(candidate.Email, address, StringComparison.OrdinalIgnoreCase)) ??
@@ -287,7 +375,7 @@ public sealed partial class JmapApiClient {
         if (identity == null) {
             throw new JmapApiException("identityNotFound", "No JMAP identity matches the message. Choose an identity or a sender address that has one.");
         }
-        if (email.From == null && (string.IsNullOrWhiteSpace(identity.Email) || identity.Email!.StartsWith("*", StringComparison.Ordinal))) {
+        if (sender == null && (string.IsNullOrWhiteSpace(identity.Email) || identity.Email!.StartsWith("*", StringComparison.Ordinal))) {
             throw new JmapApiException("senderRequired", "The JMAP identity covers several addresses, so the message needs a sender.");
         }
         return identity;
@@ -301,11 +389,7 @@ public sealed partial class JmapApiClient {
         var recipients = email.To.Concat(email.Cc).Concat(email.Bcc).ToList();
         if (recipients.Count == 0) throw new ArgumentException("At least one recipient is required.", nameof(email));
         foreach (var address in recipients.Concat(email.ReplyTo).Concat(email.From == null ? Array.Empty<JmapEmailAddress>() : new[] { email.From })) {
-            // One plain address each, so a value can't add recipients or pass for another sender's domain.
-            var value = address?.Email?.Trim() ?? string.Empty;
-            if (value.Any(char.IsControl) || !SingleAddress.IsMatch(value)) {
-                throw new ArgumentException("Every sender, recipient and reply address must be a single email address.", nameof(email));
-            }
+            ValidateAddress(address?.Email, nameof(email));
             if (HasLineBreak(address!.Name)) throw new ArgumentException("Display names must not contain line breaks.", nameof(email));
         }
         if (HasLineBreak(email.Subject)) throw new ArgumentException("The subject must not contain line breaks.", nameof(email));
@@ -332,6 +416,14 @@ public sealed partial class JmapApiClient {
             if (!MediaTypeHeaderValue.TryParse(attachment.ContentType, out _)) {
                 throw new ArgumentException($"'{attachment.ContentType}' is not a valid attachment MIME type.", nameof(email));
             }
+        }
+    }
+
+    private static void ValidateAddress(string? address, string parameterName) {
+        // One plain address each, so a value can't add recipients or pass for another sender's domain.
+        var value = address?.Trim() ?? string.Empty;
+        if (value.Any(char.IsControl) || !SingleAddress.IsMatch(value)) {
+            throw new ArgumentException("Every sender, recipient and reply address must be a single email address.", parameterName);
         }
     }
 

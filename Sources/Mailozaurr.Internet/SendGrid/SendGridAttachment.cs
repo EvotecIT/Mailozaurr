@@ -23,6 +23,8 @@ public class SendGridAttachment {
     public string Disposition { get; set; } = "attachment";
 
     /// <summary>Gets or sets the optional content identifier of the attachment.</summary>
+    [JsonPropertyName("content_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContentId { get; set; }
 
     /// <summary>

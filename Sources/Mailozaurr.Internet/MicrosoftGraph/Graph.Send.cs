@@ -51,6 +51,9 @@ public partial class Graph {
 
     private async Task<GraphSmtpResult> SendMessageCoreAsync(bool forceDraft, GraphSendPolicy? policy, CancellationToken cancellationToken) {
         var stopwatch = StartOperationTimer();
+        if (_preparedMessage != null) {
+            return await SendPreparedMimeAsync(forceDraft, policy, stopwatch, cancellationToken).ConfigureAwait(false);
+        }
         if (DryRun || !forceDraft) {
             CreateMessage();
         }
@@ -68,6 +71,18 @@ public partial class Graph {
         var uri = MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1,
             MicrosoftGraphUtils.BuildGraphPath("users", MessageContainer.Message.From!.Email.Address, "sendMail"));
         return await SubmitMessageAsync(uri, MessageJson, policy, stopwatch, throwOnFailure: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<GraphSmtpResult> SendPreparedMimeAsync(bool forceDraft, GraphSendPolicy? policy,
+        Stopwatch stopwatch, CancellationToken cancellationToken) {
+        if (forceDraft) EnsureNoPreparedMessage("create a draft");
+        if (DryRun) return GraphDryRunResult(stopwatch);
+        if (policy?.MaxConcurrency > 0) MicrosoftGraphUtils.MaxConcurrentRequests = policy.MaxConcurrency;
+        LogCollector.LogVerbose("Send-EmailMessage - Sending the prepared message via Graph API");
+        var uri = MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1,
+            MicrosoftGraphUtils.BuildGraphPath("users", Helpers.GetEmailAddress(From!), "sendMail"));
+        return await SubmitMessageAsync(uri, PreparedMimeContent, policy, stopwatch, throwOnFailure: false, cancellationToken,
+            GraphMimeContent.MediaType).ConfigureAwait(false);
     }
 
     private async Task<GraphSmtpResult> SendPreparedDraftAsync(bool messagePrepared, GraphSendPolicy? policy,
@@ -114,17 +129,17 @@ public partial class Graph {
             string.Empty, "Email not sent (WhatIf)");
     }
 
-    private async Task<GraphSmtpResult> SubmitMessageAsync(string uri, string? json, GraphSendPolicy? policy,
-        Stopwatch stopwatch, bool throwOnFailure, CancellationToken cancellationToken) {
+    private async Task<GraphSmtpResult> SubmitMessageAsync(string uri, string? body, GraphSendPolicy? policy,
+        Stopwatch stopwatch, bool throwOnFailure, CancellationToken cancellationToken, string mediaType = "application/json") {
         var maxRetries = throwOnFailure ? 0 : policy?.MaxRetries ?? RetryCount;
         GraphSmtpResult result;
         for (int attempt = 0; ; attempt++) {
             using var request = new HttpRequestMessage(HttpMethod.Post, uri);
-            if (json != null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            if (body != null) request.Content = new StringContent(body, Encoding.UTF8, mediaType);
             request.Headers.Authorization = new AuthenticationHeaderValue(TokenType, AccessToken);
 
             try {
-                result = await SubmitMessageOnceAsync(request, json != null, stopwatch, cancellationToken).ConfigureAwait(false);
+                result = await SubmitMessageOnceAsync(request, body != null, stopwatch, cancellationToken).ConfigureAwait(false);
                 break;
             } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw;

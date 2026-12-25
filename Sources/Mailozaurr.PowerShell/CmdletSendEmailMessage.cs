@@ -33,6 +33,16 @@ namespace Mailozaurr.PowerShell;
 ///   <code>$cred = ConvertTo-GraphCredential -ClientID 'CLIENT_ID' -SecretName 'graph-client-secret' -VaultName 'MailSecrets' -DirectoryID 'TENANT_ID'
 /// Send-EmailMessage -From @{ Name = 'John Doe'; Email = 'john.doe@example.com' } -To 'recipient@example.com' -Credential $cred -HTML '<b>Hello</b>' -Subject 'Graph API Email' -Graph</code>
 /// </example>
+/// <example>
+///   <summary>Send an existing message file to the recipients it contains</summary>
+///   <prefix>PS&gt; </prefix>
+///   <code>Send-EmailMessage -Message 'C:\Mail\invoice.eml' -Server 'smtp.office365.com' -Credential (Get-Credential)</code>
+/// </example>
+/// <example>
+///   <summary>Send Outlook messages from a folder to another recipient</summary>
+///   <prefix>PS&gt; </prefix>
+///   <code>Get-ChildItem 'C:\Mail' -Filter *.msg | Send-EmailMessage -To 'archive@example.com' -Server 'smtp.office365.com' -Credential (Get-Credential)</code>
+/// </example>
 /// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
 [Cmdlet(VerbsCommunications.Send, "EmailMessage", DefaultParameterSetName = "Compatibility", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 [CmdletBinding()]

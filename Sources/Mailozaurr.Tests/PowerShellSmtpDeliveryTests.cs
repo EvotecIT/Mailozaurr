@@ -246,6 +246,95 @@ public sealed class PowerShellSmtpDeliveryTests {
 
     private static string Quote(string value) => value.Replace("'", "''");
 
+    [Fact]
+    public async Task Command_SendsCompleteMessagesAsTheyAre() {
+        await using var smtp = new LoopbackSmtpServer();
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".eml");
+        File.WriteAllText(path, "From: author@example.test\r\nTo: one@example.test\r\nBcc: hidden@example.test\r\nSubject: Quarterly report\r\nMessage-ID: <original@example.test>\r\n" +
+            "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: text/html\r\n\r\n<p>BODY-MARKER</p>\r\n" +
+            "--x\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=report.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJDREVG\r\n--x--\r\n");
+        try {
+            RunWithMailFiles($$"""
+                $smtp = @{ Server = '127.0.0.1'; Port = {{smtp.Port}}; SecureSocketOptions = 'None'; ErrorAction = 'Stop' }
+                $file = Import-MailFile -FilePath '{{Quote(path)}}'
+                $file.OfficeDocument | Send-EmailMessage @smtp -From sender@example.test -To other@example.test | Out-Null
+                '{{Quote(path)}}', $file | Send-EmailMessage @smtp | Out-Null
+                $preview = Send-EmailMessage @smtp -Message '{{Quote(path)}}' -WhatIf
+                if ($preview.SentTo -ne 'one@example.test,hidden@example.test') { throw "Unexpected preview: $($preview.SentTo)" }
+                Write-Output 'COMMAND_PROOF_PASSED'
+                """);
+        } finally {
+            File.Delete(path);
+        }
+
+        Assert.Equal(3, smtp.Accepted);
+        Assert.Equal(5, smtp.RecipientCommands.Count);
+        Assert.Contains("other@example.test", smtp.RecipientCommands.First());
+        Assert.Contains("sender@example.test", smtp.MailFromCommands.First());
+        Assert.Contains("author@example.test", smtp.MailFromCommands.Last());
+        foreach (byte[] sent in smtp.Messages) {
+            var message = MimeKit.MimeMessage.Load(new MemoryStream(sent));
+            Assert.Equal("Quarterly report", message.Subject);
+            Assert.Contains("BODY-MARKER", message.HtmlBody);
+            Assert.Equal("report.pdf", Assert.IsAssignableFrom<MimeKit.MimePart>(Assert.Single(message.Attachments)).FileName);
+            Assert.Equal("original@example.test", message.MessageId);
+            Assert.Empty(message.Bcc);
+        }
+    }
+
+    [Fact]
+    public async Task Command_KeepsTheGivenSubjectForEveryMessageOfThePipeline() {
+        await using var smtp = new LoopbackSmtpServer();
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".eml");
+        File.WriteAllText(path, "Subject: Original\r\n\r\ntext\r\n");
+        try {
+            RunCommand($$"""
+                '{{Quote(path)}}', [pscustomobject] @{ Subject = 'Rendered'; Html = '<p>text</p>' } |
+                    Send-EmailMessage -Server 127.0.0.1 -Port {{smtp.Port}} -SecureSocketOptions None -From from@example.test -To to@example.test -Subject 'Given' -ErrorAction Stop | Out-Null
+                Write-Output 'COMMAND_PROOF_PASSED'
+                """);
+        } finally {
+            File.Delete(path);
+        }
+
+        Assert.Equal(new[] { "Given", "Given" }, smtp.Messages.Select(sent => MimeKit.MimeMessage.Load(new MemoryStream(sent)).Subject));
+    }
+
+    [Fact]
+    public async Task Command_RefusesContentItWouldLoseAndSendsTheRestOfThePipeline() {
+        await using var smtp = new LoopbackSmtpServer();
+        RunWithMailFiles($$"""
+            $smtp = @{ Server = '127.0.0.1'; Port = {{smtp.Port}}; SecureSocketOptions = 'None'; From = 'from@example.test'; To = 'to@example.test' }
+            $content = @(
+                [pscustomobject] @{ Subject = 'Unmapped body'; Body = 'lost' }
+                [pscustomobject] @{ Subject = 'Unreadable attachment'; Html = 'text'; Attachments = @([pscustomobject] @{ FileName = 'report.pdf'; Path = 'report.pdf' }) }
+                [pscustomobject] @{ Subject = 'Unreadable headers'; Html = 'text'; Headers = 'X-Test: 1' }
+                [pscustomobject] @{ Subject = 'Complete'; Html = '<p>kept</p>'; Attachments = @([pscustomobject] @{ FileName = 'report.pdf'; Data = [byte[]] (1, 2, 3) }) }
+            )
+            $results = @($content | Send-EmailMessage @smtp -ErrorAction SilentlyContinue -ErrorVariable failures)
+            if ($failures.Count -ne 3 -or @($failures | Where-Object FullyQualifiedErrorId -notlike 'MessageNotSent*').Count) { throw "Unexpected errors: $failures" }
+            if ($results.Count -ne 1 -or -not $results[0].Status) { throw 'The complete message was not sent' }
+            $null | Send-EmailMessage @smtp -ErrorAction SilentlyContinue -ErrorVariable failures
+            if ($failures.Count -ne 1) { throw 'An empty variable was accepted as content' }
+            [pscustomobject] @{ Text = 'summary'; BodyHtml = '<p>full</p>' } | Send-EmailMessage @smtp -Attachment 'report.pdf' -ErrorAction SilentlyContinue -ErrorVariable failures
+            if (@($failures | Where-Object FullyQualifiedErrorId -like 'MessageNotSent*').Count -ne 1) { throw 'A body next to an attachment was lost' }
+            [pscustomobject] @{ Text = 'summary'; LinkedResources = @('logo') } | Send-EmailMessage @smtp -HTML '<img src="cid:logo">' -ErrorAction SilentlyContinue -ErrorVariable failures
+            if (@($failures | Where-Object FullyQualifiedErrorId -like 'MessageNotSent*').Count -ne 1) { throw 'The resources of the body were lost' }
+            try { Send-EmailMessage @smtp -Message 'mail.eml' -Text 'added' -ErrorAction Stop; throw 'not refused' } catch { if ("$_" -notlike '*-Text*') { throw } }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+        Assert.Equal(1, smtp.Accepted);
+        string sent = Encoding.ASCII.GetString(smtp.Messages.Single());
+        Assert.Contains("Subject: Complete", sent);
+        Assert.DoesNotContain("Priority: urgent", sent);
+    }
+
+    // The development build keeps the module next to its libraries, so PowerShell 7 needs them in one load context.
+    private static void RunWithMailFiles(string body) => RunCommand($$"""
+        if ($PSEdition -eq 'Core') { Add-Type -Path '{{Quote(typeof(MailFileMessage).Assembly.Location)}}', '{{Quote(typeof(OfficeIMO.Email.EmailDocument).Assembly.Location)}}' }
+        Import-Module '{{Quote(typeof(CmdletSendEmailMessage).Assembly.Location)}}'
+        """ + "\n" + body, importModule: false);
+
     private static void RunCommand(string body, bool importModule = true) {
         string assembly = typeof(CmdletSendEmailMessage).Assembly.Location;
         string script = "$ErrorActionPreference = 'Stop'; " + (importModule ? $"Import-Module '{Quote(assembly)}'; " : string.Empty) + body;

@@ -195,6 +195,7 @@ internal static partial class CliCommandModel {
         "mailbox" => "Mailbox identifier or address.",
         "max-bytes" => "Maximum provider bytes accepted for one message.",
         "max-pages" => "Maximum provider pages to read.",
+        "message-file" => "EML, MSG, OFT or TNEF file to send as it is.",
         "message-id" => "Message identifier; repeat when supported.",
         "name" => "Display name or stable secret name.",
         "name-contains" => "Attachment filename substring filter.",
