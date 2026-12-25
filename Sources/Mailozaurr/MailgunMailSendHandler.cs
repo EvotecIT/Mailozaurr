@@ -37,23 +37,27 @@ public sealed class MailgunMailSendHandler : IMailSendHandler {
 
         client.Credentials = new NetworkCredential("api", apiKey);
         client.Domain = ProviderMailSendHandlerSupport.GetSetting(profile, MailProfileSettingsKeys.Domain);
-        client.From = ProviderMailSendHandlerSupport.ToMailboxAddress(
-                ProviderMailSendHandlerSupport.ResolveSender(profile, request.Message));
-        client.To = ProviderMailSendHandlerSupport.Recipients(request.Message.To);
-        client.Cc = ProviderMailSendHandlerSupport.Recipients(request.Message.Cc);
-        client.Bcc = ProviderMailSendHandlerSupport.Recipients(request.Message.Bcc);
-        client.ReplyTo = ProviderMailSendHandlerSupport.ResolveReplyTo(request.Message) is { } replyTo
-                ? ProviderMailSendHandlerSupport.ToMailboxAddress(replyTo)
-                : null;
-        client.Subject = request.Message.Subject;
-        client.Text = request.Message.TextBody ?? string.Empty;
-        client.Html = request.Message.HtmlBody ?? string.Empty;
-        client.Priority = request.Message.Priority;
-        client.Headers = request.Message.Headers;
-        client.Attachments = attachments.Where(attachment =>
-                !string.Equals(attachment.ContentDisposition?.Disposition, ContentDisposition.Inline, StringComparison.OrdinalIgnoreCase)).ToList();
-        client.InlineAttachments = attachments.Where(attachment =>
-                string.Equals(attachment.ContentDisposition?.Disposition, ContentDisposition.Inline, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (request.PreparedMessage != null) {
+            client.UseMessage(ProviderMailSendHandlerSupport.ResolvePreparedMessage(profile, request));
+        } else {
+            client.From = ProviderMailSendHandlerSupport.ToMailboxAddress(
+                    ProviderMailSendHandlerSupport.ResolveSender(profile, request.Message));
+            client.To = ProviderMailSendHandlerSupport.Recipients(request.Message.To);
+            client.Cc = ProviderMailSendHandlerSupport.Recipients(request.Message.Cc);
+            client.Bcc = ProviderMailSendHandlerSupport.Recipients(request.Message.Bcc);
+            client.ReplyTo = ProviderMailSendHandlerSupport.ResolveReplyTo(request.Message) is { } replyTo
+                    ? ProviderMailSendHandlerSupport.ToMailboxAddress(replyTo)
+                    : null;
+            client.Subject = request.Message.Subject;
+            client.Text = request.Message.TextBody ?? string.Empty;
+            client.Html = request.Message.HtmlBody ?? string.Empty;
+            client.Priority = request.Message.Priority;
+            client.Headers = request.Message.Headers;
+            client.Attachments = attachments.Where(attachment =>
+                    !string.Equals(attachment.ContentDisposition?.Disposition, ContentDisposition.Inline, StringComparison.OrdinalIgnoreCase)).ToList();
+            client.InlineAttachments = attachments.Where(attachment =>
+                    string.Equals(attachment.ContentDisposition?.Disposition, ContentDisposition.Inline, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
         client.PendingMessageRepository = request.QueueOnFailure ? _pendingMessageRepository : null;
 
         ProviderMailSendHandlerSupport.ApplyRetrySettings(profile, (count, delay, backoff, max, jitter, always) => {

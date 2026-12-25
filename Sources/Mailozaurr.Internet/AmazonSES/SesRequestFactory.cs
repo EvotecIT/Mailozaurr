@@ -47,6 +47,32 @@ internal static class SesRequestFactory {
         return request;
     }
 
+    /// <summary>Creates a SendRawEmail body from stored MIME content.</summary>
+    internal static string CreateRawEmailBody(string mimeBase64) {
+        MimeMessage? message = null;
+        try {
+            message = MimeTransport.Parse(Convert.FromBase64String(mimeBase64));
+        } catch (FormatException) {
+            // Not readable here, so SES decides about the content and its recipients.
+        }
+        return message?.GetRecipients().Count > 0
+            ? CreateRawEmailBody(message)
+            : $"Action=SendRawEmail&RawMessage.Data={Uri.EscapeDataString(mimeBase64)}&Version=2010-12-01";
+    }
+
+    /// <summary>Creates a SendRawEmail body that names every recipient, so Bcc does not have to be in the message.</summary>
+    internal static string CreateRawEmailBody(MimeMessage message) {
+        var body = new StringBuilder("Action=SendRawEmail");
+        IReadOnlyList<string> recipients = MimeTransport.GetRecipients(message);
+        for (int index = 0; index < recipients.Count; index++) {
+            body.Append("&Destinations.member.").Append((index + 1).ToString(CultureInfo.InvariantCulture))
+                .Append('=').Append(Uri.EscapeDataString(recipients[index]));
+        }
+        return body.Append("&RawMessage.Data=")
+            .Append(Uri.EscapeDataString(Convert.ToBase64String(MimeTransport.WriteWithoutBcc(message))))
+            .Append("&Version=2010-12-01").ToString();
+    }
+
     private static byte[] GetSignatureKey(
         string key,
         string dateStamp,

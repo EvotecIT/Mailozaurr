@@ -11,6 +11,7 @@ public partial class Graph {
     /// Builds the <see cref="GraphMessageContainer"/> object that represents the email.
     /// </summary>
     public void CreateMessage() {
+        EnsureNoPreparedMessage("build a JSON message");
         CreateAttachments();
         PrepareAutoEmbeddedImages();
         if (From is null) {

@@ -21,26 +21,13 @@ public class ClientSmtpTests {
     }
     [Fact]
     public void ConvertToMailboxAddress_InvalidType_IncludesValueInException() {
-        var client = new ClientSmtp();
-        MethodInfo? method = typeof(ClientSmtp).GetMethod(
-            "ConvertToMailboxAddress",
-            BindingFlags.NonPublic | BindingFlags.Instance);
-        Assert.NotNull(method);
-        var enumerable = (IEnumerable<MailboxAddress>)method!.Invoke(client, new object[] { 42 })!;
-        using var enumerator = enumerable.GetEnumerator();
-        var ex = Assert.Throws<ArgumentException>(() => enumerator.MoveNext());
+        var ex = Assert.Throws<ArgumentException>(() => ClientSmtp.ConvertToMailboxAddress(42).ToList());
         Assert.Contains("42", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ConvertStringToMailboxAddresses_InvalidInput_Throws() {
-        var client = new ClientSmtp();
-        MethodInfo? method = typeof(ClientSmtp).GetMethod(
-            "ConvertStringToMailboxAddresses",
-            BindingFlags.NonPublic | BindingFlags.Instance);
-        Assert.NotNull(method);
-        var enumerable = (IEnumerable<MailboxAddress>)method!.Invoke(client, new object[] { "invalid@" })!;
-        var ex = Assert.Throws<FormatException>(() => enumerable.ToList());
+    public void ConvertToMailboxAddress_InvalidString_IncludesValueInException() {
+        var ex = Assert.Throws<FormatException>(() => ClientSmtp.ConvertToMailboxAddress("invalid@").ToList());
         Assert.Contains("invalid@", ex.Message, StringComparison.Ordinal);
     }
 

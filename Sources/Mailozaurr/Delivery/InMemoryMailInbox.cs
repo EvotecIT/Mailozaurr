@@ -96,7 +96,8 @@ public sealed class InMemoryMailInbox {
 
         public async Task<SendResult> SendAsync(MailProfile profile, SendMessageRequest request, CancellationToken cancellationToken = default) {
             ProviderMailSendHandlerSupport.Validate(profile, request, Kind);
-            using var message = await new DraftMimeMessageFactory().CreateAsync(profile, request.Message, cancellationToken).ConfigureAwait(false);
+            using var message = await ProviderMailSendHandlerSupport.CreateMimeMessageAsync(
+                new DraftMimeMessageFactory(), profile, request, cancellationToken).ConfigureAwait(false);
             return inbox.Submit(profile, message);
         }
     }

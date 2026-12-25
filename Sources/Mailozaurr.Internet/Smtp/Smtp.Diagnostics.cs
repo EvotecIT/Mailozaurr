@@ -12,12 +12,16 @@ public partial class Smtp {
     /// Uses the existing session without connecting, authenticating or disposing it. Restores diagnostic
     /// settings and the webhook URL on exit. Webhooks receive only the sanitized result.
     /// </remarks>
-    public async Task<SmtpResult> CreateAndSendSafelyAsync(CancellationToken cancellationToken = default) {
+    public Task<SmtpResult> CreateAndSendSafelyAsync(CancellationToken cancellationToken = default) =>
+        SendSafelyAsync(createMessage: true, cancellationToken);
+
+    /// <summary>Sends without sensitive diagnostics, building the message first unless it is already set.</summary>
+    internal async Task<SmtpResult> SendSafelyAsync(bool createMessage, CancellationToken cancellationToken) {
         using var diagnostics = new SmtpDiagnosticScope(this);
         string? webhookUrl = WebhookUrl;
         WebhookUrl = null;
         try {
-            await CreateMessageAsync(cancellationToken).ConfigureAwait(false);
+            if (createMessage) await CreateMessageAsync(cancellationToken).ConfigureAwait(false);
             SmtpResult result = await SendAsync(cancellationToken).ConfigureAwait(false);
             result.Message = string.Empty;
             result.Error = result.DeliveryUnknown ? SmtpDeliveryUnknownException.Guidance

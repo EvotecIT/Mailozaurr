@@ -15,6 +15,15 @@ public sealed partial class GraphApiClient {
         return new GraphApiClient(http, credential: credential, ownsHttpClient: true);
     }
 
+    /// <summary>Sends a message already encoded by <see cref="GraphMimeContent"/>.</summary>
+    internal async Task SendMimeAsync(string content, string userId, CancellationToken cancellationToken) {
+        ThrowIfDisposed();
+        using var request = new HttpRequestMessage(HttpMethod.Post, BuildUserSegment(userId) + "/sendMail") {
+            Content = new StringContent(content, Encoding.ASCII, GraphMimeContent.MediaType)
+        };
+        await SubmitAsync(request, "Graph send failed", cancellationToken).ConfigureAwait(false);
+    }
+
     internal async Task<HttpStatusCode> SendMimeMessageAsync(
         MimeKit.MimeMessage message, string userId, CancellationToken cancellationToken) {
         ThrowIfDisposed();

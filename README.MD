@@ -233,6 +233,49 @@ Invoke-MailStore './Archive.pst' {
 
 The scope reuses a reader for queries and closes it even when the block throws. Payload operations still reopen the source independently, and returned message views remain usable after the scope closes. An OST is an offline cache: inspect `ContentAvailability`, and expect errors if payloads are missing. The reader supports PST-compatible OST data and cannot fetch uncached content. Work from an offline source copy.
 
+## Sending an existing message
+
+`Send-EmailMessage` sends a message that already exists over any of its transports. Pipe it in, or pass it to `-Message` (an alias of `-Content`):
+
+```powershell
+$smtp = @{ Server = 'smtp.example.com'; Port = 587; SecureSocketOptions = 'StartTls'; Credential = $credential }
+
+# EML, MSG, OFT and TNEF files go to the recipients they contain
+Send-EmailMessage @smtp -Message '.\invoice.eml'
+
+# Every message in a folder, to somebody else
+Get-ChildItem '.\Outbox' -Filter *.msg | Send-EmailMessage @smtp -To 'archive@example.com'
+
+# A reply to a message on disk
+$mail = Import-MailFile '.\question.eml'
+$me = [OfficeIMO.Email.EmailAddress]::new('support@example.com', 'Support')
+[OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $me, 'It is fixed now.') | Send-EmailMessage @smtp
+```
+
+OfficeIMO `EmailDocument` objects, MimeKit `MimeMessage` objects and messages returned by the mailbox cmdlets work the same way.
+
+- **What is kept:** bodies, attachments, inline images, calendar parts, signed and encrypted content, Date and Message-ID. A message without a Message-ID or Date gets one.
+- **What is removed:** headers of an earlier delivery or draft, such as `Received`, `Return-Path`, `Resent-*` and `X-Unsent`. Bcc recipients get the message, but the others don't see them.
+- **What can be changed:** `-From`, `-To`, `-Cc`, `-Bcc`, `-ReplyTo`, `-Subject`, `-Priority`, `-Headers` and `-ListUnsubscribe`. `-To` replaces every recipient of the message; `-Cc` and `-Bcc` alone replace only their own field. Body, attachment and encryption parameters are refused.
+- **Signed or encrypted messages** accept other recipients only, so nothing changes them without notice.
+- **A received message** keeps its author in From. Many servers accept only your own address there; use `-From` to send it as yourself.
+
+| Transport | Complete message |
+| --- | --- |
+| SMTP, Gmail API, Amazon SES, Mailgun | Sent as MIME |
+| Microsoft Graph (`-Graph`, `-MgGraphRequest`) | Sent as MIME up to about 3 MB, always saved to Sent Items. Larger messages are refused |
+| JMAP (`Send-JMAPEmail -Message`) | Imported and submitted as MIME |
+| SendGrid | Converted to its JSON format. Signed, encrypted, calendar and other parts it can't express are refused with their names |
+
+A message that can't be sent complete writes an error and isn't sent; the rest of the pipeline continues. `-WhatIf`, the retry queue, failover and logging work as for other messages. The CLI has `mailozaurr send --message-file`, the MCP server `mail_send_file`, and .NET code sets `SendMessageRequest.PreparedMessage`:
+
+```csharp
+await application.Send.SendAsync(new SendMessageRequest {
+    ProfileId = "work-smtp",
+    PreparedMessage = PreparedMailFile.Load("invoice.eml")
+});
+```
+
 ## Lower-level EML, MSG, OFT, and TNEF files
 
 Mailozaurr keeps transport, mailbox access, MimeKit message composition, PGP, DKIM signing, and outbound S/MIME workflows. OfficeIMO.Email owns local EML, MSG, OFT, and TNEF artifact reading, writing, and projection, including typed Outlook items, RTF-backed bodies, embedded items, retained MAPI properties, and bounded S/MIME verification through OfficeIMO.Security.
@@ -260,7 +303,7 @@ Import-MailFile './message.eml' | Export-MailFile './message.msg'
 
 EML has no place for some Outlook metadata, so converting MSG to EML stops with an error when that metadata would be lost. Add `-AllowLoss` to write the message without it.
 
-`Export-MailFile` consumes and disposes each input message after an attempted export, including when conversion reports an error. Previewed or rejected operations such as `-WhatIf` or an existing destination without `-Force` leave the message open. Add `-KeepInputOpen` when a retained `$mail` variable must remain usable after export. Add `-Force` to replace an existing destination or `-PassThru` to return its `FileInfo`. Use `-IncludeHeaders` when merged headers are needed, `-ExcludeAttachments` for message metadata only, or `-ExcludeAttachmentContent` to retain attachment names and sizes without loading decoded bytes. EML input also exposes its native `MimeMessage`; MSG input can produce one with `$mail.ToMimeMessage()` when it needs to enter a Mailozaurr cryptography or transport workflow.
+`Export-MailFile` consumes and disposes each input message after an attempted export, including when conversion reports an error. Previewed or rejected operations such as `-WhatIf` or an existing destination without `-Force` leave the message open. Add `-KeepInputOpen` when a retained `$mail` variable must remain usable after export. Add `-Force` to replace an existing destination or `-PassThru` to return its `FileInfo`. Use `-IncludeHeaders` when merged headers are needed, `-ExcludeAttachments` for message metadata only, or `-ExcludeAttachmentContent` to retain attachment names and sizes without loading decoded bytes. EML input also exposes its native `MimeMessage`; MSG input can produce one with `$mail.ToMimeMessage()` when it needs to enter a Mailozaurr cryptography workflow. To send a file, see [Sending an existing message](#sending-an-existing-message).
 
 The direction-specific conversion commands remain available for scripts that write batches to an output folder:
 
@@ -445,7 +488,7 @@ The executable currently supports:
 
 - `profile ...` for profile creation, bootstrap, login, auth refresh, readiness checks, summaries, validation, and secret management
 - `draft ...` for saving, listing, exporting, importing, and deleting reusable drafts
-- `send ...` for sending from a stored draft, a draft file, or direct command-line fields
+- `send ...` for sending from a stored draft, a draft file, a complete message file, or direct command-line fields
 - `queue ...` for viewing and processing queued outbound messages
 - `mail ...` for folders, folder aliases, search, message retrieval, attachment export, mailbox actions, previews, and reusable action-plan batches
 - `provider ...` for Graph, Gmail, and JMAP provider-native operations
@@ -501,6 +544,7 @@ mailozaurr draft save --draft weekly-update --name "Weekly update" --profile wor
   --to team@example.com --subject "Weekly update" --text "Status attached." --json
 
 mailozaurr send --draft weekly-update --json
+mailozaurr send --profile work-smtp --message-file ./invoice.eml --json
 mailozaurr queue list --compact --json
 mailozaurr queue process --json
 ```
@@ -615,6 +659,7 @@ This will make sure the project has required libraries.
   - [x] SendGrid API
   - [x] Amazon SES API
   - [x] Office 365 Graph API
+  - [x] Existing EML, MSG, OFT and TNEF messages ([details](#sending-an-existing-message))
   - [x] PGP/MIME encryption and signature verification
   - [x] DKIM signing for SMTP, `List-Unsubscribe` headers, and SOCKS or HTTP(S) proxies ([details](#dkim-signing-unsubscribe-headers-and-proxies))
   - Optional retry logic for `Send-EmailMessage` via `-RetryCount`, `-RetryDelayMilliseconds`, `-RetryDelayBackoff` and `-RetryAlways`. Graph sends and SMTP delivery sessions stop when delivery is uncertain, even with `-RetryAlways`.
@@ -792,6 +837,7 @@ When the server offers JMAP submission, a saved JMAP profile can send as well. T
 ```powershell
 Test-MailProfile -ProfileId 'work-jmap' -Connection -Scope Send
 Send-JMAPEmail -ProfileId 'work-jmap' -To 'ops@example.com' -Subject 'Weekly report' -Text 'The report is attached.' -Attachment '.\report.pdf'
+Send-JMAPEmail -ProfileId 'work-jmap' -Message '.\invoice.eml'
 ```
 
 ### Testing mail code without a server
@@ -928,6 +974,7 @@ While I didn't spent much time creating WIKI, working on Get-Help documentation,
 
 You can also utilize Examples which should help to understand use cases. Of course it would be great having pretty help so if you can help me out feel free to submit PR's.
 - [Example-SendEmail-SignEncrypt.ps1](Examples/Example-SendEmail-SignEncrypt.ps1) - sign and encrypt an email using SMTP.
+- [Example-SendEmail-ExistingMessage.ps1](Examples/Example-SendEmail-ExistingMessage.ps1) - send EML and MSG files, and reply to a message.
 - [Example-SendEmail-Pgp.ps1](Examples/Example-SendEmail-Pgp.ps1) - send a PGP encrypted email.
 - [Example-SendEmail-OAuthGmail.ps1](Examples/Example-SendEmail-OAuthGmail.ps1) - send mail through Gmail using OAuth2.
 - [Example-SendEmail-OAuthO365.ps1](Examples/Example-SendEmail-OAuthO365.ps1) - send mail through Office 365 using OAuth2.

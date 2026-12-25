@@ -34,9 +34,9 @@ internal static partial class CliCommandModel {
 
     private static Command CreateSendCommand() => Leaf(
         "send",
-        "Send a stored draft, draft file, or inline message immediately.",
+        "Send a stored draft, draft file, complete message file, or inline message immediately.",
         optional: [
-            "draft", "file", "profile", "to", "cc", "bcc", "reply-to", "from", "subject",
+            "draft", "file", "message-file", "profile", "to", "cc", "bcc", "reply-to", "from", "subject",
             "text", "html", "attachment", "header", "identity", "queue-on-failure"
         ]);
 }

@@ -10,6 +10,11 @@ public sealed class SendMessageRequest {
     /// <summary>Draft to send or queue.</summary>
     public DraftMessage Message { get; set; } = new();
 
+    /// <summary>
+    /// Complete message to send as it is, instead of <see cref="Message"/>. The profile's default sender is used only when it has no From.
+    /// </summary>
+    public PreparedMessage? PreparedMessage { get; set; }
+
     /// <summary>Optional provider sending identity. Only JMAP profiles support it.</summary>
     public string? IdentityId { get; set; }
 

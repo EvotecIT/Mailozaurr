@@ -134,6 +134,11 @@ public static class MailFileMimeAdapter {
         try {
             ContentType contentType = ContentType.Parse(contentTypeValue!);
             using Stream stream = payload.OpenContentStream();
+            if (contentType.IsMimeType("multipart", "*") && string.IsNullOrEmpty(contentType.Boundary)) {
+                // Outlook names the type only. The boundary is in the headers at the start of the payload.
+                entity = MimeEntity.Load(stream) as Multipart;
+                return entity != null;
+            }
             entity = MimeEntity.Load(contentType, stream);
             return true;
         } catch (ParseException) {

@@ -42,6 +42,24 @@ public partial class Smtp {
         }
     }
 
+    /// <summary>Uses a complete message instead of building one from the properties of this client.</summary>
+    /// <remarks>
+    /// Connection, retry, delivery notification, DKIM and queue settings still apply.
+    /// The message can't be combined with <see cref="ListUnsubscribe"/> set on this client; use the message's overrides.
+    /// </remarks>
+    /// <param name="message">Message to send.</param>
+    /// <exception cref="MessageContentException">The message has no sender or no recipients.</exception>
+    public void UseMessage(PreparedMessage message) {
+        if (message == null) throw new ArgumentNullException(nameof(message));
+        Message = message.CreateMessage();
+        From = message.Sender;
+        To = Message.To.Mailboxes.ToList<object>();
+        Cc = Message.Cc.Mailboxes.ToList<object>();
+        Bcc = Message.Bcc.Mailboxes.ToList<object>();
+        Subject = Message.Subject ?? string.Empty;
+        ListUnsubscribe = null;
+    }
+
     /// <summary>
     /// Attempts to send all messages stored in <see cref="PendingMessageRepository"/>.
     /// </summary>

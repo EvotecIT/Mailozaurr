@@ -296,6 +296,32 @@ public sealed partial class CliRunnerTests {
         Assert.Equal("Imported subject", fixture.SendService.LastRequest.Message.Subject);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("--text")]
+    public async Task SendMessageFileKeepsTheMessageAndRefusesOtherContent(string? extra) {
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var fixture = CreateFixture();
+        var path = CreateTemporaryFilePath("message.eml");
+        File.WriteAllText(path, "From: author@example.com\r\nTo: one@example.com\r\nSubject: Report\r\n\r\nBODY-MARKER\r\n");
+        var arguments = new List<string> { "send", "--profile", "work-imap", "--message-file", path, "--to", "other@example.com", "--json" };
+        if (extra != null) arguments.AddRange(new[] { extra, "lost" });
+
+        var exitCode = await CliRunner.RunAsync(arguments.ToArray(), stdout, stderr, _ => fixture.CreateBuilder());
+
+        if (extra != null) {
+            Assert.NotEqual(0, exitCode);
+            Assert.Null(fixture.SendService.LastRequest);
+            return;
+        }
+        Assert.True(exitCode == 0, stderr.ToString());
+        var message = fixture.SendService.LastRequest!.PreparedMessage!.CreateMessage();
+        Assert.Equal("other@example.com", Assert.Single(message.GetRecipients()).Address);
+        Assert.Equal("author@example.com", message.From.ToString());
+        Assert.Contains("BODY-MARKER", message.TextBody);
+    }
+
     [Fact]
     public async Task SendUsesApplicationSendService() {
         using var stdout = new StringWriter();

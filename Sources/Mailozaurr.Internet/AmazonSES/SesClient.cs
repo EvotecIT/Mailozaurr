@@ -127,7 +127,23 @@ public class SesClient : IDisposable {
         _ownsClient = true;
     }
 
+    private MimeMessage? _preparedMessage;
+
+    /// <summary>Sends a complete message instead of building one from the properties of this client.</summary>
+    /// <param name="message">Message to send.</param>
+    /// <exception cref="MessageContentException">The message has no sender or no recipients.</exception>
+    public void UseMessage(PreparedMessage message) {
+        if (message == null) throw new ArgumentNullException(nameof(message));
+        _preparedMessage = message.CreateMessage();
+        From = message.Sender!;
+        To = _preparedMessage.To.Mailboxes.ToList<object>();
+        Cc = _preparedMessage.Cc.Mailboxes.ToList<object>();
+        Bcc = _preparedMessage.Bcc.Mailboxes.ToList<object>();
+        Subject = _preparedMessage.Subject;
+    }
+
     private MimeMessage BuildMessage() {
+        if (_preparedMessage != null) return _preparedMessage;
         Smtp smtp = new();
         smtp.From = From;
         smtp.To = To;
@@ -323,7 +339,7 @@ public class SesClient : IDisposable {
         using MemoryStream stream = new();
         await message.WriteToAsync(stream, cancellationToken);
         string raw = Convert.ToBase64String(stream.ToArray());
-        string body = $"Action=SendRawEmail&RawMessage.Data={Uri.EscapeDataString(raw)}&Version=2010-12-01";
+        string body = SesRequestFactory.CreateRawEmailBody(message);
         return await SendSesRequestAsync(body, cancellationToken, message, raw);
     }
 
@@ -345,6 +361,7 @@ public class SesClient : IDisposable {
 
     private async Task<SmtpResult> SendTemplatedEmailCoreAsync(CancellationToken cancellationToken) {
         ThrowIfDisposed();
+        if (_preparedMessage != null) throw new InvalidOperationException("A prepared message can't be combined with an SES template.");
         StringBuilder sb = new("Action=SendTemplatedEmail&Version=2010-12-01");
         if (!string.IsNullOrEmpty(TemplateName)) sb.Append("&Template=").Append(Uri.EscapeDataString(TemplateName));
         sb.Append("&Source=").Append(Uri.EscapeDataString(SentFrom));

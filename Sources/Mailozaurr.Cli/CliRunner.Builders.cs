@@ -150,6 +150,12 @@ public static partial class CliRunner {
             throw new InvalidOperationException("Options '--draft' and '--file' cannot be used together.");
         }
 
+        var messageFilePath = parseResult.GetOption("message-file");
+        if (!string.IsNullOrWhiteSpace(messageFilePath) &&
+            (!string.IsNullOrWhiteSpace(existingDraftId) || !string.IsNullOrWhiteSpace(draftFilePath))) {
+            throw new InvalidOperationException("Option '--message-file' cannot be used together with '--draft' or '--file'.");
+        }
+
         var queueOnFailure = parseResult.HasFlag("queue-on-failure");
         var identityId = parseResult.GetOption("identity");
         if (!string.IsNullOrWhiteSpace(draftFilePath)) {
@@ -168,6 +174,14 @@ public static partial class CliRunner {
 
         var profileId = RequireOption(parseResult, "profile");
         var draft = BuildDraftMessage(parseResult, profileId);
+        if (!string.IsNullOrWhiteSpace(messageFilePath)) {
+            return new SendMessageRequest {
+                ProfileId = profileId,
+                PreparedMessage = PreparedMailFile.Load(messageFilePath!, draft),
+                QueueOnFailure = queueOnFailure,
+                IdentityId = identityId
+            };
+        }
 
         return new SendMessageRequest {
             ProfileId = profileId,

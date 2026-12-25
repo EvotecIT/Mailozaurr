@@ -11,7 +11,7 @@ Sends an email through a JMAP profile.
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Send-JMAPEmail [-ProfileId] <string> [-To <string[]>] [-Cc <string[]>] [-Bcc <string[]>] [-From <string>] [-ReplyTo <string[]>] [-Subject <string>] [-Text <string>] [-HTML <string>] [-Attachment <string[]>] [-Headers <IDictionary>] [-IdentityId <string>] [-ProfileDirectory <string>] [-SecretDirectory <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Send-JMAPEmail [-ProfileId] <string> [-Message <Object>] [-To <string[]>] [-Cc <string[]>] [-Bcc <string[]>] [-From <string>] [-ReplyTo <string[]>] [-Subject <string>] [-Text <string>] [-HTML <string>] [-Attachment <string[]>] [-Headers <IDictionary>] [-IdentityId <string>] [-ProfileDirectory <string>] [-SecretDirectory <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -26,6 +26,12 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
 ### EXAMPLE 1
 ```powershell
 Send-JMAPEmail -ProfileId 'jmap-work' -To 'ops@example.com' -Subject 'Report' -Text 'Attached.' -Attachment '.\report.pdf'
+```
+
+
+### EXAMPLE 2
+```powershell
+Send-JMAPEmail -ProfileId 'jmap-work' -Message '.\approved.eml'
 ```
 
 
@@ -140,6 +146,24 @@ Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Message
+Complete message to send as it is: an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, or a MimeKit MimeMessage.
+
+From, To, Cc, Bcc, ReplyTo, Subject and Headers override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.
+
+```yaml
+Type: Object
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: True (ByValue)
 Accept wildcard characters: False
 ```
 

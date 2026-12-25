@@ -57,6 +57,24 @@ public sealed class JmapOutgoingAttachment {
     public Func<Stream>? OpenContent { get; set; }
 }
 
+/// <summary>Complete RFC 5322 message with its envelope.</summary>
+public sealed class JmapRawEmail {
+    /// <summary>Identity to submit with. When empty, the one that matches <see cref="Sender"/> is used.</summary>
+    public string? IdentityId { get; set; }
+
+    /// <summary>Envelope sender address.</summary>
+    public string Sender { get; set; } = string.Empty;
+
+    /// <summary>Envelope recipient addresses, blind copies included.</summary>
+    public IReadOnlyList<string> Recipients { get; set; } = Array.Empty<string>();
+
+    /// <summary>Message-ID of the content, returned in the result.</summary>
+    public string? MessageId { get; set; }
+
+    /// <summary>Message with CRLF line ends and without a Bcc header.</summary>
+    public byte[] Content { get; set; } = Array.Empty<byte>();
+}
+
 /// <summary>Blob stored by the JMAP server.</summary>
 public sealed class JmapBlob {
     /// <summary>Account that owns the blob.</summary>

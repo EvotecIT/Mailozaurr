@@ -82,6 +82,11 @@ public sealed partial class GraphApiClient {
         var userSegment = BuildUserSegment(userId);
         var selector = Uri.EscapeDataString(messageId.Trim());
         using var req = new HttpRequestMessage(HttpMethod.Post, userSegment + "/messages/" + selector + "/send");
+        await SubmitAsync(req, "Graph draft send failed", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends once and separates a rejected message from one that may have been accepted.</summary>
+    private async Task SubmitAsync(HttpRequestMessage req, string failureText, CancellationToken cancellationToken) {
         ApplyAuthHeader(req);
         cancellationToken.ThrowIfCancellationRequested();
         HttpResponseMessage response;
@@ -95,7 +100,7 @@ public sealed partial class GraphApiClient {
             if (response.IsSuccessStatusCode) return;
             var body = await GraphRetryHelper.ReadSendErrorContentAsync(response, _client.Timeout, cancellationToken).ConfigureAwait(false);
             var statusCode = response.StatusCode;
-            var message = $"Graph draft send failed ({(int)statusCode}).";
+            var message = $"{failureText} ({(int)statusCode}).";
             Exception? refreshError = null;
             if (statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
                 message = "Graph authentication failed.";

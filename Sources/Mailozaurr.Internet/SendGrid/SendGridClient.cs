@@ -313,6 +313,18 @@ public sealed class SendGridClient : IDisposable {
         return new SendGridAttachment(fileName, bytes, contentType, disposition, contentId);
     }
 
+    /// <summary>Sends a complete message by mapping it to the SendGrid API, which has no MIME input.</summary>
+    /// <remarks>Bodies, attachments, inline images and custom headers are mapped. SendGrid sets its own Date.</remarks>
+    /// <param name="message">Message to send.</param>
+    /// <exception cref="MessageContentException">
+    /// The message has no sender or no recipients, or has content SendGrid can't carry, such as a signature or an invitation.
+    /// </exception>
+    public void UseMessage(PreparedMessage message) {
+        if (message == null) throw new ArgumentNullException(nameof(message));
+        SendGridMessageMapper.Apply(message.CreateMessage(), this);
+        CreateMessage();
+    }
+
     /// <summary>
     /// Creates a SendGridMessage object from the properties of this SendGridClient.
     /// </summary>

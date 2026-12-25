@@ -15,11 +15,32 @@ internal static class ProviderMailSendHandlerSupport {
         if (request.NotBefore.HasValue) {
             throw new NotSupportedException($"Scheduled {expectedKind} sends are not yet supported by the application send handler.");
         }
+        if (request.PreparedMessage != null) return;
         if (!request.Message.To.Any(HasAddress) &&
             !request.Message.Cc.Any(HasAddress) &&
             !request.Message.Bcc.Any(HasAddress)) {
             throw new InvalidOperationException("At least one non-empty To, Cc, or Bcc recipient is required.");
         }
+    }
+
+    /// <summary>Creates the MIME message of the request: the prepared one, or one built from the draft.</summary>
+    public static async Task<MimeMessage> CreateMimeMessageAsync(
+        IDraftMimeMessageFactory factory, MailProfile profile, SendMessageRequest request, CancellationToken cancellationToken) =>
+        request.PreparedMessage != null
+            ? ResolvePreparedMessage(profile, request).CreateMessage()
+            : await factory.CreateAsync(profile, request.Message, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Returns the prepared message of the request, with the profile's default sender when it has none.</summary>
+    public static PreparedMessage ResolvePreparedMessage(MailProfile profile, SendMessageRequest request) {
+        var draft = request.Message;
+        if (draft.From != null || !string.IsNullOrEmpty(draft.Subject) || !string.IsNullOrEmpty(draft.TextBody) || !string.IsNullOrEmpty(draft.HtmlBody) ||
+            draft.To.Count + draft.Cc.Count + draft.Bcc.Count + draft.ReplyTo.Count + draft.Attachments.Count + draft.Headers.Count > 0) {
+            throw new ArgumentException("A request contains either a draft or a prepared message. Use the overrides of the prepared message to change it.", nameof(request));
+        }
+        var message = request.PreparedMessage!;
+        return message.Sender != null || string.IsNullOrWhiteSpace(profile.DefaultSender) && string.IsNullOrWhiteSpace(profile.DefaultMailbox)
+            ? message
+            : message.WithOverrides(new PreparedMessageOverrides { From = ToMailboxAddress(ResolveSender(profile, draft)) });
     }
 
     public static async Task<string> RequireSecretAsync(

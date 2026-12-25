@@ -13,6 +13,10 @@ namespace Mailozaurr.PowerShell;
 ///   <summary>Send a message with an attachment</summary>
 ///   <code>Send-JMAPEmail -ProfileId 'jmap-work' -To 'ops@example.com' -Subject 'Report' -Text 'Attached.' -Attachment '.\report.pdf'</code>
 /// </example>
+/// <example>
+///   <summary>Send a message file as it is</summary>
+///   <code>Send-JMAPEmail -ProfileId 'jmap-work' -Message '.\approved.eml'</code>
+/// </example>
 [Cmdlet(VerbsCommunications.Send, "JMAPEmail", SupportsShouldProcess = true)]
 [OutputType(typeof(SendResult))]
 public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
@@ -20,6 +24,13 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
     [Parameter(Mandatory = true, Position = 0)]
     [Alias("Id")]
     public string? ProfileId { get; set; }
+
+    /// <summary>
+    /// <para>Complete message to send as it is: an EML, MSG, OFT or TNEF file path, the output of Import-MailFile, an OfficeIMO EmailDocument or composed reply, or a MimeKit MimeMessage.</para>
+    /// <para>From, To, Cc, Bcc, ReplyTo, Subject and Headers override it, and -To replaces every recipient of the message. On a signed or encrypted message only the recipients can be overridden.</para>
+    /// </summary>
+    [Parameter(ValueFromPipeline = true)]
+    public object? Message { get; set; }
 
     /// <summary>Recipients, as an address or "Name &lt;address&gt;".</summary>
     [Parameter]
@@ -69,6 +80,15 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
 
     /// <inheritdoc />
     protected override async Task ProcessRecordAsync() {
+        PreparedMessage? prepared;
+        try {
+            prepared = ResolvePreparedMessage();
+        } catch (MessageContentException exception) {
+            // One message of several in the pipeline. Nothing was sent for it.
+            WriteError(new ErrorRecord(exception, "MessageNotSent", ErrorCategory.InvalidData, Message));
+            return;
+        }
+
         // Paths need the pipeline thread, so resolve them before anything is awaited.
         var files = new List<string>();
         foreach (string pattern in Attachment) {
@@ -88,6 +108,43 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
             throw new PSNotSupportedException($"Profile '{profileId}' is not a JMAP profile.");
         }
 
+        var request = new SendMessageRequest { ProfileId = profileId, PreparedMessage = prepared, IdentityId = IdentityId };
+        if (prepared == null) request.Message = CreateDraft(profileId, files);
+        string recipients = prepared == null
+            ? string.Join(", ", To.Concat(Cc).Concat(Bcc))
+            : string.Join(", ", prepared.Recipients.Select(recipient => recipient.Address));
+        if (!ShouldProcess(recipients, $"Send email with profile '{profileId}'")) return;
+        SendResult result = await Application.Send.SendAsync(request, CancelToken).ConfigureAwait(false);
+        if (result.Succeeded && result.RejectedRecipients.Count > 0) {
+            WriteWarning($"Rejected recipients: {string.Join(", ", result.RejectedRecipients)}");
+        }
+        foreach (string error in result.PostSendErrors) WriteWarning(error);
+        WriteOperationResult(result, result);
+    }
+
+    private PreparedMessage? ResolvePreparedMessage() {
+        if (!IsBound(nameof(Message))) return null;
+        if (IsBound(nameof(Text)) || IsBound(nameof(HTML)) || IsBound(nameof(Attachment))) {
+            throw new PSArgumentException("-Text, -HTML and -Attachment can't be used with a complete message, which is sent as it is. Change the message first.");
+        }
+        if (!PowerShellPreparedMessage.IsCompleteMessage(Message)) {
+            throw new MessageContentException("-Message needs a complete message: a message file path, a loaded mail file, an EmailDocument or a MimeMessage.");
+        }
+        MimeKit.MailboxAddress[]? Addresses(string name, string[] values) => IsBound(name) ? PowerShellPreparedMessage.ToMailboxes(values) : null;
+        return PowerShellPreparedMessage.Resolve(SessionState, Message!).WithOverrides(new PreparedMessageOverrides {
+            From = string.IsNullOrWhiteSpace(From) ? null : PowerShellPreparedMessage.ToMailboxes(new object[] { From! }).Single(),
+            To = Addresses(nameof(To), To),
+            Cc = Addresses(nameof(Cc), Cc),
+            Bcc = Addresses(nameof(Bcc), Bcc),
+            ReplyTo = Addresses(nameof(ReplyTo), ReplyTo),
+            Subject = IsBound(nameof(Subject)) ? Subject ?? string.Empty : null,
+            Headers = Headers?.Cast<DictionaryEntry>().ToDictionary(header => header.Key.ToString()!, header => header.Value?.ToString() ?? string.Empty)
+        });
+    }
+
+    private bool IsBound(string parameterName) => MyInvocation.BoundParameters.ContainsKey(parameterName);
+
+    private DraftMessage CreateDraft(string profileId, IEnumerable<string> files) {
         var message = new DraftMessage {
             ProfileId = profileId,
             From = string.IsNullOrWhiteSpace(From) ? null : ToRecipient(From!),
@@ -103,15 +160,7 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
         if (Headers != null) {
             foreach (DictionaryEntry header in Headers) message.Headers[header.Key.ToString()!] = header.Value?.ToString() ?? string.Empty;
         }
-
-        if (!ShouldProcess(string.Join(", ", To.Concat(Cc).Concat(Bcc)), $"Send email with profile '{profileId}'")) return;
-        SendResult result = await Application.Send.SendAsync(
-            new SendMessageRequest { ProfileId = profileId, Message = message, IdentityId = IdentityId }, CancelToken).ConfigureAwait(false);
-        if (result.Succeeded && result.RejectedRecipients.Count > 0) {
-            WriteWarning($"Rejected recipients: {string.Join(", ", result.RejectedRecipients)}");
-        }
-        foreach (string error in result.PostSendErrors) WriteWarning(error);
-        WriteOperationResult(result, result);
+        return message;
     }
 
     private static MessageRecipient ToRecipient(string value) {

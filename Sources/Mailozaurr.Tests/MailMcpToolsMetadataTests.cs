@@ -200,6 +200,7 @@ public sealed class MailMcpToolsMetadataTests {
             nameof(MailMcpTools.mail_profile_gmail_login),
             nameof(MailMcpTools.mail_profile_refresh_auth),
             nameof(MailMcpTools.mail_send),
+            nameof(MailMcpTools.mail_send_file),
             nameof(MailMcpTools.mail_action_batch_store_append_plan),
             nameof(MailMcpTools.mail_graph_rule_create),
             nameof(MailMcpTools.mail_graph_rule_delete),

@@ -19,10 +19,32 @@ public sealed class JmapMailSendHandler : IMailSendHandler {
         if (request.QueueOnFailure) {
             throw new NotSupportedException("JMAP sends can't be queued after a failure.");
         }
+        if (request.PreparedMessage != null) {
+            var raw = CreateRawEmail(profile, request);
+            using var rawSession = await _sessionFactory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
+            return ToResult(profile, await rawSession.Client.SendRawEmailAsync(raw, rawSession.AccountId, cancellationToken).ConfigureAwait(false));
+        }
         var email = CreateEmail(profile, request);
         using var session = await _sessionFactory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
         return ToResult(profile, await session.Client.SendEmailAsync(email, session.AccountId, cancellationToken).ConfigureAwait(false));
     }
+
+    private static JmapRawEmail CreateRawEmail(MailProfile profile, SendMessageRequest request) {
+        var prepared = ProviderMailSendHandlerSupport.ResolvePreparedMessage(profile, request);
+        var message = prepared.CreateMessage();
+        return new JmapRawEmail {
+            IdentityId = ResolveIdentityId(profile, request),
+            Sender = prepared.Sender!.GetAddress(idnEncode: true),
+            Recipients = MimeTransport.GetRecipients(message),
+            MessageId = message.MessageId,
+            Content = MimeTransport.WriteWithoutBcc(message)
+        };
+    }
+
+    private static string? ResolveIdentityId(MailProfile profile, SendMessageRequest request) =>
+        string.IsNullOrWhiteSpace(request.IdentityId)
+            ? ProviderMailSendHandlerSupport.GetSetting(profile, MailProfileSettingsKeys.JmapIdentityId)
+            : request.IdentityId!.Trim();
 
     private static JmapOutgoingEmail CreateEmail(MailProfile profile, SendMessageRequest request) {
         var draft = request.Message;
@@ -33,9 +55,7 @@ public sealed class JmapMailSendHandler : IMailSendHandler {
             if (!string.IsNullOrWhiteSpace(header.Key) && !string.IsNullOrWhiteSpace(header.Value)) headers[header.Key.Trim()] = header.Value.Trim();
         }
         return new JmapOutgoingEmail {
-            IdentityId = string.IsNullOrWhiteSpace(request.IdentityId)
-                ? ProviderMailSendHandlerSupport.GetSetting(profile, MailProfileSettingsKeys.JmapIdentityId)
-                : request.IdentityId!.Trim(),
+            IdentityId = ResolveIdentityId(profile, request),
             From = ResolveSender(profile, draft),
             To = Addresses(draft.To),
             Cc = Addresses(draft.Cc),

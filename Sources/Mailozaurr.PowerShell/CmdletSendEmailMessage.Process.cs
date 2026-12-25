@@ -62,16 +62,30 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// Process the record.
     /// </summary>
     protected override void ProcessRecord() {
-        ApplyContent();
+        try {
+            ProcessMessage();
+        } catch (MessageContentException exception) {
+            // One message of several in the pipeline. Nothing was sent for it.
+            WriteError(new ErrorRecord(exception, "MessageNotSent", ErrorCategory.InvalidData, Content));
+        }
+    }
+
+    private void ProcessMessage() {
+        _prepared = ResolvePreparedMessage();
+        if (_prepared == null) {
+            if (From == null) throw new PSArgumentException("-From is required, unless -Content is a complete message with a From address.");
+            ApplyContent();
+        }
         ResolveFilePaths();
         Attachment = FilterExistingPaths(Attachment, nameof(Attachment));
         InlineAttachment = FilterExistingPaths(InlineAttachment, nameof(InlineAttachment));
-        var (fromEmailRaw, fromNameRaw) = Helpers.GetEmailAndName(From);
+        var (fromEmailRaw, fromNameRaw) = Helpers.GetEmailAndName(_prepared == null ? From : null);
         string fromEmail = fromEmailRaw ?? string.Empty;
         string fromName = fromNameRaw ?? string.Empty;
 
         try {
             ResolveDeliveryOptions();
+            if (_prepared != null) _prepared = _prepared.WithOverrides(CreateOverrides());
             if (SendGrid || EmailProvider == EmailProvider.SendGrid) {
                 ProcessSendGrid(fromEmail, fromName);
             } else if (EmailProvider == EmailProvider.Mailgun) {
@@ -125,7 +139,8 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         sendGrid.JitterMilliseconds = JitterMilliseconds;
         NetworkCredential networkCredential = new NetworkCredential(Credential.UserName, Credential.Password);
         sendGrid.Credentials = networkCredential;
-        sendGrid.CreateMessage();
+        if (_prepared != null) sendGrid.UseMessage(_prepared);
+        else sendGrid.CreateMessage();
         sendGrid.DryRun = !ShouldProcess(sendGrid.SentTo, "Sending email message via SendGrid");
         var result = sendGrid.SendEmailAsync().GetAwaiter().GetResult();
         LogEmitter.EmitLogs(logCollector, this);
@@ -161,6 +176,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         mailgun.JitterMilliseconds = JitterMilliseconds;
         NetworkCredential networkCredential = new NetworkCredential(Credential.UserName, Credential.Password);
         mailgun.Credentials = networkCredential;
+        if (_prepared != null) mailgun.UseMessage(_prepared);
         mailgun.DryRun = !ShouldProcess(mailgun.SentTo, "Sending email message via Mailgun");
         var result = mailgun.SendEmailAsync().GetAwaiter().GetResult();
         LogEmitter.EmitLogs(logCollector, this);
@@ -200,6 +216,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         }
         NetworkCredential networkCredential = new NetworkCredential(Credential.UserName, Credential.Password);
         ses.Credentials = networkCredential;
+        if (_prepared != null) ses.UseMessage(_prepared);
         ses.DryRun = !ShouldProcess(ses.SentTo, "Sending email message via SES");
         var result = ses.SendEmailAsync().GetAwaiter().GetResult();
         LogEmitter.EmitLogs(logCollector, this);
@@ -222,7 +239,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         smtp.InlineAttachments = AttachmentInputConverter.Convert(InlineAttachment);
         smtp.Priority = Priority;
         if (CreateProviderHeaders() is { } headers) smtp.Headers = headers;
-        smtp.CreateMessage(CancellationToken.None);
+        ComposeMessage(smtp);
 
         if (Credential == null) {
             throw new InvalidOperationException("Credential is required for Gmail processing.");
@@ -321,7 +338,8 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
 
             graph.WithSendPolicy(p);
         }
-        graph.CreateAttachments();
+        if (_prepared != null) graph.UseMessage(_prepared);
+        else graph.CreateAttachments();
         long graphSize = graph.RawAttachmentSizeBytes;
         if (graphSize > GraphAttachmentLimitBytes) {
             WriteError(new ErrorRecord(
@@ -414,7 +432,8 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         ApplyGraphBody(graph);
         graph.Attachments = MergeGraphAttachments(Attachment, InlineAttachment);
         if (CreateProviderHeaders() is { } headers) graph.Headers = headers;
-        graph.CreateAttachments();
+        if (_prepared != null) graph.UseMessage(_prepared);
+        else graph.CreateAttachments();
         long size = graph.RawAttachmentSizeBytes;
         if (size > GraphAttachmentLimitBytes) {
             WriteError(new ErrorRecord(
@@ -427,12 +446,17 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         }
         // Finalize serialized routing before choosing simple send versus draft.
         // CreateMessage may move file attachments out of an oversized complete request.
-        graph.CreateMessage();
+        if (_prepared == null) graph.CreateMessage();
         if (!ShouldProcess(graph.SentTo, "Sending email message via Graph (MgGraphRequest)")) {
             LoggingMessages.Logger.WriteVerbose("Send-EmailMessage - Skipping authentication");
             if (!Suppress) {
                 WriteObject(new SmtpResult(false, EmailAction.Send, graph.SentTo, graph.SentFrom, "GraphAPI", 0, graph.Stopwatch.Elapsed, "", "Email not sent (WhatIf)"));
             }
+            LogEmitter.EmitLogs(graph.LogCollector, this);
+            return;
+        }
+        if (_prepared != null) {
+            InvokeMgGraphRequest($"v1.0/users/{graph.SentFrom}/sendMail", EmailAction.Send, graph.PreparedMimeContent!, graph.SentFrom, graph.SentTo, graph.Stopwatch.Elapsed, "text/plain");
             LogEmitter.EmitLogs(graph.LogCollector, this);
             return;
         }
@@ -484,16 +508,18 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// </summary>
     /// <param name="uri"></param>
     /// <param name="action"></param>
-    /// <param name="jsonBody"></param>
+    /// <param name="body"></param>
     /// <param name="sentFrom"></param>
     /// <param name="sentTo"></param>
     /// <param name="elapsed"></param>
-    private void InvokeMgGraphRequest(string uri, EmailAction action, string jsonBody, string sentFrom, string sentTo, TimeSpan elapsed) {
+    /// <param name="contentType"></param>
+    private void InvokeMgGraphRequest(string uri, EmailAction action, string body, string sentFrom, string sentTo, TimeSpan elapsed,
+        string contentType = "application/json; charset=UTF-8") {
         var parameters = new Hashtable {
             { "Method", "POST" },
             { "Uri", uri },
-            { "ContentType", "application/json; charset=UTF-8"},
-            { "Body", jsonBody }
+            { "ContentType", contentType },
+            { "Body", body }
         };
 
         using (var powerShell = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace)) {

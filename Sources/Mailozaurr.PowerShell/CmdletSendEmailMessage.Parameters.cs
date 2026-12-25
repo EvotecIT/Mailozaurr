@@ -56,16 +56,16 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     public int Port { get; set; } = 587;
 
     /// <summary>
-    /// <para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys.</para>
+    /// <para>Specifies the sender's email address. Can be a string or a hashtable with Name and Email keys. Required unless -Content is a complete message with a From address.</para>
     /// </summary>
-    [Parameter(Mandatory = true, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = true, ParameterSetName = "SecureString")]
-    [Parameter(Mandatory = true, ParameterSetName = "oAuth")]
-    [Parameter(Mandatory = true, ParameterSetName = "Graph")]
-    [Parameter(Mandatory = true, ParameterSetName = "MgGraphRequest")]
-    [Parameter(Mandatory = true, ParameterSetName = "Compatibility")]
-    [Parameter(Mandatory = true, ParameterSetName = "SendGrid")]
-    [Parameter(Mandatory = true, ParameterSetName = "EmailProviders")]
+    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
+    [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
+    [Parameter(Mandatory = false, ParameterSetName = "oAuth")]
+    [Parameter(Mandatory = false, ParameterSetName = "Graph")]
+    [Parameter(Mandatory = false, ParameterSetName = "MgGraphRequest")]
+    [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
+    [Parameter(Mandatory = false, ParameterSetName = "SendGrid")]
+    [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
     [ValidateNotNullOrEmpty]
     public object? From { get; set; }
 
@@ -146,7 +146,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "MgGraphRequest")]
     [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
     [Alias("Importance")]
-    public MessagePriority Priority { get; set; }
+    public MessagePriority Priority { get; set; } = MessagePriority.Normal;
 
     /// <summary>
     /// <para>Specifies the encoding for the email message. Recommended to leave as default.</para>
