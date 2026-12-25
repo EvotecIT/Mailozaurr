@@ -59,7 +59,7 @@ public sealed class GmailMailSendHandler : IMailSendHandler {
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
         } catch (Exception ex) when (queueEnabled && !string.IsNullOrWhiteSpace(message.MessageId)) {
-            var queued = await _pendingMessageRepository!.GetByMessageIdAsync(message.MessageId!, cancellationToken).ConfigureAwait(false);
+            var queued = await _pendingMessageRepository!.GetByMessageIdAsync(PreparedMessage.GetQueueId(message)!, cancellationToken).ConfigureAwait(false);
             if (queued != null) {
                 return new SendResult {
                     Succeeded = true,

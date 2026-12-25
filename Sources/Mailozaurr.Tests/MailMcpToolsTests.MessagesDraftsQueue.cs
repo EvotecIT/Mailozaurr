@@ -362,6 +362,12 @@ public sealed partial class MailMcpToolsTests {
             File.WriteAllText(path, "From: author@example.com\r\nTo: one@example.com\r\nSubject: Report\r\n\r\nBODY-MARKER\r\n");
             Assert.True((await fixture.Tools.mail_send_file("gmail-work", path)).Succeeded);
             Assert.Contains("BODY-MARKER", fixture.SendService.LastRequest!.PreparedMessage!.CreateMessage().TextBody);
+
+            File.WriteAllText(path, "From: author@example.com\r\nTo: one@example.com\r\nBcc: hidden@example.com\r\nSubject: Report\r\n\r\nBody\r\n");
+            await fixture.Tools.mail_send_file("gmail-work", path);
+            Assert.Equal(2, fixture.SendService.LastRequest!.PreparedMessage!.Recipients.Count);
+            await fixture.Tools.mail_send_file("gmail-work", path, bcc: Array.Empty<string>());
+            Assert.Equal("one@example.com", Assert.Single(fixture.SendService.LastRequest!.PreparedMessage!.Recipients).Address);
         } finally {
             File.Delete(path);
         }

@@ -169,6 +169,34 @@ public sealed class SmtpPendingMessageTests {
     }
 
     [Fact]
+    public async Task PreparedMessageIsQueuedOnceForEachSubmission() {
+        var repo = new InMemoryPendingRepository();
+        var message = new MimeMessage { MessageId = "same@example.test", Subject = "test", Body = new TextPart("plain") { Text = "body" } };
+        message.From.Add(MailboxAddress.Parse("a@example.test"));
+        var prepared = PreparedMessage.FromMimeMessage(message);
+        async Task<SmtpResult> SendAsync(string recipient, ClientSmtp client, int times = 1) {
+            var smtp = new Smtp { PendingMessageRepository = repo, RetryCount = 0 };
+            SetClient(smtp, client);
+            smtp.UseMessage(prepared.WithOverrides(new PreparedMessageOverrides { To = new[] { MailboxAddress.Parse(recipient) } }));
+            SmtpResult result;
+            do result = await smtp.SendAsync(); while (--times > 0);
+            return result;
+        }
+
+        var first = await SendAsync("one@example.test", new FailClient(), times: 2);
+        var second = await SendAsync("two@example.test", new FailClient());
+        var delivered = await SendAsync("three@example.test", new SuccessClient());
+
+        Assert.True(first.Queued && second.Queued && delivered.Status);
+        Assert.Equal(new[] { first.MessageId, second.MessageId }, repo.Saved.Select(record => record.MessageId));
+        Assert.Equal(new[] { "one@example.test", "two@example.test" }, repo.Saved.Select(record =>
+            MimeMessage.Load(new MemoryStream(Convert.FromBase64String(record.MimeMessage))).To.Mailboxes.Single().Address));
+        // The delivered message does not take the queued ones with it.
+        Assert.DoesNotContain(repo.Removed, id => id == first.MessageId || id == second.MessageId);
+        Assert.Equal("same@example.test", delivered.MessageId);
+    }
+
+    [Fact]
     public async Task SuccessfulSendRemovesQueuedMessage() {
         var repo = new InMemoryPendingRepository();
         var smtp = new Smtp { PendingMessageRepository = repo };

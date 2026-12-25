@@ -283,6 +283,24 @@ public sealed class PowerShellSmtpDeliveryTests {
     }
 
     [Fact]
+    public async Task Command_KeepsTheGivenSubjectForEveryMessageOfThePipeline() {
+        await using var smtp = new LoopbackSmtpServer();
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".eml");
+        File.WriteAllText(path, "Subject: Original\r\n\r\ntext\r\n");
+        try {
+            RunCommand($$"""
+                '{{Quote(path)}}', [pscustomobject] @{ Subject = 'Rendered'; Html = '<p>text</p>' } |
+                    Send-EmailMessage -Server 127.0.0.1 -Port {{smtp.Port}} -SecureSocketOptions None -From from@example.test -To to@example.test -Subject 'Given' -ErrorAction Stop | Out-Null
+                Write-Output 'COMMAND_PROOF_PASSED'
+                """);
+        } finally {
+            File.Delete(path);
+        }
+
+        Assert.Equal(new[] { "Given", "Given" }, smtp.Messages.Select(sent => MimeKit.MimeMessage.Load(new MemoryStream(sent)).Subject));
+    }
+
+    [Fact]
     public async Task Command_RefusesContentItWouldLoseAndSendsTheRestOfThePipeline() {
         await using var smtp = new LoopbackSmtpServer();
         RunWithMailFiles($$"""
@@ -298,6 +316,10 @@ public sealed class PowerShellSmtpDeliveryTests {
             if ($results.Count -ne 1 -or -not $results[0].Status) { throw 'The complete message was not sent' }
             $null | Send-EmailMessage @smtp -ErrorAction SilentlyContinue -ErrorVariable failures
             if ($failures.Count -ne 1) { throw 'An empty variable was accepted as content' }
+            [pscustomobject] @{ Text = 'summary'; BodyHtml = '<p>full</p>' } | Send-EmailMessage @smtp -Attachment 'report.pdf' -ErrorAction SilentlyContinue -ErrorVariable failures
+            if (@($failures | Where-Object FullyQualifiedErrorId -like 'MessageNotSent*').Count -ne 1) { throw 'A body next to an attachment was lost' }
+            [pscustomobject] @{ Text = 'summary'; LinkedResources = @('logo') } | Send-EmailMessage @smtp -HTML '<img src="cid:logo">' -ErrorAction SilentlyContinue -ErrorVariable failures
+            if (@($failures | Where-Object FullyQualifiedErrorId -like 'MessageNotSent*').Count -ne 1) { throw 'The resources of the body were lost' }
             try { Send-EmailMessage @smtp -Message 'mail.eml' -Text 'added' -ErrorAction Stop; throw 'not refused' } catch { if ("$_" -notlike '*-Text*') { throw } }
             Write-Output 'COMMAND_PROOF_PASSED'
             """);

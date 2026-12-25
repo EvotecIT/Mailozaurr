@@ -176,7 +176,7 @@ public sealed partial class GmailApiClient : IDisposable {
 
         var now = DateTimeOffset.UtcNow;
         var record = new PendingMessageRecord {
-            MessageId = message.MessageId!,
+            MessageId = PreparedMessage.GetQueueId(message)!,
             MimeMessage = Convert.ToBase64String(stream.ToArray()),
             Timestamp = now,
             NextAttemptAt = now,

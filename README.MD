@@ -249,7 +249,11 @@ Get-ChildItem '.\Outbox' -Filter *.msg | Send-EmailMessage @smtp -To 'archive@ex
 # A reply to a message on disk
 $mail = Import-MailFile '.\question.eml'
 $me = [OfficeIMO.Email.EmailAddress]::new('support@example.com', 'Support')
-[OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $me, 'It is fixed now.') | Send-EmailMessage @smtp
+try {
+    [OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $me, 'It is fixed now.') | Send-EmailMessage @smtp
+} finally {
+    $mail.Dispose()
+}
 ```
 
 OfficeIMO `EmailDocument` objects, MimeKit `MimeMessage` objects and messages returned by the mailbox cmdlets work the same way.
@@ -265,7 +269,7 @@ OfficeIMO `EmailDocument` objects, MimeKit `MimeMessage` objects and messages re
 | SMTP, Gmail API, Amazon SES, Mailgun | Sent as MIME |
 | Microsoft Graph (`-Graph`, `-MgGraphRequest`) | Sent as MIME up to about 3 MB, always saved to Sent Items. Larger messages are refused |
 | JMAP (`Send-JMAPEmail -Message`) | Imported and submitted as MIME |
-| SendGrid | Converted to its JSON format. Signed, encrypted, calendar and other parts it can't express are refused with their names |
+| SendGrid | Converted to its JSON format. Signed, encrypted, calendar and other parts it can't express are refused with their names, and so are text attachments that need their charset |
 
 A message that can't be sent complete writes an error and isn't sent; the rest of the pipeline continues. `-WhatIf`, the retry queue, failover and logging work as for other messages. The CLI has `mailozaurr send --message-file`, the MCP server `mail_send_file`, and .NET code sets `SendMessageRequest.PreparedMessage`:
 

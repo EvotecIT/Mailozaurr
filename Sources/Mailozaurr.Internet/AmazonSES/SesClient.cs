@@ -206,7 +206,7 @@ public class SesClient : IDisposable {
                 base64 = Convert.ToBase64String(stream.ToArray());
             }
 
-            messageId = message.MessageId!;
+            messageId = PreparedMessage.GetQueueId(message)!;
         } else {
             if (string.IsNullOrEmpty(base64)) {
                 return null;

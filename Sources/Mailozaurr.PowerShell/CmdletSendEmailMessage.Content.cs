@@ -65,8 +65,8 @@ public sealed partial class CmdletSendEmailMessage {
             return existing;
         }
 
-        bool hasOwnBody = new[] { nameof(HTML), nameof(Text), nameof(Attachment), nameof(InlineAttachment) }.Any(IsBound);
-        var content = RenderedContentReader.Read(adapted, ReadContentProperty, hasOwnBody, adapted.BaseObject.GetType().FullName);
+        var content = RenderedContentReader.Read(adapted, ReadContentProperty, replacesBody: IsBound(nameof(HTML)) || IsBound(nameof(Text)),
+            addsAttachments: IsBound(nameof(Attachment)) || IsBound(nameof(InlineAttachment)), adapted.BaseObject.GetType().FullName);
         foreach (string name in new[] { "To", "Cc", "Bcc" }) {
             if (ReadContentProperty(adapted, name, out var recipients) && !IsBound(name) &&
                 recipients is not null and not string { Length: 0 } and not ICollection { Count: 0 }) {

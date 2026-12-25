@@ -25,15 +25,17 @@ internal static class ProviderMailSendHandlerSupport {
 
     /// <summary>Creates the MIME message of the request: the prepared one, or one built from the draft.</summary>
     public static async Task<MimeMessage> CreateMimeMessageAsync(
-        IDraftMimeMessageFactory factory, MailProfile profile, SendMessageRequest request, CancellationToken cancellationToken) =>
-        request.PreparedMessage != null
+        IDraftMimeMessageFactory factory, MailProfile profile, SendMessageRequest request, CancellationToken cancellationToken) {
+        cancellationToken.ThrowIfCancellationRequested();
+        return request.PreparedMessage != null
             ? ResolvePreparedMessage(profile, request).CreateMessage()
             : await factory.CreateAsync(profile, request.Message, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Returns the prepared message of the request, with the profile's default sender when it has none.</summary>
     public static PreparedMessage ResolvePreparedMessage(MailProfile profile, SendMessageRequest request) {
         var draft = request.Message;
-        if (draft.From != null || !string.IsNullOrEmpty(draft.Subject) || !string.IsNullOrEmpty(draft.TextBody) || !string.IsNullOrEmpty(draft.HtmlBody) ||
+        if (draft.From != null || draft.Priority != MessagePriority.Normal || !string.IsNullOrEmpty(draft.Subject) || !string.IsNullOrEmpty(draft.TextBody) || !string.IsNullOrEmpty(draft.HtmlBody) ||
             draft.To.Count + draft.Cc.Count + draft.Bcc.Count + draft.ReplyTo.Count + draft.Attachments.Count + draft.Headers.Count > 0) {
             throw new ArgumentException("A request contains either a draft or a prepared message. Use the overrides of the prepared message to change it.", nameof(request));
         }

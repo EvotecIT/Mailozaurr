@@ -3,7 +3,7 @@ namespace Mailozaurr;
 public partial class Smtp {
     private async Task<SmtpResult> CompleteAcceptedSendAsync(SmtpResult result, CancellationToken cancellationToken) {
         await RecordPostSendErrorAsync(result, "Sent-log persistence", () => SaveSentMessageAsync(result.MessageId!, CancellationToken.None)).ConfigureAwait(false);
-        await RecordPostSendErrorAsync(result, "Queue acknowledgement", () => RemoveAcceptedPendingMessageAsync(result.MessageId!)).ConfigureAwait(false);
+        await RecordPostSendErrorAsync(result, "Queue acknowledgement", () => RemoveAcceptedPendingMessageAsync(PreparedMessage.GetQueueId(Message)!)).ConfigureAwait(false);
         await RecordPostSendErrorAsync(result, "Webhook notification", () => Helpers.PostWebhookAsync(WebhookUrl, result,
             MailozaurrJsonContext.Default.SmtpResult, cancellationToken, throwOnFailure: true)).ConfigureAwait(false);
         return result;

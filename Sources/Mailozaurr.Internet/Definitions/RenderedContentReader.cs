@@ -16,16 +16,17 @@ internal static class RenderedContentReader {
 
     // Common names for content that is not mapped. An object that fills one must not be sent without it.
     private static readonly string[] UnmappedNames = {
-        "Body", "BodyHtml", "BodyText", "BodyRtf", "Rtf", "RtfBody", "HtmlContent", "TextContent", "Content",
-        "AlternateViews", "LinkedResources"
+        "Body", "BodyHtml", "BodyText", "BodyRtf", "Rtf", "RtfBody", "HtmlContent", "TextContent", "Content"
     };
+    private static readonly string[] UnmappedResources = { "AlternateViews", "LinkedResources" };
 
     /// <summary>Reads the content of <paramref name="source"/>.</summary>
     /// <param name="source">Object to read.</param>
     /// <param name="read">Property access for this kind of object.</param>
-    /// <param name="hasOwnBody">Whether the caller replaces the body, so the one of the object isn't needed.</param>
+    /// <param name="replacesBody">Whether the caller replaces the body, so the one of the object isn't needed.</param>
+    /// <param name="addsAttachments">Whether the caller adds attachments, so the message needs no body.</param>
     /// <param name="typeName">Name of the source type for messages, when <paramref name="source"/> is wrapped.</param>
-    internal static EmailMessageContent Read(object source, PropertyReader read, bool hasOwnBody = false, string? typeName = null) {
+    internal static EmailMessageContent Read(object source, PropertyReader read, bool replacesBody = false, bool addsAttachments = false, string? typeName = null) {
         typeName ??= source.GetType().FullName;
         bool hasBodyProperty = HtmlNames.Concat(TextNames).Any(name => read(source, name, out _));
         if (!hasBodyProperty && !OtherNames.Any(name => read(source, name, out _))) {
@@ -37,8 +38,8 @@ internal static class RenderedContentReader {
             HtmlBody = ReadString(source, read, HtmlNames),
             TextBody = ReadString(source, read, TextNames)
         };
-        foreach (string name in UnmappedNames) {
-            if (hasOwnBody || !read(source, name, out object? value) || !HasContent(value)) continue;
+        foreach (string name in replacesBody ? UnmappedResources : UnmappedNames.Concat(UnmappedResources)) {
+            if (!read(source, name, out object? value) || !HasContent(value)) continue;
             // A second name for a body that is mapped already loses nothing.
             if (value is string text && (text == result.HtmlBody || text == result.TextBody)) continue;
             throw new MessageContentException($"Type '{typeName}' has content in '{name}', which would not be sent. {BodyHint}");
@@ -52,7 +53,7 @@ internal static class RenderedContentReader {
         }
         if (read(source, "Headers", out object? headers)) AddHeaders(headers, result.Headers, read);
 
-        if (!hasBodyProperty && !hasOwnBody && result.Attachments.Count == 0 && result.InlineAttachments.Count == 0) {
+        if (!hasBodyProperty && !replacesBody && !addsAttachments && result.Attachments.Count == 0 && result.InlineAttachments.Count == 0) {
             throw new MessageContentException($"Type '{typeName}' has no body that can be sent. {BodyHint}");
         }
         return result;
@@ -78,7 +79,8 @@ internal static class RenderedContentReader {
     }
 
     private static void AddResources(object? resources, IList<AttachmentDescriptor> destination, PropertyReader read, bool inline) {
-        if (!HasContent(resources)) return;
+        // Not HasContent: it would use up a sequence that can be read only once.
+        if (resources is null || resources is string text && string.IsNullOrWhiteSpace(text)) return;
         bool single = resources is AttachmentDescriptor or string or not IEnumerable || DataNames.Any(name => read(resources!, name, out _));
         foreach (object? resource in single ? new[] { resources } : ((IEnumerable)resources!).Cast<object?>()) {
             if (resource != null) destination.Add(CreateResource(resource, read, inline));
@@ -120,7 +122,7 @@ internal static class RenderedContentReader {
     };
 
     private static void AddHeaders(object? headers, IDictionary<string, string> destination, PropertyReader read) {
-        if (!HasContent(headers)) return;
+        if (headers is null || headers is string text && string.IsNullOrWhiteSpace(text)) return;
         switch (headers) {
             case IDictionary dictionary:
                 foreach (DictionaryEntry entry in dictionary) AddHeader(entry.Key, entry.Value, destination);

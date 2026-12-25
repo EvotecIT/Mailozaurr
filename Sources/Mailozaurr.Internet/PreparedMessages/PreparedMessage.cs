@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace Mailozaurr;
@@ -15,6 +16,9 @@ public sealed class PreparedMessage {
         @"\A(?:Return-Path|Received|Received-SPF|Delivered-To|X-Original-To|X-Envelope-To|Envelope-To|Authentication-Results|" +
         @"ARC-.+|Resent-.+|X-MS-Exchange-Organization-.+|X-Unsent|X-Mozilla-(?:Status2?|Keys|Draft-Info))\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // One message can be queued for several recipients in turn, so its Message-ID does not identify a submission.
+    private static readonly ConditionalWeakTable<MimeMessage, string> QueueIds = new();
 
     private readonly MimeMessage _message;
 
@@ -37,12 +41,18 @@ public sealed class PreparedMessage {
 
     /// <summary>Uses a copy of a MIME message.</summary>
     /// <param name="message">Message to send. It is not modified.</param>
-    /// <exception cref="MessageContentException">The message has headers only.</exception>
+    /// <exception cref="MessageContentException">The message has headers only, or its content can't be read.</exception>
     public static PreparedMessage FromMimeMessage(MimeMessage message) {
         if (message == null) throw new ArgumentNullException(nameof(message));
         // A mailbox search can return messages with headers only. A loaded message always has a body, even an empty one.
         if (message.Body == null) throw new MessageContentException("Only the headers of the message are loaded, so its content would be lost. Load the complete message.");
-        return Prepare(MimeTransport.Copy(message));
+        MimeMessage copy;
+        try {
+            copy = MimeTransport.Copy(message);
+        } catch (Exception exception) when (exception is IOException or ObjectDisposedException or NotSupportedException) {
+            throw new MessageContentException($"The content of the message can't be read: {exception.Message}", exception);
+        }
+        return Prepare(copy);
     }
 
     /// <summary>Returns a copy with some headers replaced. The body stays the same.</summary>
@@ -68,8 +78,13 @@ public sealed class PreparedMessage {
     public MimeMessage CreateMessage() {
         if (Sender == null) throw new MessageContentException("The message has no From address. Specify the sender.");
         if (Recipients.Count == 0) throw new MessageContentException("The message has no To, Cc or Bcc recipients. Specify at least one.");
-        return MimeTransport.Copy(_message);
+        MimeMessage message = MimeTransport.Copy(_message);
+        QueueIds.Add(message, $"{message.MessageId}#{Guid.NewGuid():N}");
+        return message;
     }
+
+    /// <summary>Identifies a queued message: its Message-ID, or an own value for each submission of a prepared message.</summary>
+    internal static string? GetQueueId(MimeMessage message) => QueueIds.TryGetValue(message, out string? id) ? id : message.MessageId;
 
     private static PreparedMessage Prepare(MimeMessage message) {
         RemoveHeaders(message, header => DeliveryHeader.IsMatch(header.Field));

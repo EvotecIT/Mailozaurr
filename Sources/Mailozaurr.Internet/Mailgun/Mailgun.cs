@@ -350,7 +350,7 @@ public class MailgunClient : IDisposable {
 
         var messageId = string.IsNullOrEmpty(message.MessageId)
             ? MimeKit.Utils.MimeUtils.GenerateMessageId(domain)
-            : message.MessageId!;
+            : PreparedMessage.GetQueueId(message)!;
 
         using var stream = new MemoryStream();
         await message.WriteToAsync(stream, cancellationToken).ConfigureAwait(false);

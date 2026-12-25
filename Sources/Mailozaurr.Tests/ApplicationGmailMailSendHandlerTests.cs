@@ -91,18 +91,56 @@ public sealed class ApplicationGmailMailSendHandlerTests {
         Assert.Contains("queued", result.Message ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task PreparedMessageIsQueuedForEachOfItsRecipients() {
+        var directory = CreateTemporaryDirectory();
+        try {
+            var repository = new FilePendingMessageRepository(new PendingMessageRepositoryOptions { DirectoryPath = directory });
+            var message = new MimeKit.MimeMessage { Subject = "Report", Body = new MimeKit.TextPart("plain") { Text = "body" } };
+            message.From.Add(MimeKit.MailboxAddress.Parse("sender@example.com"));
+            var prepared = PreparedMessage.FromMimeMessage(message);
+            using var http = new HttpClient(new RejectingHandler()) { BaseAddress = new Uri("https://gmail.googleapis.com/gmail/v1/") };
+            var handler = new GmailMailSendHandler(new FakeGmailSessionFactory(http), pendingMessageRepository: repository);
+
+            foreach (string recipient in new[] { "one@example.com", "two@example.com" }) {
+                var result = await handler.SendAsync(
+                    new MailProfile { Id = "gmail", DisplayName = "Gmail", Kind = MailProfileKind.Gmail, DefaultMailbox = "me" },
+                    new SendMessageRequest { ProfileId = "gmail", QueueOnFailure = true,
+                        PreparedMessage = prepared.WithOverrides(new PreparedMessageOverrides { To = new[] { MimeKit.MailboxAddress.Parse(recipient) } }) });
+
+                Assert.True(result.Queued, result.Message);
+                var queued = await repository.GetByMessageIdAsync(result.QueueMessageId!);
+                using var stored = MimeKit.MimeMessage.Load(new MemoryStream(Convert.FromBase64String(queued!.MimeMessage)));
+                Assert.Equal(recipient, stored.To.Mailboxes.Single().Address);
+            }
+            int count = 0;
+            await foreach (var record in repository.GetAllAsync()) count++;
+            Assert.Equal(2, count);
+        } finally {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed class RejectingHandler : HttpMessageHandler {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new StringContent("rejected") });
+    }
+
     private static string CreateTemporaryDirectory() {
         var directory = Path.Combine(Path.GetTempPath(), "Mailozaurr.Tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         return directory;
     }
 
-    private sealed class FakeGmailSessionFactory : IGmailSessionFactory {
+    private sealed class FakeGmailSessionFactory(HttpClient? http = null) : IGmailSessionFactory {
         public Task<GmailSession> ConnectAsync(MailProfile profile, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new GmailSession(new GmailApiClient(new OAuthCredential {
+            Task.FromResult(new GmailSession(CreateClient(new OAuthCredential {
                 UserName = profile.DefaultMailbox ?? "me",
                 AccessToken = "token",
                 ExpiresOn = DateTimeOffset.MaxValue
             }), profile.DefaultMailbox ?? "me"));
+
+        private GmailApiClient CreateClient(OAuthCredential credential) =>
+            http == null ? new GmailApiClient(credential) : new GmailApiClient(http, credential: credential);
     }
 }

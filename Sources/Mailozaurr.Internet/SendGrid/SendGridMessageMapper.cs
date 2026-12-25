@@ -1,5 +1,6 @@
 using Mailozaurr.Definitions;
 using MimeKit.Text;
+using System.Text.RegularExpressions;
 
 namespace Mailozaurr;
 
@@ -14,6 +15,8 @@ internal sealed class SendGridMessageMapper {
     private readonly List<string> _losses = new();
     private bool _hasText;
     private bool _hasHtml;
+    private int _bodies;
+    private readonly List<string> _locations = new();
 
     private SendGridMessageMapper(SendGridClient client) => _client = client;
 
@@ -24,7 +27,8 @@ internal sealed class SendGridMessageMapper {
         client.Attachments = new List<AttachmentDescriptor>();
         client.InlineAttachments = null;
         mapper.MapHeaders(message);
-        mapper.MapEntity(message.Body, related: false);
+        mapper.MapEntity(message.Body, resource: false);
+        mapper.CheckLocations();
         if (mapper._losses.Count > 0) {
             throw new MessageContentException(
                 $"SendGrid does not accept complete messages, and this one would lose: {string.Join(", ", mapper._losses.Distinct())}. " +
@@ -62,14 +66,18 @@ internal sealed class SendGridMessageMapper {
         Name = string.IsNullOrWhiteSpace(mailbox.Name) ? null : mailbox.Name
     };
 
-    private void MapEntity(MimeEntity? entity, bool related) {
+    private void MapEntity(MimeEntity? entity, bool resource) {
         switch (entity) {
             case null:
                 return;
-            case Multipart multipart when multipart.ContentType.IsMimeType("multipart", "mixed") ||
-                multipart.ContentType.IsMimeType("multipart", "related") || multipart.ContentType.IsMimeType("multipart", "alternative"):
-                bool isRelated = multipart.ContentType.IsMimeType("multipart", "related");
-                foreach (MimeEntity child in multipart) MapEntity(child, isRelated);
+            case MultipartRelated related when !resource:
+                foreach (MimeEntity child in related) MapEntity(child, resource: child != related.Root);
+                return;
+            case MultipartAlternative alternative when !resource:
+                foreach (MimeEntity child in alternative) MapEntity(child, resource: false);
+                return;
+            case Multipart mixed when !resource && mixed.ContentType.IsMimeType("multipart", "mixed"):
+                MapMixed(mixed);
                 return;
             case Multipart when MimeProtection.IsProtected(entity):
             case MimePart when MimeProtection.IsProtected(entity):
@@ -82,15 +90,35 @@ internal sealed class SendGridMessageMapper {
                 (!text.IsAttachment || text.ContentType.Parameters.Contains("method")):
                 _losses.Add("the calendar part that makes it an invitation or a reply");
                 return;
-            case TextPart { IsAttachment: false } text when (text.IsHtml || text.IsPlain) && string.IsNullOrEmpty(text.FileName):
+            case TextPart { IsAttachment: false } text when !resource && (text.IsHtml || text.IsPlain) && string.IsNullOrEmpty(text.FileName):
                 MapBody(text);
                 return;
             case MimePart part when part.IsAttachment || part.ContentId != null || !string.IsNullOrEmpty(part.FileName):
-                MapFile(part, related);
+                MapFile(part, resource);
                 return;
             default:
                 _losses.Add($"a '{entity.ContentType.MimeType}' part");
                 return;
+        }
+    }
+
+    // These parts are shown one after the other. The API knows only a text and an HTML version of the same body.
+    private void MapMixed(Multipart mixed) {
+        int partsWithBody = 0;
+        foreach (MimeEntity child in mixed) {
+            int before = _bodies;
+            MapEntity(child, resource: false);
+            if (_bodies > before) partsWithBody++;
+        }
+        if (partsWithBody > 1) _losses.Add("the order of its separate text parts");
+    }
+
+    // A reference by location has no target in the API. Many programs add an unused location next to the Content-ID.
+    private void CheckLocations() {
+        foreach (string location in _locations) {
+            if (Regex.IsMatch(_client.Html ?? string.Empty, $@"(?<![\w:./@-]){Regex.Escape(location)}(?![\w./@-])", RegexOptions.IgnoreCase)) {
+                _losses.Add($"the inline part '{location}', which the body refers to by its location");
+            }
         }
     }
 
@@ -101,6 +129,7 @@ internal sealed class SendGridMessageMapper {
             return;
         }
         mapped = true;
+        _bodies++;
         if (part.IsHtml) {
             _client.Html = part.Text;
         } else {
@@ -110,8 +139,8 @@ internal sealed class SendGridMessageMapper {
         }
     }
 
-    private void MapFile(MimePart part, bool related) {
-        bool inline = !part.IsAttachment && (related || part.ContentDisposition?.Disposition == ContentDisposition.Inline);
+    private void MapFile(MimePart part, bool resource) {
+        bool inline = !part.IsAttachment && (resource || part.ContentDisposition?.Disposition == ContentDisposition.Inline);
         if (inline && string.IsNullOrEmpty(part.ContentId)) {
             _losses.Add("an inline part without a Content-ID");
             return;
@@ -120,13 +149,26 @@ internal sealed class SendGridMessageMapper {
             _losses.Add("an attachment without content");
             return;
         }
+        if (part.ContentLocation is { OriginalString.Length: > 0 } location) _locations.Add(location.OriginalString);
         using var content = new MemoryStream();
         part.Content.DecodeTo(content);
+        byte[] bytes = content.ToArray();
+        // The API takes only the media type of a file. Its name has its own field.
+        foreach (Parameter parameter in part.ContentType.Parameters) {
+            string name = parameter.Name.ToLowerInvariant();
+            if (name == "name" || name.StartsWith("x-", StringComparison.Ordinal) || name == "charset" && IsPlainAscii(part.ContentType, bytes)) continue;
+            _losses.Add($"the '{name}' of a '{part.ContentType.MimeType}' attachment");
+            return;
+        }
         string fileName = !string.IsNullOrWhiteSpace(part.FileName) ? part.FileName! : part.ContentId ?? "attachment";
-        _client.Attachments!.Add(new ByteArrayAttachmentDescriptor(content.ToArray(), fileName) {
+        _client.Attachments!.Add(new ByteArrayAttachmentDescriptor(bytes, fileName) {
             ContentType = part.ContentType.MimeType,
             ContentId = part.ContentId,
             ContentDisposition = new ContentDisposition(inline ? ContentDisposition.Inline : ContentDisposition.Attachment)
         });
     }
+
+    // Such text reads the same without its charset.
+    private static bool IsPlainAscii(ContentType type, byte[] content) =>
+        type.CharsetEncoding is { } encoding && encoding.GetString(content) == Encoding.ASCII.GetString(content);
 }

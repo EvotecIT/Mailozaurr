@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using Mailozaurr.Definitions;
 using MimeKit;
 
 namespace Mailozaurr.Tests;
@@ -186,7 +187,7 @@ public sealed class PreparedMessageTests {
         Assert.Equal("author@example.test", root.GetProperty("From").GetProperty("Email").GetString());
         Assert.Equal("reply@example.test", root.GetProperty("reply_to").GetProperty("Email").GetString());
         Assert.Equal("hidden@example.test", root.GetProperty("Personalizations")[0].GetProperty("Bcc")[0].GetProperty("Email").GetString());
-        Assert.Equal(new[] { "Zażółć", "<p>Zażółć <img src=\"cid:logo\"></p>" }, root.GetProperty("Content").EnumerateArray().Select(part => part.GetProperty("Value").GetString()));
+        Assert.Equal(new[] { "Zażółć", "<p>Zażółć <img src=\"cid:logo\"><img src=\"logo.png\"></p>" }, root.GetProperty("Content").EnumerateArray().Select(part => part.GetProperty("Value").GetString()));
         Assert.Equal("42", root.GetProperty("Headers").GetProperty("X-Order").GetString());
         Assert.Equal("<original@example.test>", root.GetProperty("Headers").GetProperty("Message-Id").GetString());
         var files = root.GetProperty("Attachments").EnumerateArray().ToArray();
@@ -201,6 +202,10 @@ public sealed class PreparedMessageTests {
         yield return new object[] { new TextPart("calendar") { Text = "BEGIN:VCALENDAR" }, "calendar" };
         yield return new object[] { new MessagePart { Message = new MimeMessage { Body = new TextPart("plain") { Text = "x" } } }, "attached message" };
         yield return new object[] { new TextPart("plain") { Text = "second" }, "second 'text/plain' body" };
+        yield return new object[] { new TextPart("html") { Text = "<p>details</p>" }, "second 'text/html' body" };
+        yield return new object[] { new MimePart("image", "png") { Content = new MimeContent(new MemoryStream(new byte[] { 1 })), ContentId = "asset",
+            FileName = "image.dat", ContentLocation = new Uri("logo.png", UriKind.Relative), ContentDisposition = new ContentDisposition(ContentDisposition.Inline) }, "logo.png" };
+        yield return new object[] { TextFile("latin.txt", Encoding.GetEncoding("iso-8859-1"), "café"), "'charset' of a 'text/plain'" };
     }
 
     [Theory]
@@ -213,6 +218,52 @@ public sealed class PreparedMessageTests {
         var exception = Assert.Throws<MessageContentException>(() => sendGrid.UseMessage(PreparedMessage.FromMimeMessage(message)));
 
         Assert.Contains(loss, exception.Message);
+    }
+
+    [Fact]
+    public void SendGridRefusesTextPartsThatAreShownTogether() {
+        using var sendGrid = new SendGridClient();
+        var message = Message();
+        message.Body = new Multipart("mixed") { new TextPart("plain") { Text = "Introduction" }, new TextPart("html") { Text = "<p>Details</p>" } };
+
+        Assert.Contains("separate text parts", Assert.Throws<MessageContentException>(() => sendGrid.UseMessage(PreparedMessage.FromMimeMessage(message))).Message);
+    }
+
+    [Fact]
+    public void SendGridKeepsATextResourceOfTheHtmlBody() {
+        using var sendGrid = new SendGridClient();
+        var message = Message();
+        message.Body = new MultipartRelated { new TextPart("html") { Text = "<a href=\"cid:notes\">notes</a>" }, new TextPart("plain") { Text = "notes", ContentId = "notes" } };
+
+        sendGrid.UseMessage(PreparedMessage.FromMimeMessage(message));
+
+        Assert.Equal("notes", Assert.Single(sendGrid.Attachments!).ContentId);
+        Assert.True(string.IsNullOrEmpty(sendGrid.Text));
+    }
+
+    [Fact]
+    public void MessageWithAnUnreadableAttachmentIsRefused() {
+        var message = Message();
+        ((MimePart)((Multipart)message.Body!)[1]).Content!.Stream!.Dispose();
+
+        Assert.Throws<MessageContentException>(() => PreparedMessage.FromMimeMessage(message));
+    }
+
+    [Fact]
+    public void SendGridAcceptsATextFileThatReadsTheSameWithoutItsCharset() {
+        using var sendGrid = new SendGridClient();
+        var message = Message();
+        ((Multipart)message.Body!).Add(TextFile("plain.txt", Encoding.UTF8, "plain"));
+
+        sendGrid.UseMessage(PreparedMessage.FromMimeMessage(message));
+
+        Assert.Equal("text/plain", sendGrid.Attachments!.OfType<ByteArrayAttachmentDescriptor>().Single(file => file.FileName == "plain.txt").ContentType);
+    }
+
+    private static TextPart TextFile(string name, Encoding encoding, string text) {
+        var part = new TextPart("plain") { FileName = name, ContentDisposition = new ContentDisposition(ContentDisposition.Attachment) { FileName = name } };
+        part.SetText(encoding, text);
+        return part;
     }
 
     private static void AssertMailgunContent(string content) {
@@ -236,7 +287,7 @@ public sealed class PreparedMessageTests {
         var logo = new MimePart("image", "png") { Content = new MimeContent(new MemoryStream(new byte[] { 1, 2, 3 })), ContentTransferEncoding = ContentEncoding.Base64, ContentId = "logo" };
         var report = new MimePart("application", "pdf") { Content = new MimeContent(new MemoryStream(new byte[] { 4, 5, 6 })), ContentTransferEncoding = ContentEncoding.Base64, FileName = "report.pdf" };
         message.Body = new Multipart("mixed") {
-            new MultipartAlternative { new TextPart("plain") { Text = "Zażółć" }, new MultipartRelated { new TextPart("html") { Text = "<p>Zażółć <img src=\"cid:logo\"></p>" }, logo } },
+            new MultipartAlternative { new TextPart("plain") { Text = "Zażółć" }, new MultipartRelated { new TextPart("html") { Text = "<p>Zażółć <img src=\"cid:logo\"><img src=\"logo.png\"></p>" }, logo } },
             report
         };
         return message;

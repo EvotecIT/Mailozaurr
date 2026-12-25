@@ -584,7 +584,7 @@ mailozaurr draft save --draft weekly-update --name "Weekly update" --profile ale
   --to team@example.com --subject "Weekly update" --text "Status attached." --json
 
 mailozaurr send --draft weekly-update --json
-mailozaurr send --profile work-smtp --message-file ./invoice.eml --to accounting@example.com --json
+mailozaurr send --profile alerts-smtp --message-file ./invoice.eml --to accounting@example.com --json
 mailozaurr queue list --compact --json
 mailozaurr queue process --json
 ```

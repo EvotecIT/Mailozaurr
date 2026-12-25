@@ -31,7 +31,7 @@ public static class PreparedMailFile {
 
     /// <summary>Loads a message file and replaces the addresses, subject, priority and headers that are set in <paramref name="overrides"/>.</summary>
     /// <param name="path">File to send.</param>
-    /// <param name="overrides">Values to replace. To replaces every recipient of the message. A body or an attachment is refused.</param>
+    /// <param name="overrides">Values to replace. To replaces every recipient of the message. Empty lists and the Normal priority keep the values of the file; use <see cref="PreparedMessage.WithOverrides"/> to clear them. A body or an attachment is refused.</param>
     /// <exception cref="MessageContentException">The file can't be sent as it is, or the overrides would change its content.</exception>
     public static PreparedMessage Load(string path, DraftMessage overrides) {
         if (overrides == null) throw new ArgumentNullException(nameof(overrides));
@@ -57,17 +57,28 @@ public static class PreparedMailFile {
         if (message == null) throw new ArgumentNullException(nameof(message));
         ThrowIfErrors(message.OfficeLoadReport.NativeDiagnostics, "The message file was not read completely");
         // The loaded document does not keep the bytes of the file, so they come from the file while both still say the same.
-        return message.Format == MailFileFormat.Eml && LoadUnchangedSource(message) is { } source
-            ? PreparedMessage.FromMimeMessage(source)
-            : FromEmailDocument(message.OfficeDocument);
+        if (message.Format == MailFileFormat.Eml && LoadUnchangedSource(message) is { } source) return PreparedMessage.FromMimeMessage(source);
+        PreparedMessage prepared = FromEmailDocument(message.OfficeDocument);
+        if (prepared.IsProtected && HasChangedBody(message)) {
+            throw new MessageContentException("The body of the signed or encrypted message was changed, and its protected content can't be written again. Send the original file, or make a new message.");
+        }
+        return prepared;
+    }
+
+    private static bool HasChangedBody(MailFileMessage message) {
+        if (!File.Exists(message.FilePath)) return false;
+        using MailFileMessage original = MailFileReader.Read(message.FilePath);
+        EmailBody before = original.OfficeDocument.Body, after = message.OfficeDocument.Body;
+        return before.Text != after.Text || before.Html != after.Html;
     }
 
     private static MimeMessage? LoadUnchangedSource(MailFileMessage message) {
         if (!File.Exists(message.FilePath)) return null;
         try {
             MimeMessage source = LoadEml(new FileInfo(message.FilePath));
-            using MailFileEmailDocumentConversionResult current = MailFileMimeAdapter.ConvertToEmailDocument(source);
-            return EmailSemanticComparer.Compare(message.OfficeDocument, current.Document).IsMatch ? source : null;
+            // Both sides come from the same reader, so the platform's line ends make no difference.
+            using MailFileMessage current = MailFileReader.Read(message.FilePath);
+            return EmailSemanticComparer.Compare(message.OfficeDocument, current.OfficeDocument, new EmailSemanticComparisonOptions { Profile = EmailSemanticComparisonProfile.Strict }).IsMatch ? source : null;
         } catch (Exception exception) when (exception is IOException or InvalidDataException or FormatException or UnauthorizedAccessException or MessageContentException) {
             return null;
         }

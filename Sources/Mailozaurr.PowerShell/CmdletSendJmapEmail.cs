@@ -114,7 +114,13 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
             ? string.Join(", ", To.Concat(Cc).Concat(Bcc))
             : string.Join(", ", prepared.Recipients.Select(recipient => recipient.Address));
         if (!ShouldProcess(recipients, $"Send email with profile '{profileId}'")) return;
-        SendResult result = await Application.Send.SendAsync(request, CancelToken).ConfigureAwait(false);
+        SendResult result;
+        try {
+            result = await Application.Send.SendAsync(request, CancelToken).ConfigureAwait(false);
+        } catch (MessageContentException exception) {
+            WriteError(new ErrorRecord(exception, "MessageNotSent", ErrorCategory.InvalidData, Message));
+            return;
+        }
         if (result.Succeeded && result.RejectedRecipients.Count > 0) {
             WriteWarning($"Rejected recipients: {string.Join(", ", result.RejectedRecipients)}");
         }
