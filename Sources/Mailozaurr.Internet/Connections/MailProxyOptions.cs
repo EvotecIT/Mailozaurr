@@ -146,21 +146,28 @@ public sealed class MailProxyOptions {
     /// HTTP clients, such as ones set by a client factory, compare by endpoint and credentials. Other
     /// clients not created from <see cref="MailProxyOptions"/> are only equal to themselves.
     /// </summary>
-    internal static string IdentityOf(IProxyClient? client) => client == null
-        ? string.Empty
-        : ClientIdentities.GetValue(client, IdentifyExternal);
+    internal static string IdentityOf(IProxyClient? client) {
+        if (client == null) {
+            return string.Empty;
+        }
 
-    private static string IdentifyExternal(IProxyClient client) {
+        if (ClientIdentities.TryGetValue(client, out var known)) {
+            return known;
+        }
+
+
         // Exact types only: subclasses and HTTPS clients can carry settings that are not compared here.
         if (client is ProxyClient proxy && (proxy.GetType() == typeof(Socks4Client) || proxy.GetType() == typeof(Socks4aClient) ||
             proxy.GetType() == typeof(Socks5Client) || proxy.GetType() == typeof(HttpProxyClient))) {
+            // Read on every lookup, because the caller keeps the credential object and can change it.
+            // MailKit sends UserName alone, without Domain.
             var credential = proxy.ProxyCredentials;
-            var userName = string.IsNullOrEmpty(credential?.Domain) ? credential?.UserName : $"{credential!.Domain}\\{credential.UserName}";
             return $"external:{proxy.GetType().Name}|{proxy.ProxyHost.ToUpperInvariant()}|{proxy.ProxyPort}|{proxy.LocalEndPoint}|" +
-                HashCredential(userName ?? string.Empty, credential?.Password ?? string.Empty);
+                HashCredential(credential?.UserName ?? string.Empty, credential?.Password ?? string.Empty);
         }
 
-        return "external:" + Interlocked.Increment(ref nextIdentity).ToString(CultureInfo.InvariantCulture);
+        return ClientIdentities.GetValue(client,
+            _ => "external:" + Interlocked.Increment(ref nextIdentity).ToString(CultureInfo.InvariantCulture));
     }
 
     private static string HashCredential(string userName, string password) {

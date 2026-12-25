@@ -164,6 +164,18 @@ public sealed class MailProxyTests {
     }
 
     [Fact]
+    public void ConnectionPool_IdentifiesFactoryProxiesByWhatTheySend() {
+        var credential = new NetworkCredential("alice", "first", "ACME");
+        var client = new MailKit.Net.Proxy.Socks5Client("proxy.invalid", 1080, credential);
+        var typedName = new MailKit.Net.Proxy.Socks5Client("proxy.invalid", 1080, new NetworkCredential("ACME\\alice", "first"));
+        var before = MailProxyOptions.IdentityOf(client);
+
+        Assert.NotEqual(before, MailProxyOptions.IdentityOf(typedName));
+        credential.Password = "second";
+        Assert.NotEqual(before, MailProxyOptions.IdentityOf(client));
+    }
+
+    [Fact]
     public async Task ConnectionPool_KeepsProxiesApart() {
         await using var smtpServer = new LoopbackSmtpServer();
         await using var first = new LoopbackProxyServer();
