@@ -142,7 +142,10 @@ public sealed partial class MailDeliveryEngine : IDisposable {
         }
     }
 
-    private static MailDeliveryAttempt DeliveryResult(MailProfile profile, SendResult result) {
+    private static MailDeliveryAttempt DeliveryResult(MailProfile profile, SendResult result) =>
+        Classify(profile, result) with { RejectedRecipients = result.RejectedRecipients };
+
+    private static MailDeliveryAttempt Classify(MailProfile profile, SendResult result) {
         if (result.Succeeded && !result.Queued)
             return new MailDeliveryAttempt(profile.Id, profile.Kind, MailDeliveryOutcome.Accepted, ProviderMessageId: result.ProviderMessageId);
         return result.DeliveryRejected && !result.DeliveryUnknown && !result.Queued

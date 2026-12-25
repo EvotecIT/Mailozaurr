@@ -337,7 +337,7 @@ Send-JMAPEmail -ProfileId work-jmap -To 'ops@example.com' -Subject 'Report' -Tex
 - Submission is a property of the server and account, so it isn't listed as a fixed capability of JMAP profiles. The `Send` test checks that the session advertises it and that the account has an identity. It doesn't create a message.
 - The identity comes from `-IdentityId`, then the profile's `jmapIdentityId`, then the identity whose address or `*@domain` matches the sender. Without a match nothing is sent. The identity's own Bcc and Reply-To addresses are applied.
 - The message is created in Drafts and moved to Sent when the server accepts it. A rejected message is removed again.
-- An accepted message can still have failed for some recipients. They are in `RejectedRecipients`, and the rest are in `AcceptedRecipients`.
+- An accepted message can still have failed for some recipients. They are in `RejectedRecipients`, and the rest are in `AcceptedRecipients`. A delivery route lists them in the attempt's `RejectedRecipients`.
 - `delivery_unconfirmed` (`DeliveryUnknown`) means the submission was sent but its result was lost. The message may have been delivered. Confirm the delivery before sending again. `ProviderMessageId` names the created message; in PowerShell it's on the error's `TargetObject`. A copy that is missing from Sent, or still marked as a draft, doesn't prove that the message wasn't sent.
 - Scheduled sending and queueing after a failure aren't available for JMAP.
 
@@ -381,7 +381,7 @@ IMAP and Graph list the folder when there is no cursor. Gmail needs a history id
 | `durable-condstore` | CONDSTORE | The server reports flag changes. Removed messages are found by comparing UIDs. |
 | `durable-uid` | neither | Each read lists the UIDs and flags in the folder and compares them with the cursor. |
 
-The last two kinds keep the known UIDs in the cursor, so it grows with gaps in the folder's UIDs. A cursor works only with the account and folder that created it. Using it elsewhere is an error. With a custom IMAP session factory the account isn't known, so the cursor is tied to the profile ID instead. Discard it when you point that profile at another account.
+The last two kinds keep the known UIDs in the cursor, so it grows with gaps in the folder's UIDs. A cursor works only with the account and folder that created it. Using it elsewhere is an error. With a custom IMAP session factory the account isn't known, so the cursor is tied to the profile ID instead. When you point that profile at another account, discard both the cursor and what you stored for its folders.
 
 `ResetRequired` means that changes since the cursor can't be determined any more. Discard what you stored for the folder and start without a cursor. Gmail can't list a mailbox this way, so synchronize it in full and start from a new history identifier. `ResetReason` is one of:
 

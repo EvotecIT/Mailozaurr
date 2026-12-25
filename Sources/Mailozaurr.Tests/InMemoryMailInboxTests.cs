@@ -119,6 +119,17 @@ public sealed class InMemoryMailInboxTests {
         Assert.Equal(new[] { "good@example.test" }, Assert.Single(inbox.Messages).DeliveredTo);
     }
 
+    [Fact]
+    public async Task RouteReportsRecipientsRefusedOnAnAcceptedMessage() {
+        var inbox = new InMemoryMailInbox().Enqueue(InMemoryMailResponse.AcceptExcept("bad@example.test"));
+        using var engine = inbox.CreateDeliveryEngine(Configuration(retries: 0, "first"));
+
+        var result = await engine.SendAsync("alerts", Draft("good@example.test", "bad@example.test"));
+
+        Assert.True(result.Accepted);
+        Assert.Equal(new[] { "bad@example.test" }, Assert.Single(result.Attempts).RejectedRecipients);
+    }
+
     private static MailProfile Profile(string id) => new() {
         Id = id,
         DisplayName = id,

@@ -316,7 +316,8 @@ public sealed class MailApplicationBuilder {
     }
 
     /// <summary>Sends mail for every provider to an in-memory inbox instead, replacing registered send handlers and any send service.</summary>
-    /// <remarks>Processing the pending-message queue is refused, also for an explicit queue service, because queued messages would go to their real providers.</remarks>
+    /// <remarks>Processing the pending-message queue is refused, also for an explicit queue service, because queued messages would go to their real providers.
+    /// A send service or send handler registered after this call takes the inbox's place.</remarks>
     public MailApplicationBuilder UseInMemoryInbox(InMemoryMailInbox inbox) {
         if (inbox == null) throw new ArgumentNullException(nameof(inbox));
         _usesInMemoryInbox = true;
