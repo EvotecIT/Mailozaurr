@@ -42,6 +42,14 @@ public sealed class InMemoryMailInboxTests {
     }
 
     [Fact]
+    public void HandlerThatWouldBypassTheInboxIsRefused() {
+        // The inbox has no handler for IMAP profiles, so this one would send for real.
+        var builder = new MailApplicationBuilder().UseInMemoryInbox(new InMemoryMailInbox());
+
+        Assert.Throws<InvalidOperationException>(() => builder.AddSendHandler(new InMemoryMailInbox().CreateSendHandler(MailProfileKind.Imap)));
+    }
+
+    [Fact]
     public async Task JmapMessageCanLeaveTheSenderToTheIdentity() {
         var inbox = new InMemoryMailInbox();
         var configuration = Configuration(retries: 0, "first");

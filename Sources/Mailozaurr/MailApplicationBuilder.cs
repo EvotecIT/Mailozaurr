@@ -311,7 +311,9 @@ public sealed class MailApplicationBuilder {
 
     /// <summary>Adds a send handler.</summary>
     public MailApplicationBuilder AddSendHandler(IMailSendHandler handler) {
-        _sendHandlers.Add(handler ?? throw new ArgumentNullException(nameof(handler)));
+        if (handler == null) throw new ArgumentNullException(nameof(handler));
+        if (_usesInMemoryInbox) throw new InvalidOperationException("Send handlers can't be added to an application that uses an in-memory inbox.");
+        _sendHandlers.Add(handler);
         return this;
     }
 
