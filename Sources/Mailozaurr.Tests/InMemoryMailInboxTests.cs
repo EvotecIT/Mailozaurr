@@ -15,6 +15,7 @@ public sealed class InMemoryMailInboxTests {
                 .UseProfileStore(profiles)
                 .UseSecretStore(new InMemoryMailSecretStore())
                 .UseInMemoryInbox(inbox)
+                .UseQueueService(new PendingMailQueueService(new FilePendingMessageRepository(new PendingMessageRepositoryOptions { DirectoryPath = path + ".queue" })))
                 .Build();
             var draft = Draft("to@example.test");
             draft.Bcc.Add(new MessageRecipient { Address = "hidden@example.test" });
@@ -38,6 +39,23 @@ public sealed class InMemoryMailInboxTests {
         } finally {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task JmapMessageCanLeaveTheSenderToTheIdentity() {
+        var inbox = new InMemoryMailInbox();
+        var configuration = Configuration(retries: 0, "first");
+        configuration.Profiles["first"] = new() {
+            Profile = new() { Id = "first", DisplayName = "first", Kind = MailProfileKind.Jmap, Settings = new() {
+                [MailProfileSettingsKeys.JmapSessionUrl] = "https://mail.example.test/session",
+                [MailProfileSettingsKeys.JmapIdentityId] = "i1"
+            } },
+            Credentials = new() { [MailSecretNames.AccessToken] = new("test", "token") }
+        };
+        using var engine = inbox.CreateDeliveryEngine(configuration);
+
+        Assert.True((await engine.SendAsync("alerts", Draft("to@example.test"))).Accepted);
+        Assert.Null(Assert.Single(inbox.Messages).Sender);
     }
 
     [Fact]

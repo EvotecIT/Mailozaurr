@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Mailozaurr;
 
@@ -292,14 +293,17 @@ public sealed partial class JmapApiClient {
         return identity;
     }
 
+    // A plain or quoted local part and a domain, with nothing that could start a second address.
+    private static readonly Regex SingleAddress = new(
+        @"\A(?:[^\s,;:<>()""\\@]+|""(?:[^""\\]|\\.)+"")@[^\s,;:<>()""\\@]+\z", RegexOptions.CultureInvariant);
+
     private static void ValidateOutgoing(JmapOutgoingEmail email) {
         var recipients = email.To.Concat(email.Cc).Concat(email.Bcc).ToList();
         if (recipients.Count == 0) throw new ArgumentException("At least one recipient is required.", nameof(email));
         foreach (var address in recipients.Concat(email.ReplyTo).Concat(email.From == null ? Array.Empty<JmapEmailAddress>() : new[] { email.From })) {
             // One plain address each, so a value can't add recipients or pass for another sender's domain.
-            var parts = (address?.Email?.Trim() ?? string.Empty).Split('@');
-            if (parts.Length != 2 || parts.Any(part => part.Length == 0 ||
-                    part.Any(character => char.IsControl(character) || char.IsWhiteSpace(character) || ",;:<>()\"\\".IndexOf(character) >= 0))) {
+            var value = address?.Email?.Trim() ?? string.Empty;
+            if (value.Any(char.IsControl) || !SingleAddress.IsMatch(value)) {
                 throw new ArgumentException("Every sender, recipient and reply address must be a single email address.", nameof(email));
             }
             if (HasLineBreak(address!.Name)) throw new ArgumentException("Display names must not contain line breaks.", nameof(email));

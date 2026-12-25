@@ -132,8 +132,20 @@ public sealed class JmapSendTests {
     }
 
     [Theory]
+    [InlineData("\"first last\"@example.test")]
+    [InlineData("user@xn--bcher-kva.example")]
+    public async Task UnusualSingleAddressIsAccepted(string address) {
+        var server = new JmapServer { Submission = "{\"created\":{\"submission\":{\"id\":\"s1\"}}}" };
+
+        Assert.True((await SendAsync(server, Draft(address))).Succeeded);
+    }
+
+    [Theory]
     [InlineData("a@example.test, b@example.test")]
     [InlineData("other@elsewhere.test,x@team.example.test")]
+    [InlineData("Name <a@example.test>")]
+    [InlineData("local-only")]
+    [InlineData("\"a@example.test\", b\"@example.test")]
     public async Task AddressCannotCarryASecondOne(string address) {
         var server = new JmapServer();
         var draft = Draft("to@example.test");

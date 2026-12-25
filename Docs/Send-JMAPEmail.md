@@ -15,10 +15,11 @@ Send-JMAPEmail [-ProfileId] <string> [-To <string[]>] [-Cc <string[]>] [-Bcc <st
 ```
 
 ## DESCRIPTION
-The server has to advertise JMAP submission. Run Test-MailProfile with the Send scope to check it.
+The server has to advertise JMAP submission. Run Test-MailProfile with -Connection -Scope Send to check it.
 
 Recipients refused on an accepted message are listed in RejectedRecipients and written as a warning.
-The error id delivery_unconfirmed means the message may have been sent, so check the Sent mailbox before trying again.
+The error id delivery_unconfirmed means the message may have been sent, so confirm the delivery before trying again.
+The error's TargetObject has the ProviderMessageId of the created message. A copy that is missing from Sent, or still marked as a draft, doesn't prove it wasn't sent.
 
 ## EXAMPLES
 
@@ -127,7 +128,7 @@ Accept wildcard characters: False
 ```
 
 ### -IdentityId
-Sending identity from Get-JMAPIdentity. The default is the identity that matches the sender.
+Sending identity from Get-JMAPIdentity. The default is the profile's jmapIdentityId, then the identity that matches the sender.
 
 ```yaml
 Type: String

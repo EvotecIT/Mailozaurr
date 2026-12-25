@@ -728,7 +728,7 @@ Wait-GraphMessage -Connection $graph -UserPrincipalName 'user@example.com' -Unti
 
 ### Synchronizing a mailbox from a cursor
 
-`Get-MailChange` returns new, changed and deleted messages one page at a time, together with a cursor for the next call. It works with saved IMAP, Graph and Gmail profiles, so a script can stop and continue later without reading the whole folder again:
+`Get-MailChange` returns new, changed and deleted messages one page at a time, together with a cursor for the next call. A script can stop and continue later without reading the whole folder again. This works with saved IMAP and Graph profiles:
 
 ```powershell
 $cursorFile = '.\inbox.cursor'
@@ -747,14 +747,14 @@ do {
 } while ($page.HasMore -or $page.ResetRequired)
 ```
 
-IMAP uses QRESYNC or CONDSTORE when the server has them and compares message UIDs and flags otherwise. See [Resumable mailbox synchronization](Docs/Configuration-and-Usage.md#resumable-mailbox-synchronization) for the .NET API and the reset rules.
+IMAP uses QRESYNC or CONDSTORE when the server has them and compares message UIDs and flags otherwise. Gmail profiles work too, but start from a history identifier instead of an empty cursor. See [Resumable mailbox synchronization](Docs/Configuration-and-Usage.md#resumable-mailbox-synchronization) for the .NET API and the reset rules.
 
 ### Sending through JMAP
 
-When the server offers JMAP submission, a saved JMAP profile can send as well. The identity is picked from the sender address unless you name one:
+When the server offers JMAP submission, a saved JMAP profile can send as well. The identity is picked from the sender address unless you or the profile name one:
 
 ```powershell
-Test-MailProfile -ProfileId 'work-jmap' -Scope Send
+Test-MailProfile -ProfileId 'work-jmap' -Connection -Scope Send
 Send-JMAPEmail -ProfileId 'work-jmap' -To 'ops@example.com' -Subject 'Weekly report' -Text 'The report is attached.' -Attachment '.\report.pdf'
 ```
 

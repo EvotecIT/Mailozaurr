@@ -200,7 +200,7 @@ public sealed class InMemoryMailSubmission {
     public InMemoryMailOutcome Outcome { get; }
     /// <summary>Whether the message reached at least one recipient.</summary>
     public bool Delivered => DeliveredTo.Count > 0;
-    /// <summary>Envelope sender.</summary>
+    /// <summary>Envelope sender. Null when a JMAP identity would supply it.</summary>
     public string? Sender { get; }
     /// <summary>Envelope recipients, including blind copies.</summary>
     public IReadOnlyList<string> Recipients { get; }

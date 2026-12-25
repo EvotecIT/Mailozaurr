@@ -329,7 +329,7 @@ Search-JMAPEmail -ProfileId work-jmap -Subject Invoice -Limit 25
 `Send-JMAPEmail`, `mailozaurr send --profile work-jmap` and `application.Send` all use the same JMAP submission:
 
 ```powershell
-Test-MailProfile -ProfileId work-jmap -Scope Send
+Test-MailProfile -ProfileId work-jmap -Connection -Scope Send
 Get-JMAPIdentity -ProfileId work-jmap
 Send-JMAPEmail -ProfileId work-jmap -To 'ops@example.com' -Subject 'Report' -Text 'Attached.' -Attachment .\report.pdf
 ```
@@ -338,7 +338,7 @@ Send-JMAPEmail -ProfileId work-jmap -To 'ops@example.com' -Subject 'Report' -Tex
 - The identity comes from `-IdentityId`, then the profile's `jmapIdentityId`, then the identity whose address or `*@domain` matches the sender. Without a match nothing is sent. The identity's own Bcc and Reply-To addresses are applied.
 - The message is created in Drafts and moved to Sent when the server accepts it. A rejected message is removed again.
 - An accepted message can still have failed for some recipients. They are in `RejectedRecipients`, and the rest are in `AcceptedRecipients`.
-- `delivery_unconfirmed` (`DeliveryUnknown`) means the submission was sent but its result was lost. The message may have been delivered. `ProviderMessageId` names the created message so you can check it before sending again.
+- `delivery_unconfirmed` (`DeliveryUnknown`) means the submission was sent but its result was lost. The message may have been delivered. Confirm the delivery before sending again. `ProviderMessageId` names the created message; in PowerShell it's on the error's `TargetObject`. A copy that is missing from Sent, or still marked as a draft, doesn't prove that the message wasn't sent.
 - Scheduled sending and queueing after a failure aren't available for JMAP.
 
 Profile mutation commands support `-WhatIf`; destructive removal commands also use PowerShell confirmation semantics. `-ProfileDirectory` and `-SecretDirectory` are available on these cmdlets for isolated automation or test stores. Secret references may reuse a same-name secret within the same profile. Cross-profile references are rejected, including when the legacy `-AllowCrossProfileReference` compatibility switch is supplied, because Mailozaurr cannot safely infer provider, tenant, client, origin, and purpose compatibility from a secret name.
@@ -383,7 +383,7 @@ IMAP and Graph list the folder when there is no cursor. Gmail needs a history id
 
 The last two kinds keep the known UIDs in the cursor, so it grows with gaps in the folder's UIDs. A cursor works only with the account and folder that created it. Using it elsewhere is an error.
 
-`ResetRequired` means that changes since the cursor can't be determined any more. Discard what you stored for the folder and start without a cursor. `ResetReason` is one of:
+`ResetRequired` means that changes since the cursor can't be determined any more. Discard what you stored for the folder and start without a cursor. Gmail can't list a mailbox this way, so synchronize it in full and start from a new history identifier. `ResetReason` is one of:
 
 - `uidvalidity-changed`: the IMAP server renumbered the folder, for example after a restore or a mailbox move.
 - `modseq-regressed`: the IMAP server's change counter went backwards.

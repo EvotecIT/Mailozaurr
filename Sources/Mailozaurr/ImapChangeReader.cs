@@ -90,8 +90,9 @@ internal static class ImapChangeReader {
                 result.Changes.Add(ToUpsert(summary));
             }
             if (page.Count > 0) cursor.LastUid = page[page.Count - 1].Id;
+            cursor.Listing = pending.Count > page.Count;
             // Changes made since the first page are newer than the cursor's mod-sequence and follow on the next read.
-            cursor.Listing = result.HasMore = pending.Count > page.Count;
+            result.HasMore = cursor.Listing || highestModSeq > cursor.ModSeq;
             return;
         }
         if (highestModSeq == cursor.ModSeq) return;

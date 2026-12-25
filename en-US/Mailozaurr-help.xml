@@ -15304,7 +15304,8 @@ message and folder counts as well as attachment sizes.</maml:para>
     <maml:description>
       <maml:para>Works with IMAP, Microsoft Graph and Gmail profiles. Store NextCursor after processing the changes and pass it to the next call.&#xD;
 While HasMore is true, another call returns the next page right away.</maml:para>
-      <maml:para>When ResetRequired is true, the cursor can't be used any more. Discard the local state for that folder and start without a cursor.</maml:para>
+      <maml:para>When ResetRequired is true, the cursor can't be used any more. Discard the local state for that folder and start without a cursor.&#xD;
+For Gmail, synchronize the mailbox in full and start from a new history identifier.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -38471,9 +38472,10 @@ StartTls to be used automatically.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>The server has to advertise JMAP submission. Run Test-MailProfile with the Send scope to check it.</maml:para>
+      <maml:para>The server has to advertise JMAP submission. Run Test-MailProfile with -Connection -Scope Send to check it.</maml:para>
       <maml:para>Recipients refused on an accepted message are listed in RejectedRecipients and written as a warning.&#xD;
-The error id delivery_unconfirmed means the message may have been sent, so check the Sent mailbox before trying again.</maml:para>
+The error id delivery_unconfirmed means the message may have been sent, so confirm the delivery before trying again.&#xD;
+The error's TargetObject has the ProviderMessageId of the created message. A copy that is missing from Sent, or still marked as a draft, doesn't prove it wasn't sent.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -38553,7 +38555,7 @@ The error id delivery_unconfirmed means the message may have been sent, so check
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>IdentityId</maml:name>
           <maml:description>
-            <maml:para>Sending identity from Get-JMAPIdentity. The default is the identity that matches the sender.</maml:para>
+            <maml:para>Sending identity from Get-JMAPIdentity. The default is the profile's jmapIdentityId, then the identity that matches the sender.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -38746,7 +38748,7 @@ The error id delivery_unconfirmed means the message may have been sent, so check
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>IdentityId</maml:name>
         <maml:description>
-          <maml:para>Sending identity from Get-JMAPIdentity. The default is the identity that matches the sender.</maml:para>
+          <maml:para>Sending identity from Get-JMAPIdentity. The default is the profile's jmapIdentityId, then the identity that matches the sender.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>

@@ -47,7 +47,8 @@ public sealed class ImapChangeFeedTests {
         server.Expunge(2);
         server.Expunge(4);
         var state = new Dictionary<string, string> { ["1"] = "", ["2"] = "" };
-        for (var reads = 0; reads < 10; reads++) {
+        // A caller stops as soon as HasMore is false, so everything has to be there by then.
+        for (var reads = 0; page.HasMore && reads < 10; reads++) {
             page = await ReadAsync(server, page.NextCursor, max: 2);
             foreach (var change in page.Changes) {
                 if (change.Kind == MailChangeKind.Delete) state.Remove(change.MessageId);
@@ -56,7 +57,6 @@ public sealed class ImapChangeFeedTests {
         }
 
         Assert.False(page.HasMore);
-        Assert.Empty(page.Changes);
         Assert.Equal(new[] { "1=\\Answered", "3=", "5=" }, state.OrderBy(entry => entry.Key).Select(entry => entry.Key + "=" + entry.Value));
     }
 

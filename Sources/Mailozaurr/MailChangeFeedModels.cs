@@ -63,7 +63,7 @@ public sealed class MailChangeFeedResult {
     public string CursorKind { get; set; } = string.Empty;
     /// <summary>True when more changes are ready now. Read again with <see cref="NextCursor"/> before waiting.</summary>
     public bool HasMore { get; set; }
-    /// <summary>True when the cursor can no longer be used. Discard local state for the folder and read again without a cursor.</summary>
+    /// <summary>True when the cursor can no longer be used. Discard local state for the folder and read again without a cursor. Gmail needs a full synchronization and a new history identifier instead.</summary>
     public bool ResetRequired { get; set; }
     /// <summary>Why a reset is required: cursor-expired, uidvalidity-changed, modseq-regressed, or capability-lost.</summary>
     public string? ResetReason { get; set; }

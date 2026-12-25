@@ -4,7 +4,8 @@ namespace Mailozaurr.PowerShell;
 /// <remarks>
 /// <para>Works with IMAP, Microsoft Graph and Gmail profiles. Store NextCursor after processing the changes and pass it to the next call.
 /// While HasMore is true, another call returns the next page right away.</para>
-/// <para>When ResetRequired is true, the cursor can't be used any more. Discard the local state for that folder and start without a cursor.</para>
+/// <para>When ResetRequired is true, the cursor can't be used any more. Discard the local state for that folder and start without a cursor.
+/// For Gmail, synchronize the mailbox in full and start from a new history identifier.</para>
 /// </remarks>
 /// <example>
 ///   <summary>Synchronize an IMAP folder from a stored cursor</summary>

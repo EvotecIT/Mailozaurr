@@ -316,7 +316,7 @@ public sealed class MailApplicationBuilder {
     }
 
     /// <summary>Sends mail for every provider to an in-memory inbox instead, replacing registered send handlers and any send service.</summary>
-    /// <remarks>Processing the pending-message queue is refused, because queued messages would go to their real providers.</remarks>
+    /// <remarks>Processing the pending-message queue is refused, also for an explicit queue service, because queued messages would go to their real providers.</remarks>
     public MailApplicationBuilder UseInMemoryInbox(InMemoryMailInbox inbox) {
         if (inbox == null) throw new ArgumentNullException(nameof(inbox));
         _usesInMemoryInbox = true;
@@ -454,10 +454,8 @@ public sealed class MailApplicationBuilder {
         var sendService = _sendService ?? new RoutedMailSendService(profileStore, sendHandlers);
         var queueService = _queueService ?? new PendingMailQueueService(
             pendingMessageRepository,
-            ResolvePendingMessageDeadLetterRepository(),
-            _usesInMemoryInbox
-                ? (_, _, _, _) => throw new NotSupportedException("The pending-message queue can't be processed with an in-memory inbox.")
-                : null);
+            ResolvePendingMessageDeadLetterRepository());
+        if (_usesInMemoryInbox) queueService = new InspectionOnlyMailQueueService(queueService);
 
         return new MailApplication(
             profileStore,

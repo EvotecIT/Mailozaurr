@@ -60,6 +60,9 @@ public sealed class DraftMimeMessageFactory : IDraftMimeMessageFactory {
             return;
         }
 
+        // The JMAP identity supplies the sender when the message is submitted.
+        if (profile.Kind == MailProfileKind.Jmap) return;
+
         throw new InvalidOperationException($"Profile '{profile.Id}' does not define a sender and the draft does not specify one.");
     }
 
