@@ -47,7 +47,7 @@ public sealed partial class CmdletSendEmailMessage {
             smtpClient.Timeout = Timeout;
             smtpClient.ListUnsubscribe = _unsubscribe;
             smtpClient.Dkim = _dkim;
-            smtpClient.Proxy = _proxy;
+            if (_proxy != null) smtpClient.Proxy = _proxy;
 
             smtpClient.ErrorAction = errorAction;
             smtpClient.RetryCount = RetryCount;

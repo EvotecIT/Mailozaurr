@@ -142,25 +142,43 @@ public sealed class MailProxyOptions {
     }
 
     /// <summary>
-    /// Returns a value that differs for connections that must not share a pool. Proxy clients that were
-    /// not created from <see cref="MailProxyOptions"/> are only equal to themselves.
+    /// Returns a value that differs for connections that must not share a pool. Plain MailKit SOCKS and
+    /// HTTP clients, such as ones set by a client factory, compare by endpoint and credentials. Other
+    /// clients not created from <see cref="MailProxyOptions"/> are only equal to themselves.
     /// </summary>
     internal static string IdentityOf(IProxyClient? client) => client == null
         ? string.Empty
-        : ClientIdentities.GetValue(client, _ => "external:" + Interlocked.Increment(ref nextIdentity).ToString(CultureInfo.InvariantCulture));
+        : ClientIdentities.GetValue(client, IdentifyExternal);
 
-    /// <summary>Process-local identity of these settings. The password is only present as a keyed hash.</summary>
-    internal string CreateIdentity() {
-        var bytes = Encoding.UTF8.GetBytes($"{_userName.Length}:{_userName}{_password.Length}:{_password}");
+    private static string IdentifyExternal(IProxyClient client) {
+        // Exact types only: subclasses and HTTPS clients can carry settings that are not compared here.
+        if (client is ProxyClient proxy && (proxy.GetType() == typeof(Socks4Client) || proxy.GetType() == typeof(Socks4aClient) ||
+            proxy.GetType() == typeof(Socks5Client) || proxy.GetType() == typeof(HttpProxyClient))) {
+            var credential = proxy.ProxyCredentials;
+            var userName = string.IsNullOrEmpty(credential?.Domain) ? credential?.UserName : $"{credential!.Domain}\\{credential.UserName}";
+            return $"external:{proxy.GetType().Name}|{proxy.ProxyHost.ToUpperInvariant()}|{proxy.ProxyPort}|{proxy.LocalEndPoint}|" +
+                HashCredential(userName ?? string.Empty, credential?.Password ?? string.Empty);
+        }
+
+        return "external:" + Interlocked.Increment(ref nextIdentity).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static string HashCredential(string userName, string password) {
+        var bytes = Encoding.UTF8.GetBytes($"{userName.Length}:{userName}{password.Length}:{password}");
         try {
             using var hash = new HMACSHA256(IdentityKey);
-            var callback = ServerCertificateValidationCallback == null ? string.Empty :
-                CallbackIdentities.GetValue(ServerCertificateValidationCallback,
-                    _ => Interlocked.Increment(ref nextIdentity).ToString(CultureInfo.InvariantCulture));
-            return $"{Type}|{Host.ToUpperInvariant()}|{Port}|{Convert.ToBase64String(hash.ComputeHash(bytes))}|{callback}";
+            return Convert.ToBase64String(hash.ComputeHash(bytes));
         } finally {
             Array.Clear(bytes, 0, bytes.Length);
         }
+    }
+
+    /// <summary>Process-local identity of these settings. The password is only present as a keyed hash.</summary>
+    internal string CreateIdentity() {
+        var callback = ServerCertificateValidationCallback == null ? string.Empty :
+            CallbackIdentities.GetValue(ServerCertificateValidationCallback,
+                _ => Interlocked.Increment(ref nextIdentity).ToString(CultureInfo.InvariantCulture));
+        return $"{Type}|{Host.ToUpperInvariant()}|{Port}|{HashCredential(_userName, _password)}|{callback}";
     }
 
     /// <summary>Stores the proxy with a queued message. The password is protected like the server password.</summary>
@@ -201,7 +219,8 @@ public sealed class MailProxyOptions {
     }
 
     /// <summary>Returns the proxy type and endpoint without credentials.</summary>
-    public override string ToString() => $"{Type.ToString().ToLowerInvariant()}://{Host}:{Port}";
+    public override string ToString() =>
+        $"{Type.ToString().ToLowerInvariant()}://{(Host.IndexOf(':') >= 0 ? $"[{Host}]" : Host)}:{Port}";
 
     private static byte[] CreateIdentityKey() {
         var key = new byte[32];

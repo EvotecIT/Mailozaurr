@@ -62,15 +62,19 @@ public sealed class MailProxyTests {
     }
 
     [Theory]
-    [InlineData("127.0.0.1")]
-    [InlineData("::1")]
-    public async Task HttpsProxy_ThatNeverAnswersTheHandshake_TimesOut(string address) {
+    [InlineData(MailProxyType.Socks4, "127.0.0.1")]
+    [InlineData(MailProxyType.Socks4a, "127.0.0.1")]
+    [InlineData(MailProxyType.Socks5, "127.0.0.1")]
+    [InlineData(MailProxyType.Http, "127.0.0.1")]
+    [InlineData(MailProxyType.Https, "127.0.0.1")]
+    [InlineData(MailProxyType.Https, "::1")]
+    public async Task Proxy_ThatNeverAnswers_TimesOut(MailProxyType type, string address) {
         var listener = new TcpListener(IPAddress.Parse(address), 0);
         listener.Start();
         var accepted = listener.AcceptTcpClientAsync();
-        var client = new MailProxyOptions(MailProxyType.Https, address, ((IPEndPoint)listener.LocalEndpoint).Port).CreateClient();
+        var client = new MailProxyOptions(type, address, ((IPEndPoint)listener.LocalEndpoint).Port).CreateClient();
         try {
-            var attempt = client.ConnectAsync("mail.invalid", 25, 1000);
+            var attempt = client.ConnectAsync("127.0.0.1", 25, 1000);
 
             Assert.Same(attempt, await Task.WhenAny(attempt, Task.Delay(TimeSpan.FromSeconds(20))));
             await Assert.ThrowsAnyAsync<Exception>(() => attempt);
@@ -135,6 +139,28 @@ public sealed class MailProxyTests {
 
         Assert.False(info.Accepted);
         Assert.NotNull(info.Error);
+    }
+
+    [Fact]
+    public async Task ConnectionPool_ReusesConnectionsThroughAFactoryProxy() {
+        await using var smtpServer = new LoopbackSmtpServer();
+        await using var proxy = new LoopbackProxyServer();
+        var originalFactory = Smtp.ClientFactory;
+        SmtpConnectionPool.ClearConnectionPool();
+        Smtp.ClientFactory = _ => new ClientSmtp { ProxyClient = new MailKit.Net.Proxy.Socks5Client("127.0.0.1", proxy.Port) };
+        try {
+            for (var send = 0; send < 2; send++) {
+                var smtp = new Smtp { UseConnectionPool = true };
+                var result = await smtp.ConnectAsync("127.0.0.1", smtpServer.Port, SecureSocketOptions.None);
+                Assert.True(result.Status, result.Error);
+                smtp.Dispose();
+            }
+
+            Assert.Equal(1, smtpServer.Connections);
+        } finally {
+            SmtpConnectionPool.ClearConnectionPool();
+            Smtp.ClientFactory = originalFactory;
+        }
     }
 
     [Fact]

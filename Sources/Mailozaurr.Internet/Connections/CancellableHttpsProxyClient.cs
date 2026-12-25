@@ -45,7 +45,7 @@ internal sealed class CancellableHttpsProxyClient : ProxyClient {
                 : (_, certificate, chain, errors) => validation(ProxyHost, certificate, chain, errors));
             await stream.AuthenticateAsClientAsync(ProxyHost, null, SslProtocols.None, true).ConfigureAwait(false);
 
-            var authority = host.IndexOf(':') >= 0 ? $"[{host}]:{port}" : $"{host}:{port}";
+            var authority = host.IndexOf(':') >= 0 && host[0] != '[' ? $"[{host}]:{port}" : $"{host}:{port}";
             var request = $"CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n";
             if (Credential != null) {
                 var token = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Credential.UserName}:{Credential.Password}"));
