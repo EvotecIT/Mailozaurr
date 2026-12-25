@@ -13,13 +13,15 @@ internal sealed class LoopbackSmtpServer : IAsyncDisposable {
     private readonly List<Task> handlers = new();
     private readonly Task accepting;
     private readonly int recipientCode;
-    private readonly int contentCode;
     private readonly bool silentGreeting;
     private readonly bool dropAfterData;
     private readonly int? authenticationCode;
     private readonly bool advertiseDsn;
     private int authentications;
     internal ConcurrentQueue<string> MessageIds { get; } = new();
+    /// <summary>Submitted content as received, with CRLF line endings and dot stuffing removed.</summary>
+    internal ConcurrentQueue<byte[]> Messages { get; } = new();
+    internal int ContentCode { get; set; }
     internal ConcurrentQueue<string> MailFromCommands { get; } = new();
     internal ConcurrentQueue<string> RecipientCommands { get; } = new();
     private readonly TaskCompletionSource<bool> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -38,7 +40,7 @@ internal sealed class LoopbackSmtpServer : IAsyncDisposable {
 
     internal LoopbackSmtpServer(int recipientCode = 250, int contentCode = 250, bool silentGreeting = false, bool dropAfterData = false, int? authenticationCode = null, bool advertiseDsn = false) {
         this.recipientCode = recipientCode;
-        this.contentCode = contentCode;
+        ContentCode = contentCode;
         this.silentGreeting = silentGreeting;
         this.dropAfterData = dropAfterData;
         this.authenticationCode = authenticationCode;
@@ -127,15 +129,16 @@ internal sealed class LoopbackSmtpServer : IAsyncDisposable {
                             do {
                                 line = await reader.ReadLineAsync();
                                 if (line == null) return;
-                                if (line != ".") data.AppendLine(line);
+                                if (line != ".") data.Append(line.StartsWith(".", StringComparison.Ordinal) ? line.Substring(1) : line).Append("\r\n");
                             } while (line != ".");
+                            Messages.Enqueue(Encoding.ASCII.GetBytes(data.ToString()));
                             using (var mime = MimeKit.MimeMessage.Load(new MemoryStream(Encoding.ASCII.GetBytes(data.ToString())))) {
                                 MessageIds.Enqueue(mime.MessageId ?? string.Empty);
                             }
                             Interlocked.Increment(ref contentSubmissions);
                             if (dropAfterData) return;
-                            if (contentCode == 250) Interlocked.Increment(ref accepted);
-                            await writer.WriteLineAsync($"{contentCode} content response");
+                            if (ContentCode == 250) Interlocked.Increment(ref accepted);
+                            await writer.WriteLineAsync($"{ContentCode} content response");
                             break;
                         case "QUIT":
                             await writer.WriteLineAsync("221 bye");

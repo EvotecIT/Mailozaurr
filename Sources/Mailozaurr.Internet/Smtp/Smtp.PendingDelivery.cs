@@ -20,6 +20,8 @@ public partial class Smtp {
             var originalIdentity = smtp.ConnectionPoolIdentity;
             var originalCredential = smtp.Credential;
             var originalAuthMode = smtp.credentialAuthMode;
+            var originalProxy = smtp.Proxy;
+            var originalProxyClient = smtp.Client.ProxyClient;
             SmtpResult? acceptedResult = null;
             try {
                 var data = record.ProviderData;
@@ -32,6 +34,8 @@ public partial class Smtp {
                     if (data.TryGetValue(ProviderDataCheckCertificateRevocationKey, out value) && bool.TryParse(value, out flag)) smtp.CheckCertificateRevocation = flag;
                     if (data.TryGetValue(ProviderDataTimeoutKey, out value) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var timeout)) smtp.Timeout = timeout;
                 }
+                var queuedProxy = MailProxyOptions.ReadFrom(data, CredentialProtection.Default);
+                if (queuedProxy != null) smtp.Proxy = queuedProxy;
                 if (!string.IsNullOrWhiteSpace(record.UserName)) smtp.ConnectionPoolIdentity = record.UserName;
                 smtp.Credential = string.IsNullOrEmpty(record.UserName) ? null :
                     new NetworkCredential(record.UserName, CredentialProtection.UnprotectWithFallback(record.Password));
@@ -85,6 +89,8 @@ public partial class Smtp {
                 smtp.ConnectionPoolIdentity = originalIdentity;
                 smtp.Credential = originalCredential;
                 smtp.credentialAuthMode = originalAuthMode;
+                smtp._proxy = originalProxy;
+                smtp.Client.ProxyClient = originalProxyClient;
             }
         }
     }

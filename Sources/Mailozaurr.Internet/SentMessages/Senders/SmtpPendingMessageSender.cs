@@ -76,6 +76,10 @@ public sealed class SmtpPendingMessageSender : IPendingMessageSender {
             client.ServerCertificateValidationCallback = (_, _, _, _) => true;
         }
         client.CheckCertificateRevocation = checkRevocation;
+        var proxy = MailProxyOptions.ReadFrom(record.ProviderData, credentialProtector);
+        if (proxy != null) {
+            client.ProxyClient = proxy.CreateClient();
+        }
 
         try {
             await client.ConnectAsync(record.Server!, port, secureSocketOptions, ct).ConfigureAwait(false);

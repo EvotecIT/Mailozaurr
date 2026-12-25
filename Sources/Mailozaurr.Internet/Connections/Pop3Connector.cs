@@ -52,6 +52,7 @@ public static class Pop3Connector {
             request.RetryCount,
             request.RetryDelayMilliseconds,
             request.RetryDelayBackoff,
+            request.Proxy,
             cancellationToken);
     }
     /// <summary>
@@ -81,8 +82,44 @@ public static class Pop3Connector {
         int retryDelayMilliseconds,
         double retryDelayBackoff,
         CancellationToken cancellationToken = default) =>
+        ConnectAsync(server, port, options, timeout, skipCertificateRevocation, skipCertificateValidation,
+            authenticateAsync, retryCount, retryDelayMilliseconds, retryDelayBackoff, null, cancellationToken);
+
+    /// <summary>
+    /// Connects and authenticates through an optional proxy with retry support.
+    /// </summary>
+    /// <param name="server">Server hostname.</param>
+    /// <param name="port">Server port.</param>
+    /// <param name="options">Secure socket options.</param>
+    /// <param name="timeout">Connection timeout.</param>
+    /// <param name="skipCertificateRevocation">Skip certificate revocation check.</param>
+    /// <param name="skipCertificateValidation">Skip certificate validation.</param>
+    /// <param name="authenticateAsync">Delegate performing authentication.</param>
+    /// <param name="retryCount">Number of retry attempts.</param>
+    /// <param name="retryDelayMilliseconds">Initial delay between retries.</param>
+    /// <param name="retryDelayBackoff">Multiplier for delay backoff.</param>
+    /// <param name="proxy">Proxy used to reach the server, or null to connect directly.</param>
+    /// <param name="cancellationToken">Token used to cancel the operation.</param>
+    /// <returns>Authenticated client.</returns>
+    public static Task<Pop3Client> ConnectAsync(
+        string server,
+        int port,
+        SecureSocketOptions options,
+        int timeout,
+        bool skipCertificateRevocation,
+        bool skipCertificateValidation,
+        Func<Pop3Client, CancellationToken, Task> authenticateAsync,
+        int retryCount,
+        int retryDelayMilliseconds,
+        double retryDelayBackoff,
+        MailProxyOptions? proxy,
+        CancellationToken cancellationToken) =>
         ConnectionRetrier.ConnectAsync(
-            ClientFactory,
+            () => {
+                var client = ClientFactory();
+                if (proxy != null) client.ProxyClient = proxy.CreateClient();
+                return client;
+            },
             "POP3",
             server,
             port,
