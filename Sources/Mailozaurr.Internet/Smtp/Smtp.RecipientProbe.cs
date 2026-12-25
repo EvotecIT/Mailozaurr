@@ -49,7 +49,8 @@ public partial class Smtp {
         SecureSocketOptions secureSocketOptions,
         bool useSsl,
         MailProxyOptions? proxy) =>
-        ProbeRecipient(server, port, recipient, sender, heloHost, secureSocketOptions, useSsl, proxy?.CreateClient());
+        ProbeRecipient(server, port, recipient, sender, heloHost, secureSocketOptions, useSsl,
+            proxy == null ? null : proxy.CreateClient);
 
     private static SmtpRecipientProbeInfo ProbeRecipient(
         string server,
@@ -59,7 +60,7 @@ public partial class Smtp {
         string heloHost,
         SecureSocketOptions secureSocketOptions,
         bool useSsl,
-        IProxyClient? proxy) {
+        Func<IProxyClient>? createProxy) {
         if (!SmtpValidation.TryValidateServer(server, port, out var validationError)) {
             return new SmtpRecipientProbeInfo(server ?? string.Empty, port, heloHost, sender, recipient, null, false, null, null, null, null, false, validationError);
         }
@@ -91,6 +92,8 @@ public partial class Smtp {
         try {
             using var tcpClient = new TcpClient();
             Stream stream;
+            // Created here so that settings MailKit rejects become a probe result.
+            var proxy = createProxy?.Invoke();
             if (proxy != null) {
                 stream = proxy.Connect(server, port, RecipientProbeTimeoutMilliseconds);
                 if (stream.CanTimeout) {

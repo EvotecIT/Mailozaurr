@@ -37,8 +37,12 @@ internal sealed class CancellableHttpsProxyClient : ProxyClient {
         try {
             client = await OpenSocketAsync(cancellationToken).ConfigureAwait(false);
             registration = cancellationToken.Register(client.Close);
-            // Same order as MailKit: the proxy's callback, the process-wide one, then default validation.
-            stream = new SslStream(client.GetStream(), false, _validation ?? ServicePointManager.ServerCertificateValidationCallback);
+            // As in MailKit: the proxy's callback, then the process-wide one, then default validation,
+            // with the proxy host as the sender.
+            var validation = _validation ?? ServicePointManager.ServerCertificateValidationCallback;
+            stream = new SslStream(client.GetStream(), false, validation == null
+                ? null
+                : (_, certificate, chain, errors) => validation(ProxyHost, certificate, chain, errors));
             await stream.AuthenticateAsClientAsync(ProxyHost, null, SslProtocols.None, true).ConfigureAwait(false);
 
             var authority = host.IndexOf(':') >= 0 ? $"[{host}]:{port}" : $"{host}:{port}";
@@ -78,15 +82,19 @@ internal sealed class CancellableHttpsProxyClient : ProxyClient {
                 continue;
             }
 
-            var client = LocalEndPoint == null ? new TcpClient(address.AddressFamily) : new TcpClient(LocalEndPoint);
-            using var registration = cancellationToken.Register(client.Close);
+            TcpClient? client = null;
+            CancellationTokenRegistration registration = default;
             try {
+                client = LocalEndPoint == null ? new TcpClient(address.AddressFamily) : new TcpClient(LocalEndPoint);
+                registration = cancellationToken.Register(client.Close);
                 await client.ConnectAsync(address, ProxyPort).ConfigureAwait(false);
                 return client;
             } catch (Exception exception) {
-                client.Close();
+                client?.Close();
                 cancellationToken.ThrowIfCancellationRequested();
                 failure = exception;
+            } finally {
+                registration.Dispose();
             }
         }
 

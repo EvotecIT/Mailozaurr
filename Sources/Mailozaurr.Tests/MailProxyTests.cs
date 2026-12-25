@@ -112,8 +112,9 @@ public sealed class MailProxyTests {
         await using var smtpServer = new LoopbackSmtpServer();
         await using var proxy = new LoopbackProxyServer(certificate);
         var original = ServicePointManager.ServerCertificateValidationCallback;
-        ServicePointManager.ServerCertificateValidationCallback = (_, presented, _, errors) =>
-            presented?.GetCertHashString() == certificate.GetCertHashString() || errors == System.Net.Security.SslPolicyErrors.None;
+        ServicePointManager.ServerCertificateValidationCallback = (sender, presented, _, errors) =>
+            presented?.GetCertHashString() == certificate.GetCertHashString() ? Equals(sender, "127.0.0.1")
+                : errors == System.Net.Security.SslPolicyErrors.None;
         try {
             var client = new MailProxyOptions(MailProxyType.Https, "127.0.0.1", proxy.Port).CreateClient();
             using var stream = await client.ConnectAsync("mail.invalid", smtpServer.Port, 10000);
@@ -124,6 +125,17 @@ public sealed class MailProxyTests {
         }
     }
 #endif
+
+    [Fact]
+    public void RecipientProbe_ReportsAProxyThatCannotBeCreated() {
+        var proxy = new MailProxyOptions(MailProxyType.Socks5, new string('a', 256), 1080);
+
+        var info = Smtp.TestRecipient("mail.invalid", 25, "recipient@example.com", "sender@example.com", "localhost",
+            SecureSocketOptions.None, false, proxy);
+
+        Assert.False(info.Accepted);
+        Assert.NotNull(info.Error);
+    }
 
     [Fact]
     public async Task ConnectionPool_KeepsProxiesApart() {

@@ -488,7 +488,8 @@ public partial class Smtp {
 
         SmtpRecipientProbeInfo? recipientProbe = null;
         if (!string.IsNullOrWhiteSpace(recipient)) {
-            recipientProbe = ProbeRecipient(server, port, recipient!, sender, heloHost, secureSocketOptions, useSsl, transportProxy);
+            recipientProbe = ProbeRecipient(server, port, recipient!, sender, heloHost, secureSocketOptions, useSsl,
+                transportProxy == null ? null : () => transportProxy);
         }
 
         SmtpValidationMessageInfo? validationMessageInfo = null;
