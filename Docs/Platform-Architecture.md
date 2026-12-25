@@ -92,7 +92,7 @@ OfficeIMO.Email does not own:
 
 - SMTP, IMAP, POP3, Microsoft Graph, or Gmail transport
 - provider authentication and token acquisition
-- DKIM, ARC, or OpenPGP transport workflows
+- DKIM or OpenPGP transport workflows
 - MailKit or MimeKit object models
 - automatic certificate or key discovery
 
@@ -106,7 +106,7 @@ The PowerShell module includes OfficeIMO.Security and supplies it explicitly so 
 
 ### MimeKit and MailKit
 
-MimeKit remains the owner of `MimeMessage`, transport MIME composition, MIME canonicalization, DKIM, ARC, S/MIME, and OpenPGP behaviour used by Mailozaurr.
+MimeKit remains the owner of `MimeMessage`, transport MIME composition, MIME canonicalization, DKIM, S/MIME, and OpenPGP behaviour used by Mailozaurr.
 
 MailKit remains the SMTP, IMAP, and POP3 protocol engine.
 
@@ -178,7 +178,7 @@ It owns:
 
 - common public mail models, results, diagnostics, and provider capabilities
 - MIME composition, parsing helpers, attachments, and inline resources
-- DKIM, ARC, transport S/MIME, and OpenPGP
+- DKIM, transport S/MIME, and OpenPGP
 - SMTP, IMAP, and POP3
 - common connection, retry, pending-message, and sent-message infrastructure
 - protocol authentication using caller-supplied credentials or OAuth tokens
@@ -370,7 +370,7 @@ Exit gate: large artifact migrations are bounded, resumable, auditable, and inde
 - [ ] Define certificate-selection and trust-policy inputs without embedding transport account or key-discovery logic in OfficeIMO.Email.
 - [ ] Validate protected EML, MSG, TNEF, and store extraction paths with OfficeIMO.Security supplied explicitly.
 - [ ] Add cross-engine tests proving that MimeKit-produced signed/encrypted messages survive OfficeIMO artifact workflows and can return to MimeKit with the protected entity intact.
-- [ ] Keep outbound DKIM, ARC, OpenPGP, and transport S/MIME composition in Mailozaurr/MimeKit.
+- [ ] Keep outbound DKIM, OpenPGP, and transport S/MIME composition in Mailozaurr/MimeKit.
 
 Exit gate: artifact consumers can preserve, inspect, verify, and decrypt protected content with an explicit trust policy, while ordinary OfficeIMO.Email use remains free of OfficeIMO.Security.
 
@@ -659,7 +659,7 @@ Do not create these packages in the initial migration:
 
 Reconsider a smaller shared package only after a concrete consumer demonstrates that the accepted `Mailozaurr.Internet` transitive cost is material. Examples include a Graph-only host for which MailKit causes a measured deployment problem or multiple independent consumers requiring a reusable OfficeIMO/MimeKit bridge.
 
-This plan also does not move SMTP, IMAP, POP3, Graph, Gmail, authentication, DKIM, ARC, or OpenPGP into OfficeIMO.Email. It does not replace MimeKit/MailKit with OfficeIMO.Security. It does not split OfficeIMO.Email by every artifact format.
+This plan also does not move SMTP, IMAP, POP3, Graph, Gmail, authentication, DKIM, or OpenPGP into OfficeIMO.Email. It does not replace MimeKit/MailKit with OfficeIMO.Security. It does not split OfficeIMO.Email by every artifact format.
 
 ## Completion Definition
 
