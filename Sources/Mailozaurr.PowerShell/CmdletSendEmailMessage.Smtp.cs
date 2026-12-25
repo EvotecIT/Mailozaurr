@@ -45,6 +45,9 @@ public sealed partial class CmdletSendEmailMessage {
             smtpClient.InlineAttachments = AttachmentInputConverter.Convert(InlineAttachment);
             if (Headers != null) smtpClient.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
             smtpClient.Timeout = Timeout;
+            smtpClient.ListUnsubscribe = _unsubscribe;
+            smtpClient.Dkim = _dkim;
+            if (_proxy != null) smtpClient.Proxy = _proxy;
 
             smtpClient.ErrorAction = errorAction;
             smtpClient.RetryCount = RetryCount;

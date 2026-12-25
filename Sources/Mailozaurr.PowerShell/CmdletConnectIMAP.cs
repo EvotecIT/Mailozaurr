@@ -131,6 +131,23 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
     public double RetryDelayBackoff { get; set; } = 1.0;
 
     /// <summary>
+    /// <para type="description">Proxy used to reach the server, such as socks5://proxy.example.com:1080. Schemes: socks4, socks4a, socks5, http and https.</para>
+    /// </summary>
+    [Parameter(ParameterSetName = "OAuth2")]
+    [Parameter(ParameterSetName = "Credential")]
+    [Parameter(ParameterSetName = "ClearText")]
+    public string? Proxy { get; set; }
+
+    /// <summary>
+    /// <para type="description">Credentials for the proxy.</para>
+    /// </summary>
+    [Parameter(ParameterSetName = "OAuth2")]
+    [Parameter(ParameterSetName = "Credential")]
+    [Parameter(ParameterSetName = "ClearText")]
+    [Credential]
+    public PSCredential? ProxyCredential { get; set; }
+
+    /// <summary>
     /// <para type="description">Enables OAuth2 authentication. Use with a PSCredential object containing the access token as the password.</para>
     /// </summary>
     [Parameter(ParameterSetName = "OAuth2")]
@@ -164,6 +181,7 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
         }
 
         ImapClient client;
+        var proxy = MailProxyCmdletSupport.Create(Proxy, ProxyCredential);
         try {
             client = await ImapConnector.ConnectAsync(
                 Server,
@@ -176,6 +194,7 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
                 RetryCount,
                 RetryDelayMilliseconds,
                 RetryDelayBackoff,
+                proxy,
                 CancelToken);
         } catch (Exception ex) {
             WriteWarning($"Connect-IMAP - {ex.Message}");

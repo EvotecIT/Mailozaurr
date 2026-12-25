@@ -71,6 +71,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         string fromName = fromNameRaw ?? string.Empty;
 
         try {
+            ResolveDeliveryOptions();
             if (SendGrid || EmailProvider == EmailProvider.SendGrid) {
                 ProcessSendGrid(fromEmail, fromName);
             } else if (EmailProvider == EmailProvider.Mailgun) {
@@ -113,7 +114,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         sendGrid.Priority = Priority;
         sendGrid.Attachments = AttachmentInputConverter.Convert(Attachment);
         sendGrid.InlineAttachments = AttachmentInputConverter.Convert(InlineAttachment);
-        if (Headers != null) sendGrid.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
+        if (CreateProviderHeaders() is { } headers) sendGrid.Headers = headers;
         sendGrid.SeparateTo = SeparateTo;
         sendGrid.ErrorAction = errorAction;
         sendGrid.RetryCount = RetryCount;
@@ -150,7 +151,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         if (HTML != null) mailgun.Html = string.Join("", HTML);
         mailgun.Attachments = AttachmentInputConverter.Convert(Attachment);
         mailgun.InlineAttachments = AttachmentInputConverter.Convert(InlineAttachment);
-        if (Headers != null) mailgun.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
+        if (CreateProviderHeaders() is { } headers) mailgun.Headers = headers;
         mailgun.ErrorAction = errorAction;
         mailgun.RetryCount = RetryCount;
         mailgun.RetryDelayMilliseconds = RetryDelayMilliseconds;
@@ -185,7 +186,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         if (HTML != null) ses.Html = string.Join("", HTML);
         ses.Attachments = AttachmentInputConverter.Convert(Attachment);
         ses.InlineAttachments = AttachmentInputConverter.Convert(InlineAttachment);
-        if (Headers != null) ses.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
+        if (CreateProviderHeaders() is { } headers) ses.Headers = headers;
         ses.ErrorAction = errorAction;
         ses.RetryCount = RetryCount;
         ses.RetryDelayMilliseconds = RetryDelayMilliseconds;
@@ -220,7 +221,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         smtp.Attachments = AttachmentInputConverter.Convert(Attachment);
         smtp.InlineAttachments = AttachmentInputConverter.Convert(InlineAttachment);
         smtp.Priority = Priority;
-        if (Headers != null) smtp.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
+        if (CreateProviderHeaders() is { } headers) smtp.Headers = headers;
         smtp.CreateMessage(CancellationToken.None);
 
         if (Credential == null) {
@@ -287,7 +288,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         graph.RequestDeliveryReceipt = RequestDeliveryReceipt;
         ApplyGraphBody(graph);
         graph.Attachments = MergeGraphAttachments(Attachment, InlineAttachment);
-        if (Headers != null) graph.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
+        if (CreateProviderHeaders() is { } headers) graph.Headers = headers;
         // Apply optional Graph policy without introducing new cmdlets
         var defaultPolicy = MailozaurrOptions.DefaultGraphPolicy;
         var retryCountBound = MyInvocation.BoundParameters.ContainsKey(nameof(RetryCount));
@@ -412,7 +413,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         graph.RequestDeliveryReceipt = RequestDeliveryReceipt;
         ApplyGraphBody(graph);
         graph.Attachments = MergeGraphAttachments(Attachment, InlineAttachment);
-        if (Headers != null) graph.Headers = Headers.Cast<DictionaryEntry>().ToDictionary(d => d.Key?.ToString() ?? string.Empty, d => d.Value?.ToString() ?? string.Empty);
+        if (CreateProviderHeaders() is { } headers) graph.Headers = headers;
         graph.CreateAttachments();
         long size = graph.RawAttachmentSizeBytes;
         if (size > GraphAttachmentLimitBytes) {

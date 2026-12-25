@@ -62,6 +62,11 @@ public sealed class ImapConnectionRequest {
     }
 
     /// <summary>
+    /// Gets or initializes the proxy used to reach the server.
+    /// </summary>
+    public MailProxyOptions? Proxy { get; init; }
+
+    /// <summary>
     /// Gets the IMAP server hostname.
     /// </summary>
     public string Server { get; }

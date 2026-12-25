@@ -19,6 +19,25 @@ public partial class Smtp {
         SmtpValidationMessageRequest request,
         SecureSocketOptions secureSocketOptions = SecureSocketOptions.Auto,
         bool useSsl = false) {
+        return SendValidationMessage(server, port, request, secureSocketOptions, useSsl, null);
+    }
+
+    /// <summary>
+    /// Sends a neutral validation message through the specified SMTP server, optionally through a proxy.
+    /// </summary>
+    /// <param name="server">SMTP server name.</param>
+    /// <param name="port">SMTP server port.</param>
+    /// <param name="request">Validation message settings.</param>
+    /// <param name="secureSocketOptions">Controls SSL/TLS usage.</param>
+    /// <param name="useSsl">Compatibility flag overriding <paramref name="secureSocketOptions"/> when set.</param>
+    /// <param name="proxy">Optional proxy used to reach the server.</param>
+    public static SmtpValidationMessageInfo SendValidationMessage(
+        string server,
+        int port,
+        SmtpValidationMessageRequest request,
+        SecureSocketOptions secureSocketOptions,
+        bool useSsl,
+        MailProxyOptions? proxy) {
         if (request == null) {
             throw new ArgumentNullException(nameof(request));
         }
@@ -37,6 +56,7 @@ public partial class Smtp {
             : request.Body!;
 
         var smtp = new Smtp();
+        if (proxy != null) smtp.Proxy = proxy;
         var messageId = MimeUtils.GenerateMessageId(server);
         SmtpResult result;
         try {

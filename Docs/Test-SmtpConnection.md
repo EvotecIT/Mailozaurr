@@ -17,17 +17,17 @@ probe or send an explicit validation message for authorized mail-flow testing.
 ## SYNTAX
 ### Connection (Default)
 ```powershell
-Test-SmtpConnection [-Server <string>] [-Domain <string>] [-ExchangeOnlineDirect] [-Port <int>] [-UseSsl] [-WhatIf] [-Confirm] [<CommonParameters>]
+Test-SmtpConnection [-Server <string>] [-Domain <string>] [-ExchangeOnlineDirect] [-Port <int>] [-UseSsl] [-Proxy <string>] [-ProxyCredential <pscredential>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### RecipientProbe
 ```powershell
-Test-SmtpConnection -Recipient <string> [-Server <string>] [-Domain <string>] [-ExchangeOnlineDirect] [-Port <int>] [-UseSsl] [-Sender <string>] [-HeloHost <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Test-SmtpConnection -Recipient <string> [-Server <string>] [-Domain <string>] [-ExchangeOnlineDirect] [-Port <int>] [-UseSsl] [-Sender <string>] [-HeloHost <string>] [-Proxy <string>] [-ProxyCredential <pscredential>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ValidationMessage
 ```powershell
-Test-SmtpConnection -Recipient <string> -SendValidationMessage -IUnderstandThisSendsEmail [-Server <string>] [-Domain <string>] [-ExchangeOnlineDirect] [-Port <int>] [-UseSsl] [-Sender <string>] [-HeloHost <string>] [-TestId <string>] [-ValidationSubject <string>] [-ValidationBody <string>] [-HighPriority] [-WhatIf] [-Confirm] [<CommonParameters>]
+Test-SmtpConnection -Recipient <string> -SendValidationMessage -IUnderstandThisSendsEmail [-Server <string>] [-Domain <string>] [-ExchangeOnlineDirect] [-Port <int>] [-UseSsl] [-Sender <string>] [-HeloHost <string>] [-TestId <string>] [-ValidationSubject <string>] [-ValidationBody <string>] [-HighPriority] [-Proxy <string>] [-ProxyCredential <pscredential>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -146,6 +146,38 @@ TCP port used for the SMTP connection.
 
 ```yaml
 Type: Int32
+Parameter Sets: Connection, RecipientProbe, ValidationMessage
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Proxy
+Proxy used for every connection of the test, such as socks5://proxy.example.com:1080.
+
+```yaml
+Type: String
+Parameter Sets: Connection, RecipientProbe, ValidationMessage
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ProxyCredential
+Credentials for the proxy.
+
+```yaml
+Type: PSCredential
 Parameter Sets: Connection, RecipientProbe, ValidationMessage
 Aliases: None
 Possible values:

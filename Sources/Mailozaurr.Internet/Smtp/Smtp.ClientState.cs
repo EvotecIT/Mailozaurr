@@ -93,6 +93,8 @@ public partial class Smtp {
         target.Attachments = source.Attachments;
         target.InlineAttachments = source.InlineAttachments;
         target.Headers = source.Headers;
+        target.ListUnsubscribe = source.ListUnsubscribe;
+        target.ProxyClient = source.ProxyClient;
         target.From = source.From;
         target.To = source.To;
         target.Cc = source.Cc;
@@ -116,6 +118,7 @@ public partial class Smtp {
         client.To = client.Cc = client.Bcc = null;
         client.Attachments = client.InlineAttachments = null;
         client.Headers = null;
+        client.ListUnsubscribe = null;
         client.Message = new MimeMessage();
         client.Priority = default;
         client.DeliveryNotificationOption = null;

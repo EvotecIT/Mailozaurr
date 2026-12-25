@@ -91,6 +91,10 @@ public sealed class SmtpSessionRequest {
     public bool DryRun { get; init; }
     /// <summary>Whether the connected session should authenticate.</summary>
     public bool Authenticate { get; init; } = true;
+    /// <summary>Optional proxy used to reach the server.</summary>
+    public MailProxyOptions? Proxy { get; init; }
+    /// <summary>Optional DKIM signing applied to messages sent over this session.</summary>
+    public DkimSigningOptions? Dkim { get; init; }
     /// <summary>Auth username.</summary>
     public string UserName { get; init; } = string.Empty;
     /// <summary>Auth password.</summary>
@@ -168,6 +172,8 @@ public static class SmtpSessionService {
         smtp.SkipCertificateValidation = request.SkipCertificateValidation;
         smtp.CheckCertificateRevocation = !request.SkipCertificateRevocation;
         smtp.DryRun = request.DryRun;
+        if (request.Proxy != null) smtp.Proxy = request.Proxy;
+        if (request.Dkim != null) smtp.Dkim = request.Dkim;
 
         var secureOptions = (request.SecurityMode?.ToMailKit() ?? request.SecureSocketOptions)
             .ResolveEffective(request.UseSsl);

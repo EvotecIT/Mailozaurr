@@ -127,6 +127,41 @@ leave acceptance unknown. That result has `DeliveryUnknown = true` and stops
 automatic retries to avoid a duplicate; reconcile delivery before manually
 resending. Successful acceptance is separate from arrival in the recipient's inbox.
 
+## DKIM signing, unsubscribe headers and proxies
+
+### DKIM
+
+SMTP messages can be DKIM signed with an RSA key (1024 bits or more) or an Ed25519 key in PEM form. The signature is added after S/MIME or PGP processing and after the headers are set, using relaxed canonicalization. `From`, `To`, `Cc`, `Subject`, `Date`, `Message-Id`, `MIME-Version`, the content headers and the `List-Unsubscribe` headers are signed when present; `-DkimHeader` changes that list.
+
+```powershell
+Send-EmailMessage -Server 'smtp.example.com' -Port 587 -SecureSocketOptions StartTls -Credential $credential `
+    -From 'news@example.com' -To 'reader@example.org' -Subject 'News' -Text 'Hello' `
+    -DkimDomain 'example.com' -DkimSelector 'mail' -DkimPrivateKeyPath './dkim.private.pem' `
+    -ListUnsubscribe 'mailto:unsubscribe@example.com', 'https://example.com/unsubscribe?id=123' `
+    -ListUnsubscribeOneClick
+```
+
+`-DkimPrivateKey` accepts the PEM text itself, for keys that come from a secret store. A queued message is stored already signed, so the key is never written to the queue. In .NET, set `Smtp.Dkim` to a `DkimSigningOptions`.
+
+DKIM signing applies to SMTP only. Graph, Gmail, SendGrid, Mailgun and Amazon SES sign with their own settings.
+
+### List-Unsubscribe
+
+`-ListUnsubscribe` takes `mailto:` and `https:` addresses. `-ListUnsubscribeOneClick` adds `List-Unsubscribe-Post` ([RFC 8058](https://www.rfc-editor.org/rfc/rfc8058)) and needs an `https:` address. The headers are also sent through Gmail, SendGrid, Mailgun and Amazon SES. Microsoft Graph accepts only `x-` custom headers, so `Send-EmailMessage` reports an error for Graph. In .NET, set `Smtp.ListUnsubscribe` to a `ListUnsubscribeOptions`.
+
+### Proxies
+
+SMTP, IMAP and POP3 connections can go through a SOCKS4, SOCKS4a, SOCKS5, HTTP or HTTPS proxy:
+
+```powershell
+Test-SmtpConnection -Server 'smtp.example.com' -Port 587 -Proxy 'socks5://proxy.example.com:1080'
+
+Connect-IMAP -Server 'imap.example.com' -Credential $credential `
+    -Proxy 'https://proxy.example.com:3128' -ProxyCredential $proxyCredential
+```
+
+`Connect-POP3` and `Send-EmailMessage` take the same two parameters. An `http://` proxy receives its password unencrypted, so use `https://` when the proxy needs one. Queued messages keep their proxy, with the password protected the same way as the queue's other secrets. In .NET, pass `MailProxyOptions.Parse(...)` to `Smtp.Proxy` or to a connection request.
+
 ## Core dependencies (V2)
 
 - [MailKit](https://github.com/jstedfast/MailKit) - licensed MIT
@@ -200,7 +235,7 @@ The scope reuses a reader for queries and closes it even when the block throws. 
 
 ## Lower-level EML, MSG, OFT, and TNEF files
 
-Mailozaurr keeps transport, mailbox access, MimeKit message composition, PGP, DKIM, ARC, and outbound S/MIME workflows. OfficeIMO.Email owns local EML, MSG, OFT, and TNEF artifact reading, writing, and projection, including typed Outlook items, RTF-backed bodies, embedded items, retained MAPI properties, and bounded S/MIME verification through OfficeIMO.Security.
+Mailozaurr keeps transport, mailbox access, MimeKit message composition, PGP, DKIM signing, and outbound S/MIME workflows. OfficeIMO.Email owns local EML, MSG, OFT, and TNEF artifact reading, writing, and projection, including typed Outlook items, RTF-backed bodies, embedded items, retained MAPI properties, and bounded S/MIME verification through OfficeIMO.Security.
 
 PowerShell callers can import EML, MSG, OFT, and TNEF files through the same command. The returned message owns its OfficeIMO document, so dispose it when the projection is no longer needed:
 
@@ -391,9 +426,9 @@ If you want practical profile setup and usage guidance for CLI and MCP, see [Con
 
 The repository now includes a cross-platform `mailozaurr` executable and an MCP server hosted by that same executable.
 
-The CLI and application packages are built by the repository release pipeline. Until those packages are published, run the CLI from a checkout as shown below.
+The CLI is published on NuGet as [`Mailozaurr.Cli`](https://www.nuget.org/packages/Mailozaurr.Cli).
 
-To see the current command surface from source:
+To run it from a checkout and see the current command surface:
 
 ```powershell
 dotnet run --project Sources/Mailozaurr.Cli -- --help
@@ -581,6 +616,7 @@ This will make sure the project has required libraries.
   - [x] Amazon SES API
   - [x] Office 365 Graph API
   - [x] PGP/MIME encryption and signature verification
+  - [x] DKIM signing for SMTP, `List-Unsubscribe` headers, and SOCKS or HTTP(S) proxies ([details](#dkim-signing-unsubscribe-headers-and-proxies))
   - Optional retry logic for `Send-EmailMessage` via `-RetryCount`, `-RetryDelayMilliseconds`, `-RetryDelayBackoff` and `-RetryAlways`. Graph sends and SMTP delivery sessions stop when delivery is uncertain, even with `-RetryAlways`.
   - Optional SMTP connection pooling via `-UseConnectionPool` and `-ConnectionPoolSize` for faster repeated sends. Use `Clear-SmtpConnectionPool` to reset the pool and `Test-SmtpConnection` to check if your server keeps connections open.
   - Pooled connections are partitioned by account, credential fingerprint, authentication mode, TLS mode, certificate callback, revocation policy, and local domain. Message content belongs to the current caller. Connections with a caller-owned protocol logger are kept outside the pool. .NET callers use `ConnectAndAuthenticateAsync`, or call `ConfigureAuthentication` before a separate `Connect` and `Authenticate`, to reuse authenticated connections. PowerShell supplies that context automatically.
