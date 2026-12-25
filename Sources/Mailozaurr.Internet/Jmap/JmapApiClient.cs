@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Mailozaurr;
 
-/// <summary>Bounded RFC 8620 and RFC 8621 client for discovery and core mail reads.</summary>
+/// <summary>Bounded RFC 8620 and RFC 8621 client for discovery, core mail reads and sending.</summary>
 public sealed partial class JmapApiClient : IDisposable {
     private const int DefaultMaximumResponseBytes = 16 * 1024 * 1024;
     private readonly HttpClient _client;
@@ -70,7 +70,7 @@ public sealed partial class JmapApiClient : IDisposable {
             if (!forceRefresh && _session != null) return _session;
             using var response = await SendSessionDiscoveryAsync(cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) {
-                throw new JmapApiException("sessionRequestFailed", $"JMAP session discovery failed ({(int)response.StatusCode}).");
+                throw new JmapApiException("sessionRequestFailed", $"JMAP session discovery failed ({(int)response.StatusCode}).", response.StatusCode);
             }
             var payload = await ReadBoundedAsync(response.Content, cancellationToken).ConfigureAwait(false);
             JmapSessionResource? session;
@@ -297,11 +297,7 @@ public sealed partial class JmapApiClient : IDisposable {
                 throw new JmapApiException("invalidRedirect", "JMAP session discovery returned a redirect without a Location header.");
             }
             var redirected = location.IsAbsoluteUri ? location : new Uri(current, location);
-            redirected = ValidateHttpsUri(redirected, "session redirect URL");
-            if (!_allowCrossOriginApiUrl && !HasSameOrigin(SessionUrl, redirected)) {
-                throw new JmapApiException("crossOriginRedirect", "JMAP session discovery redirected to a different origin; explicit cross-origin authorization is required.");
-            }
-            current = redirected;
+            current = ValidateEndpoint(redirected, "session redirect URL", "crossOriginRedirect");
         }
         throw new JmapApiException("tooManyRedirects", "JMAP session discovery exceeded five redirects.");
     }

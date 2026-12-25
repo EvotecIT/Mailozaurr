@@ -37,6 +37,7 @@ public sealed class MailApplicationBuilder {
     private IMailMessageActionService? _messageActionService;
     private IMailSendService? _sendService;
     private IMailQueueService? _queueService;
+    private bool _usesInMemoryInbox;
     private IDraftMimeMessageFactory? _draftMimeMessageFactory;
     private IPendingMessageRepository? _pendingMessageRepository;
     private IPendingMessageDeadLetterRepository? _pendingMessageDeadLetterRepository;
@@ -310,7 +311,21 @@ public sealed class MailApplicationBuilder {
 
     /// <summary>Adds a send handler.</summary>
     public MailApplicationBuilder AddSendHandler(IMailSendHandler handler) {
-        _sendHandlers.Add(handler ?? throw new ArgumentNullException(nameof(handler)));
+        if (handler == null) throw new ArgumentNullException(nameof(handler));
+        if (_usesInMemoryInbox) throw new InvalidOperationException("Send handlers can't be added to an application that uses an in-memory inbox.");
+        _sendHandlers.Add(handler);
+        return this;
+    }
+
+    /// <summary>Sends mail for every provider to an in-memory inbox instead, replacing registered send handlers and any send service.</summary>
+    /// <remarks>Processing the pending-message queue is refused, also for an explicit queue service, because queued messages would go to their real providers.
+    /// A send service registered after this call takes the inbox's place. Send handlers can't be added, because the inbox handles every provider.</remarks>
+    public MailApplicationBuilder UseInMemoryInbox(InMemoryMailInbox inbox) {
+        if (inbox == null) throw new ArgumentNullException(nameof(inbox));
+        _usesInMemoryInbox = true;
+        _sendService = null;
+        _sendHandlers.Clear();
+        _sendHandlers.AddRange(MailCapabilityCatalog.SendServiceProfileKinds.Select(inbox.CreateSendHandler));
         return this;
     }
 
@@ -378,6 +393,9 @@ public sealed class MailApplicationBuilder {
         if (_options.EnableSesSendHandler && !sendHandlers.Any(handler => handler.Kind == MailProfileKind.Ses)) {
             sendHandlers.Add(new SesMailSendHandler(secretStore, pendingMessageRepository));
         }
+        if (_options.EnableJmapSendHandler && !sendHandlers.Any(handler => handler.Kind == MailProfileKind.Jmap)) {
+            sendHandlers.Add(new JmapMailSendHandler(jmapSessionFactory));
+        }
 
         var availableCapabilities = MailCapabilityCatalog.ForRegisteredHandlers(
             readHandlers,
@@ -437,7 +455,10 @@ public sealed class MailApplicationBuilder {
         var messageActionBatchService = _messageActionBatchService ?? new MailMessageActionBatchService(messageActionPlanService);
         var messageActionPlanRegistryService = _messageActionPlanRegistryService ?? new MailMessageActionPlanRegistryService(messageActionPlanBatchStore, messageActionPlanExchangeService, messageActionPreviewService, messageActionPlanService, messageActionBatchService, profileStore);
         var sendService = _sendService ?? new RoutedMailSendService(profileStore, sendHandlers);
-        var queueService = _queueService ?? new PendingMailQueueService(pendingMessageRepository, ResolvePendingMessageDeadLetterRepository());
+        var queueService = _queueService ?? new PendingMailQueueService(
+            pendingMessageRepository,
+            ResolvePendingMessageDeadLetterRepository());
+        if (_usesInMemoryInbox) queueService = new InspectionOnlyMailQueueService(queueService);
 
         return new MailApplication(
             profileStore,

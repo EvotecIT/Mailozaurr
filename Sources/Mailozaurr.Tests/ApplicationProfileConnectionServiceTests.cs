@@ -682,21 +682,6 @@ public sealed class ApplicationProfileConnectionServiceTests {
     }
 
     [Fact]
-    public async Task JmapSendScopeFallsBackToAuthWhenSubmissionIsNotImplemented() {
-        var store = new InMemoryProfileStore(new[] {
-            CreateJmapProfile()
-        });
-        var service = new MailProfileConnectionService(store);
-
-        var result = await service.TestAsync("jmap-work", MailProfileConnectionTestScope.Send);
-
-        Assert.False(result.Succeeded);
-        Assert.Equal(MailProfileConnectionTestScope.Send, result.RequestedScope);
-        Assert.Equal(MailProfileConnectionTestScope.Auth, result.ExecutedScope);
-        Assert.Equal("connection_test_not_supported", result.Code);
-    }
-
-    [Fact]
     public async Task JmapMailboxEvidenceSeparatesIdentityCapabilitiesAndEffectiveRights() {
         var handler = new RecordingHandler(
             JsonResponse(

@@ -48,4 +48,7 @@ public sealed class MailApplicationOptions {
 
     /// <summary>Whether the built-in Amazon SES send handler should be registered.</summary>
     public bool EnableSesSendHandler { get; set; } = true;
+
+    /// <summary>Whether the built-in JMAP submission handler should be registered.</summary>
+    public bool EnableJmapSendHandler { get; set; } = true;
 }

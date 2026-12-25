@@ -97,6 +97,9 @@ public static class MailProfileSettingsKeys {
     /// <summary>Optional JMAP account identifier override.</summary>
     public const string JmapAccountId = "jmapAccountId";
 
+    /// <summary>Optional JMAP sending identity. Without it, the identity matching the sender address is used.</summary>
+    public const string JmapIdentityId = "jmapIdentityId";
+
     /// <summary>Whether a JMAP profile explicitly authorizes HTTPS discovery and API URLs on another origin.</summary>
     public const string JmapAllowCrossOriginApiUrl = "jmapAllowCrossOriginApiUrl";
 }

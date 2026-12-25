@@ -417,7 +417,7 @@ Mailozaurr is no longer only a library and PowerShell module. The repository now
 
 CLI and MCP are intended to sit on top of shared Mailozaurr services instead of duplicating mailbox, draft, queue, send, and message-action behavior independently.
 
-Windows PowerShell 5.1 and PowerShell 7.6 or later can use that same profile layer through `Get/New/Set/Remove/Test-MailProfile`, protected `Set/Remove-MailProfileSecret`, and native JMAP discovery, mailbox, email, change, thread, and identity cmdlets. See [Configuration and Usage](Docs/Configuration-and-Usage.md#powershell-profile-and-jmap-usage) for a secure setup example.
+Windows PowerShell 5.1 and PowerShell 7.6 or later can use that same profile layer through `Get/New/Set/Remove/Test-MailProfile`, protected `Set/Remove-MailProfileSecret`, and native JMAP discovery, mailbox, email, change, thread, identity, and sending cmdlets. See [Configuration and Usage](Docs/Configuration-and-Usage.md#powershell-profile-and-jmap-usage) for a secure setup example.
 
 If you want the placement rules and longer-term cross-surface direction, see [Platform Architecture](Docs/Platform-Architecture.md).
 If you want practical profile setup and usage guidance for CLI and MCP, see [Configuration and Usage](Docs/Configuration-and-Usage.md).
@@ -761,6 +761,56 @@ Wait-GraphMessage -Connection $graph -UserPrincipalName 'user@example.com' -Unti
     "Graph from Alice: $($m.subject)"
 }
 ```
+
+### Synchronizing a mailbox from a cursor
+
+`Get-MailChange` returns new, changed and deleted messages one page at a time, together with a cursor for the next call. A script can stop and continue later without reading the whole folder again. This works with saved IMAP and Graph profiles:
+
+```powershell
+$cursorFile = '.\inbox.cursor'
+$cursor = if (Test-Path $cursorFile) { Get-Content $cursorFile -Raw }
+do {
+    $page = Get-MailChange -ProfileId 'work-imap' -FolderId 'INBOX' -Cursor $cursor
+    if ($page.ResetRequired) {
+        # Forget what is stored locally for this folder and list it again.
+        Write-Warning "Starting over: $($page.ResetReason)"
+        $cursor = $null
+        continue
+    }
+    $page.Changes | Format-Table Kind, MessageId, Subject, Flags
+    $cursor = $page.NextCursor
+    Set-Content -Path $cursorFile -Value $cursor -NoNewline
+} while ($page.HasMore -or $page.ResetRequired)
+```
+
+IMAP uses QRESYNC or CONDSTORE when the server has them and compares message UIDs and flags otherwise. Gmail profiles work too, but start from a history identifier instead of an empty cursor. See [Resumable mailbox synchronization](Docs/Configuration-and-Usage.md#resumable-mailbox-synchronization) for the .NET API and the reset rules.
+
+### Sending through JMAP
+
+When the server offers JMAP submission, a saved JMAP profile can send as well. The identity is picked from the sender address unless you or the profile name one:
+
+```powershell
+Test-MailProfile -ProfileId 'work-jmap' -Connection -Scope Send
+Send-JMAPEmail -ProfileId 'work-jmap' -To 'ops@example.com' -Subject 'Weekly report' -Text 'The report is attached.' -Attachment '.\report.pdf'
+```
+
+### Testing mail code without a server
+
+`InMemoryMailInbox` takes the place of the providers in tests. It works with any test framework, never opens a connection and never reads credentials:
+
+```csharp
+var inbox = new InMemoryMailInbox().Enqueue(InMemoryMailResponse.Throttle());
+using var engine = inbox.CreateDeliveryEngine(configuration);
+
+var result = await engine.SendAsync("reports", message);
+
+// The first attempt was throttled and the retry was delivered.
+Assert.True(result.Accepted);
+Assert.Equal(2, inbox.Submissions.Count);
+Assert.Equal("Weekly report", inbox.Messages.Single().Subject);
+```
+
+See [Testing mail code](Docs/Configuration-and-Usage.md#testing-mail-code) for rejected recipients, timeouts and lost confirmations.
 
 ### Throttling‑safe sending (Graph) and retry/backoff knobs
 

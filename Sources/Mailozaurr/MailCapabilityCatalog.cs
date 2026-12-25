@@ -15,13 +15,14 @@ public static class MailCapabilityCatalog {
         MailProfileKind.Graph,
         MailProfileKind.Gmail
     };
-    private static readonly MailProfileKind[] SendServiceProfileKinds = {
+    internal static readonly MailProfileKind[] SendServiceProfileKinds = {
         MailProfileKind.Graph,
         MailProfileKind.Gmail,
         MailProfileKind.Smtp,
         MailProfileKind.SendGrid,
         MailProfileKind.Mailgun,
-        MailProfileKind.Ses
+        MailProfileKind.Ses,
+        MailProfileKind.Jmap
     };
     private static readonly MailProfileKind[] ChangeFeedServiceProfileKinds = {
         MailProfileKind.Imap,
@@ -105,7 +106,8 @@ public static class MailCapabilityCatalog {
         var result = new Dictionary<MailProfileKind, MailCapability>();
         Add(result, readHandlers.Select(handler => handler.Kind), ReadServiceCapabilities);
         Add(result, messageActionHandlers.Select(handler => handler.Kind), MessageActionServiceCapabilities);
-        Add(result, sendHandlers.Select(handler => handler.Kind), MailCapability.SendMessages);
+        // JMAP submission is optional per account, so only a live session can declare it.
+        Add(result, sendHandlers.Select(handler => handler.Kind).Where(kind => kind != MailProfileKind.Jmap), MailCapability.SendMessages);
         AddServiceOverrideCapabilities(
             result,
             hasReadServiceOverride,
@@ -119,7 +121,7 @@ public static class MailCapabilityCatalog {
         AddServiceOverrideCapabilities(
             result,
             hasSendServiceOverride,
-            SendServiceProfileKinds,
+            SendServiceProfileKinds.Where(kind => kind != MailProfileKind.Jmap),
             MailCapability.SendMessages);
         AddServiceOverrideCapabilities(
             result,

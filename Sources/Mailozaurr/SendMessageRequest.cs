@@ -10,6 +10,9 @@ public sealed class SendMessageRequest {
     /// <summary>Draft to send or queue.</summary>
     public DraftMessage Message { get; set; } = new();
 
+    /// <summary>Optional provider sending identity. Only JMAP profiles support it.</summary>
+    public string? IdentityId { get; set; }
+
     /// <summary>Whether a failed immediate send should be persisted for retry.</summary>
     public bool QueueOnFailure { get; set; }
 

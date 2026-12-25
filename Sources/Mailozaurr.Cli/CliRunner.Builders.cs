@@ -151,9 +151,10 @@ public static partial class CliRunner {
         }
 
         var queueOnFailure = parseResult.HasFlag("queue-on-failure");
+        var identityId = parseResult.GetOption("identity");
         if (!string.IsNullOrWhiteSpace(draftFilePath)) {
             var importedDraft = await application.DraftExchange.LoadAsync(draftFilePath!).ConfigureAwait(false);
-            return CreateSendRequestFromDraft(importedDraft.Message, queueOnFailure);
+            return CreateSendRequestFromDraft(importedDraft.Message, queueOnFailure, identityId);
         }
 
         if (!string.IsNullOrWhiteSpace(existingDraftId)) {
@@ -162,7 +163,7 @@ public static partial class CliRunner {
                 throw new InvalidOperationException($"Draft '{existingDraftId}' was not found.");
             }
 
-            return CreateSendRequestFromDraft(existingDraft.Message, queueOnFailure);
+            return CreateSendRequestFromDraft(existingDraft.Message, queueOnFailure, identityId);
         }
 
         var profileId = RequireOption(parseResult, "profile");
@@ -171,7 +172,8 @@ public static partial class CliRunner {
         return new SendMessageRequest {
             ProfileId = profileId,
             Message = draft,
-            QueueOnFailure = queueOnFailure
+            QueueOnFailure = queueOnFailure,
+            IdentityId = identityId
         };
     }
 
@@ -205,11 +207,12 @@ public static partial class CliRunner {
         };
     }
 
-    private static SendMessageRequest CreateSendRequestFromDraft(DraftMessage draft, bool queueOnFailure) =>
+    private static SendMessageRequest CreateSendRequestFromDraft(DraftMessage draft, bool queueOnFailure, string? identityId) =>
         new() {
             ProfileId = draft.ProfileId,
             Message = DraftMessageCloner.Clone(draft),
-            QueueOnFailure = queueOnFailure
+            QueueOnFailure = queueOnFailure,
+            IdentityId = identityId
         };
 
     private static MessageRecipient ToRecipient(string value) => new() {

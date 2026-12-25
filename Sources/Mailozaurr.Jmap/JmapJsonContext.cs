@@ -18,4 +18,5 @@ namespace Mailozaurr;
 [JsonSerializable(typeof(JmapThreadGetResponse))]
 [JsonSerializable(typeof(JmapIdentityGetArguments))]
 [JsonSerializable(typeof(JmapIdentityGetResponse))]
+[JsonSerializable(typeof(JmapBlob))]
 internal partial class JmapJsonContext : JsonSerializerContext;

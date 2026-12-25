@@ -131,6 +131,27 @@ public sealed class MailDeliveryEngineTests {
     }
 
     [Fact]
+    public async Task MessageThatJmapCannotCarryGoesToTheBackup() {
+        await using var smtp = new LoopbackSmtpServer();
+        var configuration = Configuration(smtp);
+        configuration.Profiles["primary"] = new() {
+            Profile = new() { Kind = MailProfileKind.Jmap, DefaultSender = "sender@example.test",
+                Settings = new() { [MailProfileSettingsKeys.JmapSessionUrl] = "https://127.0.0.1:1/session" } },
+            Credentials = new() { [MailSecretNames.AccessToken] = new("test", "token") }
+        };
+        configuration.Routes["reports"].Profiles.Insert(0, "primary");
+        using var engine = new MailDeliveryEngine(configuration, new FixedCredentialResolver());
+        var draft = Message();
+        draft.Headers["Reply-To"] = "reply@example.test";
+
+        var result = await engine.SendAsync("reports", draft);
+
+        Assert.True(result.Accepted);
+        Assert.Equal(MailDeliveryOutcome.SafeToFallback, result.Attempts[0].Outcome);
+        Assert.Equal(1, smtp.Accepted);
+    }
+
+    [Fact]
     public async Task CoolingDownPrimaryStillAllowsBackupOnNextMessage() {
         await using var primary = new LoopbackSmtpServer(contentCode: 451);
         await using var backup = new LoopbackSmtpServer();
@@ -305,6 +326,11 @@ public sealed class MailDeliveryEngineTests {
     private static DraftMessage Message() => new() {
         Subject = "Synthetic report", TextBody = "Report", To = new() { new() { Address = "recipient@example.test" } }
     };
+
+    private sealed class FixedCredentialResolver : IMailCredentialResolver {
+        public Task<string?> ResolveAsync(MailCredentialReference reference, CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>("token");
+    }
 
     private sealed class ObservedMissingCredentialResolver : IMailCredentialResolver {
         private readonly MailCredentialResolver _files = new();

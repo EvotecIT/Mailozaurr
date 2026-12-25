@@ -11,12 +11,14 @@ Mailozaurr keeps transport and mailbox behavior in the reusable .NET libraries, 
 ## Diagnostics and incremental mailbox workflows
 
 - [ ] Add optional `ActivitySource` and `Meter` instrumentation for transport duration, retries, throttling, queue age, lease loss, and acknowledgement failures. Keep tokens, passwords, recipient addresses, message bodies, and attachment names out of default telemetry.
-- [ ] Expose resumable mailbox synchronization through the existing Graph delta, Gmail history, and JMAP changes capabilities. Bind checkpoints to provider identity and mailbox scope; define restart behavior when a cursor expires.
+- [x] Resume IMAP folders through the change feed that already covers Graph delta and Gmail history, with QRESYNC, CONDSTORE, or a UID comparison. IMAP cursors are bound to their account and folder, and a cursor that can no longer be used returns a reset reason.
+- [ ] Add JMAP `Email/changes` to the same change feed. Until then it stays a JMAP-specific command with its own state token.
 - [ ] Add asynchronous streaming APIs for pages and message content where the provider supports them. Make cancellation, ordering, partial failures, stream ownership, and maximum transferred bytes explicit. Retain convenient buffered APIs for small workloads.
 
 ## Features to add when consumers need them
 
 - [ ] Add controlled bulk-send scheduling over the shared queue and transport engines. Validate provider-specific rate limits, fair account scheduling, shutdown recovery, and acceptance handling before promising throughput targets.
-- [ ] Extend JMAP mutation workflows for a concrete supported server and consumer. Keep capability discovery and partial-result reporting in the JMAP library, and qualify behavior against that server before adding surface-specific wrappers.
+- [x] Send through JMAP `EmailSubmission`, with attachments, identities, and per-recipient results.
+- [ ] Extend JMAP to moving, flagging, and deleting messages for a concrete supported server and consumer. Keep capability discovery and partial-result reporting in the JMAP library, and qualify behavior against that server before adding surface-specific wrappers.
 
 Current performance controls include `GmailMailboxBrowser.SummaryDownloadConcurrency` (default `4`; set `1` for sequential summary requests) and the process-wide `MicrosoftGraphUtils.MaxConcurrentRequests`. Gmail summary loading preserves result order, skips messages that disappeared with a 404, and propagates other provider failures and cancellation. Reducing Graph concurrency allows active requests to finish before admitting more work. Graph upload paths share the chunk uploader and reuse one working buffer per attachment. Async IMAP receive helpers use `ImapClientFolderCache.GetCachedFolderAsync` for folder lookup and opening.

@@ -13,16 +13,21 @@ public sealed partial class MailDeliveryEngine : IDisposable {
     private readonly IMailCredentialResolver _credentials;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Random _random = new();
+    private readonly InMemoryMailInbox? _inbox;
     private bool _disposed;
 
     /// <summary>Snapshots and validates typed configuration without reading credentials or opening a connection.</summary>
-    public MailDeliveryEngine(MailDeliveryConfiguration configuration, IMailCredentialResolver? credentials = null) {
+    public MailDeliveryEngine(MailDeliveryConfiguration configuration, IMailCredentialResolver? credentials = null)
+        : this(null, configuration, credentials) { }
+
+    internal MailDeliveryEngine(InMemoryMailInbox? inbox, MailDeliveryConfiguration configuration, IMailCredentialResolver? credentials = null) {
         if (configuration == null) throw new ArgumentNullException(nameof(configuration));
+        _inbox = inbox;
         _credentials = credentials ?? new MailCredentialResolver();
         foreach (var entry in configuration.Profiles ?? throw new ArgumentException("Profiles must be an object.")) {
             ValidateId(entry.Key);
             MailDeliveryProfile profile = SnapshotProfile(entry.Key, entry.Value);
-            if (_credentials is MailCredentialResolver)
+            if (_inbox == null && _credentials is MailCredentialResolver)
                 foreach (MailCredentialReference reference in profile.Credentials.Values) MailCredentialResolver.Validate(reference);
             _profiles.Add(entry.Key, profile);
         }
@@ -91,6 +96,10 @@ public sealed partial class MailDeliveryEngine : IDisposable {
 
     private async Task<MailDeliveryAttempt> SendAttemptAsync(MailDeliveryProfile configured, DraftMessage draft, CancellationToken cancellationToken) {
         MailProfile profile = configured.Profile;
+        if (_inbox != null) {
+            using var captured = await new DraftMimeMessageFactory().CreateAsync(profile, draft, cancellationToken).ConfigureAwait(false);
+            return DeliveryResult(profile, _inbox.Submit(profile, captured));
+        }
         var secrets = new InMemoryMailSecretStore();
         foreach (var reference in configured.Credentials) {
             try {
@@ -119,22 +128,30 @@ public sealed partial class MailDeliveryEngine : IDisposable {
                 MailProfileKind.SendGrid => new SendGridMailSendHandler(secrets, singleAttempt: true),
                 MailProfileKind.Mailgun => new MailgunMailSendHandler(secrets, singleAttempt: true),
                 MailProfileKind.Ses => new SesMailSendHandler(secrets, singleAttempt: true),
+                MailProfileKind.Jmap => new JmapMailSendHandler(new JmapSessionFactory(secrets)),
                 _ => throw new NotSupportedException("The profile is not a send provider.")
             };
             SendResult result = await handler.SendAsync(profile, new SendMessageRequest { ProfileId = profile.Id, Message = draft },
                 cancellationToken).ConfigureAwait(false);
             return DeliveryResult(profile, result);
+        } catch (Exception exception) when (profile.Kind == MailProfileKind.Jmap && IsOperational(exception, cancellationToken)) {
+            // The JMAP handler returns every failure after a submission as a result, so an exception means nothing was sent.
+            return Failure(profile, MailDeliveryOutcome.SafeToFallback, "jmap_not_submitted");
         } catch (Exception exception) when (IsOperational(exception, cancellationToken)) {
             return Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed");
         }
     }
 
-    private static MailDeliveryAttempt DeliveryResult(MailProfile profile, SendResult result) {
+    private static MailDeliveryAttempt DeliveryResult(MailProfile profile, SendResult result) =>
+        Classify(profile, result) with { RejectedRecipients = result.RejectedRecipients };
+
+    private static MailDeliveryAttempt Classify(MailProfile profile, SendResult result) {
         if (result.Succeeded && !result.Queued)
             return new MailDeliveryAttempt(profile.Id, profile.Kind, MailDeliveryOutcome.Accepted, ProviderMessageId: result.ProviderMessageId);
         return result.DeliveryRejected && !result.DeliveryUnknown && !result.Queued
             ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "provider_rejected", result.IsTransient)
-            : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed");
+            // The identifier lets the caller look for the message before sending it again.
+            : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed") with { ProviderMessageId = result.ProviderMessageId };
     }
 
     private SmtpDeliverySession SmtpSession(string id) {

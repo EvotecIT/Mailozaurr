@@ -37,6 +37,6 @@ internal static partial class CliCommandModel {
         "Send a stored draft, draft file, or inline message immediately.",
         optional: [
             "draft", "file", "profile", "to", "cc", "bcc", "reply-to", "from", "subject",
-            "text", "html", "attachment", "header", "queue-on-failure"
+            "text", "html", "attachment", "header", "identity", "queue-on-failure"
         ]);
 }

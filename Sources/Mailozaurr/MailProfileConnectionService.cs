@@ -377,6 +377,7 @@ public sealed class MailProfileConnectionService : IMailProfileConnectionService
         }
 
         var mailbox = effectiveScope == MailProfileConnectionTestScope.Mailbox;
+        var send = effectiveScope == MailProfileConnectionTestScope.Send;
         return ExecuteSessionAsync(
             profile,
             requestedScope,
@@ -384,22 +385,26 @@ public sealed class MailProfileConnectionService : IMailProfileConnectionService
             stages,
             token => _jmapSessionFactory.ConnectAsync(profile, token),
             session => session.Dispose(),
-            (session, token) => ProbeJmapAsync(session, mailbox, token),
-            mailbox ? MailProfileConnectionTestPhase.Mailbox : MailProfileConnectionTestPhase.Probe,
-            mailbox ? "listMailboxes" : "discoverSession",
+            (session, token) => ProbeJmapAsync(session, mailbox, send, token),
+            mailbox ? MailProfileConnectionTestPhase.Mailbox : send ? MailProfileConnectionTestPhase.SendPreflight : MailProfileConnectionTestPhase.Probe,
+            mailbox ? "listMailboxes" : send ? "listIdentities" : "discoverSession",
             profile.Settings.TryGetValue(MailProfileSettingsKeys.JmapSessionUrl, out var url) ? url : null,
             "JMAP client created.",
-            mailbox ? "JMAP mailbox and rights probe succeeded." : "JMAP Session resource probe succeeded.",
+            mailbox ? "JMAP mailbox and rights probe succeeded." : send ? "JMAP submission and identity probe succeeded." : "JMAP Session resource probe succeeded.",
             cancellationToken);
     }
 
     private static async Task<MailProfileDiagnosticEvidence?> ProbeJmapAsync(
         JmapSession clientSession,
         bool includeMailboxes,
+        bool includeSubmission,
         CancellationToken cancellationToken) {
         var session = await clientSession.Client.GetSessionAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         var accountId = clientSession.AccountId;
-        if (string.IsNullOrWhiteSpace(accountId)) session.PrimaryAccounts.TryGetValue(JmapCapabilities.Mail, out accountId);
+        if (string.IsNullOrWhiteSpace(accountId) &&
+            (!includeSubmission || !session.PrimaryAccounts.TryGetValue(JmapCapabilities.Submission, out accountId))) {
+            session.PrimaryAccounts.TryGetValue(JmapCapabilities.Mail, out accountId);
+        }
         if (string.IsNullOrWhiteSpace(accountId)) {
             throw new JmapApiException("accountNotFound", "The JMAP Session resource did not identify a primary mail account.");
         }
@@ -431,6 +436,22 @@ public sealed class MailProfileConnectionService : IMailProfileConnectionService
             evidence.Mailbox = new MailProfileMailboxEvidence {
                 FolderCount = mailboxes.Count,
                 MessageCount = mailboxes.Where(item => string.Equals(item.Role, "inbox", StringComparison.OrdinalIgnoreCase)).Select(item => (long?)item.TotalEmails).FirstOrDefault()
+            };
+        }
+        if (includeSubmission) {
+            var canSend = session.CanSend(selectedAccountId);
+            var identities = canSend
+                ? await clientSession.Client.ListIdentitiesAsync(selectedAccountId, cancellationToken).ConfigureAwait(false)
+                : Array.Empty<JmapIdentity>();
+            evidence.Preflight = new MailProfilePreflightEvidence {
+                Operation = "send",
+                ValidationLevel = "session-capability-and-identities",
+                Ready = canSend && identities.Count > 0,
+                Detail = !canSend
+                    ? "The JMAP server doesn't advertise submission for this account, or the account is read-only."
+                    : identities.Count == 0
+                        ? "The JMAP account has no sending identity."
+                        : $"The JMAP account advertises submission and has {identities.Count} sending identities. No message was created or submitted."
             };
         }
         return evidence;
@@ -742,7 +763,7 @@ public sealed class MailProfileConnectionService : IMailProfileConnectionService
                 _ => MailProfileConnectionTestScope.Auth
             },
             MailProfileConnectionTestScope.Mailbox when profile.Kind == MailProfileKind.Smtp => MailProfileConnectionTestScope.Send,
-            MailProfileConnectionTestScope.Send when profile.Kind is MailProfileKind.Imap or MailProfileKind.Pop3 or MailProfileKind.Jmap => MailProfileConnectionTestScope.Auth,
+            MailProfileConnectionTestScope.Send when profile.Kind is MailProfileKind.Imap or MailProfileKind.Pop3 => MailProfileConnectionTestScope.Auth,
             _ => scope
         };
 

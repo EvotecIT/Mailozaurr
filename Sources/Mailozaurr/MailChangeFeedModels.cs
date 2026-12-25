@@ -18,6 +18,8 @@ public sealed class MailChangeItem {
     public string? ThreadId { get; set; }
     /// <summary>Optional subject available without another message read.</summary>
     public string? Subject { get; set; }
+    /// <summary>Current IMAP flags and keywords, or null when the provider does not report them.</summary>
+    public List<string>? Flags { get; set; }
 }
 
 /// <summary>Request for one durable change-feed page.</summary>
@@ -28,7 +30,8 @@ public sealed class MailChangeFeedRequest {
     public string? MailboxId { get; set; }
     /// <summary>Optional folder or label selector.</summary>
     public string? FolderId { get; set; }
-    /// <summary>Graph delta URL or opaque Gmail history cursor. Gmail requires it.</summary>
+    /// <summary>Cursor from the previous page: a Graph delta URL, or an opaque Gmail or IMAP cursor. Gmail requires it.
+    /// Without one, Graph and IMAP start by returning every existing message.</summary>
     public string? Cursor { get; set; }
     /// <summary>Requested provider page size. A provider page may contain more events, which are never discarded.</summary>
     public int MaxChanges { get; set; } = 100;
@@ -56,10 +59,14 @@ public sealed class MailChangeFeedResult {
     public string? FolderId { get; set; }
     /// <summary>Provider cursor to persist for the next durable read.</summary>
     public string? NextCursor { get; set; }
-    /// <summary>Cursor semantics: durable-delta, durable-history, or ephemeral-idle.</summary>
+    /// <summary>Cursor semantics: durable-delta, durable-history, durable-qresync, durable-condstore, durable-uid, or ephemeral-idle.</summary>
     public string CursorKind { get; set; } = string.Empty;
-    /// <summary>True when the provider rejected the cursor and a full synchronization is required.</summary>
+    /// <summary>True when more changes are ready now. Read again with <see cref="NextCursor"/> before waiting.</summary>
+    public bool HasMore { get; set; }
+    /// <summary>True when the cursor can no longer be used. Discard local state for the folder and read again without a cursor. Gmail needs a full synchronization and a new history identifier instead.</summary>
     public bool ResetRequired { get; set; }
+    /// <summary>Why a reset is required: cursor-expired, uidvalidity-changed, modseq-regressed, or capability-lost.</summary>
+    public string? ResetReason { get; set; }
     /// <summary>True when delete events are represented by this feed mode.</summary>
     public bool SupportsDeletes { get; set; }
     /// <summary>Normalized changes.</summary>

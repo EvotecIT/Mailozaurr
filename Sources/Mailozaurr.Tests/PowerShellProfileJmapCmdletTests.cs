@@ -21,6 +21,8 @@ public sealed class PowerShellProfileJmapCmdletTests {
         yield return Contract<CmdletGetJmapEmailChange>("Get", "JMAPEmailChange", false);
         yield return Contract<CmdletGetJmapThread>("Get", "JMAPThread", false);
         yield return Contract<CmdletGetJmapIdentity>("Get", "JMAPIdentity", false);
+        yield return Contract<CmdletSendJmapEmail>("Send", "JMAPEmail", true);
+        yield return Contract<CmdletGetMailChange>("Get", "MailChange", false);
     }
 
     [Theory]

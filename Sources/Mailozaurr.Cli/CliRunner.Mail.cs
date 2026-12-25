@@ -426,7 +426,7 @@ public static partial class CliRunner {
                     MaxChanges = parseResult.GetIntOption("limit") ?? 100
                 }).ConfigureAwait(false);
                 await WriteItemAsync(output, changeResult, json, value =>
-                    $"{value.Provider} {value.Changes.Count} change(s); cursor={value.NextCursor ?? "(none)"}; reset={value.ResetRequired}").ConfigureAwait(false);
+                    $"{value.Provider} {value.Changes.Count} change(s); cursor={value.NextCursor ?? "(none)"}; more={value.HasMore}; reset={(value.ResetRequired ? value.ResetReason ?? "True" : "False")}").ConfigureAwait(false);
                 return changeResult.ResetRequired ? 2 : 0;
             case "wait-changes":
                 var waitResult = await application.ChangeFeeds.WaitForChangesAsync(new MailChangeWaitRequest {

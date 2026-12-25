@@ -10,7 +10,7 @@ public enum MailDeliveryOutcome {
     Unconfirmed
 }
 
-/// <summary>One profile attempt, with a safe diagnostic code and no credential or message data.</summary>
+/// <summary>One profile attempt, with a safe diagnostic code and no credential or message content.</summary>
 /// <param name="ProfileId">Configured transport profile ID.</param>
 /// <param name="Kind">Transport used by the profile.</param>
 /// <param name="Outcome">What was established about provider acceptance.</param>
@@ -18,7 +18,10 @@ public enum MailDeliveryOutcome {
 /// <param name="ProviderMessageId">Provider message ID when available.</param>
 /// <param name="Retryable">Whether the failed profile is eligible for a later retry pass.</param>
 public sealed record MailDeliveryAttempt(string ProfileId, MailProfileKind Kind, MailDeliveryOutcome Outcome,
-    string? Code = null, string? ProviderMessageId = null, bool Retryable = false);
+    string? Code = null, string? ProviderMessageId = null, bool Retryable = false) {
+    /// <summary>Recipients the provider refused. An accepted attempt can have some when the provider reports results per recipient.</summary>
+    public IReadOnlyList<string> RejectedRecipients { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>Ordered attempt history and the outcome of a route invocation.</summary>
 /// <param name="RouteId">Configured route ID.</param>

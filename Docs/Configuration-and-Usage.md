@@ -37,7 +37,7 @@ Each application owns its delivery configuration. Applications can construct the
 in code, bind them inside their own settings, or load JSON with
 `MailDeliveryConfiguration.ParseJson` or `LoadJson`. An application chooses where it stores configuration.
 
-A profile uses the existing `MailProfile` model. Graph, SMTP, Gmail, SendGrid, Mailgun, and Amazon SES
+A profile uses the existing `MailProfile` model. Graph, SMTP, Gmail, JMAP, SendGrid, Mailgun, and Amazon SES
 share the same engine. A route selects profiles and sets retry and load-balancing policy.
 
 ```csharp
@@ -182,7 +182,7 @@ In practice:
 | `pop3` | Yes | Virtual `INBOX` only | No normalized actions | No | UIDL-backed ids with content-hash fallback |
 | `graph` | Yes | Yes | Yes | Yes | also supports rules/events/permissions |
 | `gmail` | Yes | Yes | Yes | Yes | Gmail-specific threads/labels |
-| `jmap` | Yes | Yes | No normalized actions | No | native mailboxes, email queries, changes, threads, and identities |
+| `jmap` | Yes | Yes | No normalized actions | When the server advertises submission | native mailboxes, email queries, changes, threads, and identities |
 | `smtp` | No | No | No | Yes | send only |
 | `sendgrid` | No | No | No | Yes | send only |
 | `mailgun` | No | No | No | Yes | send only |
@@ -272,7 +272,7 @@ Define:
 - `jmapSessionUrl` as the provider's absolute HTTPS Session resource
 - an `accessToken` secret
 
-Optional settings include `jmapAccountId`. Cross-origin API discovery is rejected unless the profile explicitly sets `jmapAllowCrossOriginApiUrl=true`; use that override only for a provider whose deployment you trust.
+Optional settings include `jmapAccountId`, and `jmapIdentityId` to always send with one identity. Cross-origin API and upload URLs are rejected unless the profile explicitly sets `jmapAllowCrossOriginApiUrl=true`; use that override only for a provider whose deployment you trust.
 
 ### SendGrid / Mailgun / SES
 
@@ -324,7 +324,103 @@ Get-JMAPMailbox -ProfileId work-jmap
 Search-JMAPEmail -ProfileId work-jmap -Subject Invoice -Limit 25
 ```
 
+### Sending through JMAP
+
+`Send-JMAPEmail`, `mailozaurr send --profile work-jmap` and `application.Send` all use the same JMAP submission:
+
+```powershell
+Test-MailProfile -ProfileId work-jmap -Connection -Scope Send
+Get-JMAPIdentity -ProfileId work-jmap
+Send-JMAPEmail -ProfileId work-jmap -To 'ops@example.com' -Subject 'Report' -Text 'Attached.' -Attachment .\report.pdf
+```
+
+- Submission is a property of the server and account, so it isn't listed as a fixed capability of JMAP profiles. The `Send` test checks that the session advertises it and that the account has an identity. It doesn't create a message.
+- The identity comes from `-IdentityId`, then the profile's `jmapIdentityId`, then the identity whose address or `*@domain` matches the sender. Without a match nothing is sent. The identity's own Bcc and Reply-To addresses are applied.
+- The message is created in Drafts and moved to Sent when the server accepts it. A rejected message is removed again.
+- An accepted message can still have failed for some recipients. They are in `RejectedRecipients`, and the rest are in `AcceptedRecipients`. A delivery route lists them in the attempt's `RejectedRecipients`.
+- `delivery_unconfirmed` (`DeliveryUnknown`) means the submission was sent but its result was lost. The message may have been delivered. Confirm the delivery before sending again. `ProviderMessageId` names the created message; in PowerShell it's on the error's `TargetObject`. A copy that is missing from Sent, or still marked as a draft, doesn't prove that the message wasn't sent.
+- Scheduled sending and queueing after a failure aren't available for JMAP.
+
 Profile mutation commands support `-WhatIf`; destructive removal commands also use PowerShell confirmation semantics. `-ProfileDirectory` and `-SecretDirectory` are available on these cmdlets for isolated automation or test stores. Secret references may reuse a same-name secret within the same profile. Cross-profile references are rejected, including when the legacy `-AllowCrossProfileReference` compatibility switch is supplied, because Mailozaurr cannot safely infer provider, tenant, client, origin, and purpose compatibility from a secret name.
+
+## Resumable mailbox synchronization
+
+`Get-MailChange`, `mailozaurr mail changes`, the `mail_changes_get` MCP tool and `application.ChangeFeeds` return one page of changes and a cursor for the next one:
+
+```csharp
+var application = new MailApplicationBuilder().Build();
+string? cursor = LoadCursor();
+MailChangeFeedResult page;
+do {
+    page = await application.ChangeFeeds.GetChangesAsync(new MailChangeFeedRequest {
+        ProfileId = "work-imap",
+        FolderId = "INBOX",
+        Cursor = cursor
+    }, cancellationToken);
+    if (page.ResetRequired) {
+        ForgetFolder();
+        cursor = null;
+        continue;
+    }
+    foreach (MailChangeItem change in page.Changes) {
+        if (change.Kind == MailChangeKind.Delete) Remove(change.MessageId);
+        else AddOrUpdate(change.MessageId, change.Subject, change.Flags);
+    }
+    cursor = page.NextCursor;
+    SaveCursor(cursor);
+} while (page.HasMore || page.ResetRequired);
+```
+
+Save the cursor after the page has been processed. A message can be returned again when it changes while pages are being read, so handle changes as add-or-update.
+
+IMAP and Graph list the folder when there is no cursor. Gmail needs a history identifier to start from. For IMAP, `CursorKind` tells how changes are found:
+
+| `CursorKind` | Server support | How it works |
+|---|---|---|
+| `durable-qresync` | QRESYNC | The server reports changed and removed messages. The cursor stays small. |
+| `durable-condstore` | CONDSTORE | The server reports flag changes. Removed messages are found by comparing UIDs. |
+| `durable-uid` | neither | Each read lists the UIDs and flags in the folder and compares them with the cursor. |
+
+The last two kinds keep the known UIDs in the cursor, so it grows with gaps in the folder's UIDs. A cursor works only with the account and folder that created it. Using it elsewhere is an error. With a custom IMAP session factory the account isn't known, so the cursor is tied to the profile ID instead. When you point that profile at another account, discard both the cursor and what you stored for its folders.
+
+`ResetRequired` means that changes since the cursor can't be determined any more. Discard what you stored for the folder and start without a cursor. Gmail can't list a mailbox this way, so synchronize it in full and start from a new history identifier. `ResetReason` is one of:
+
+- `uidvalidity-changed`: the IMAP server renumbered the folder, for example after a restore or a mailbox move.
+- `modseq-regressed`: the IMAP server's change counter went backwards.
+- `capability-lost`: the IMAP server no longer offers the extension the cursor depends on.
+- `cursor-expired`: Graph or Gmail no longer keeps history back to the cursor.
+
+## Testing mail code
+
+`InMemoryMailInbox` replaces the providers in tests. It captures what would have been sent and doesn't open connections or read credentials. There are three ways to plug it in:
+
+```csharp
+var inbox = new InMemoryMailInbox();
+
+// The same configuration, routes and retry policy as production.
+using var engine = inbox.CreateDeliveryEngine(configuration);
+
+// Every send made through the application services, the CLI layer or MCP tools.
+var application = new MailApplicationBuilder().UseInMemoryInbox(inbox).Build();
+
+// One provider for code that takes IMailSendHandler.
+IMailSendHandler handler = inbox.CreateSendHandler(MailProfileKind.Smtp);
+```
+
+`inbox.Messages` has the delivered messages and `inbox.Submissions` has every attempt. Each one has the envelope (including Bcc recipients), the MIME message, bodies and attachments.
+
+Queue responses to test failures. Each is used once, in order, and messages are accepted when the queue is empty:
+
+| Response | What the application sees |
+|---|---|
+| `Reject()` | Permanent rejection. Delivery moves to the next profile. |
+| `RejectRecipients("bad@example.test")` | The message is refused because of those recipients. |
+| `AcceptExcept("bad@example.test")` | The message is accepted for everyone else. |
+| `Throttle()` | Temporary rejection. The retry policy applies. |
+| `TimeOut()` | The connection timed out before submission. The retry policy applies. |
+| `LoseConfirmation()` | The message may have been accepted. Delivery stops, so it isn't sent twice. |
+
+`inbox.RejectRecipient("bad@example.test")` refuses an address on every message until `Clear()`. An application built with an inbox refuses to process the pending-message queue, because queued messages would go to their real providers.
 
 ## CLI usage overview
 
