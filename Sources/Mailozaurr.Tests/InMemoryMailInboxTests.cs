@@ -94,8 +94,9 @@ public sealed class InMemoryMailInboxTests {
         var result = await engine.SendAsync("alerts", Draft("to@example.test"));
 
         Assert.False(result.Accepted);
-        Assert.Equal(MailDeliveryOutcome.Unconfirmed, Assert.Single(result.Attempts).Outcome);
-        Assert.Single(inbox.Submissions);
+        var attempt = Assert.Single(result.Attempts);
+        Assert.Equal(MailDeliveryOutcome.Unconfirmed, attempt.Outcome);
+        Assert.Equal(Assert.Single(inbox.Submissions).MessageId, attempt.ProviderMessageId);
         Assert.Equal(messages, inbox.Messages.Count);
     }
 

@@ -80,7 +80,7 @@ public sealed class InMemoryMailInbox {
                 Succeeded = succeeded,
                 ProfileId = profile.Id,
                 ProfileKind = profile.Kind,
-                ProviderMessageId = succeeded ? message.MessageId : null,
+                ProviderMessageId = succeeded || uncertain ? message.MessageId : null,
                 Message = succeeded ? "Message captured by the in-memory inbox." : response.Message,
                 IsTransient = outcome is InMemoryMailOutcome.Throttled or InMemoryMailOutcome.TimedOut,
                 DeliveryUnknown = uncertain,

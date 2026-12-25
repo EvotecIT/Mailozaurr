@@ -69,6 +69,15 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
 
     /// <inheritdoc />
     protected override async Task ProcessRecordAsync() {
+        // Paths need the pipeline thread, so resolve them before anything is awaited.
+        var files = new List<string>();
+        foreach (string pattern in Attachment) {
+            string[] matches = PowerShellFileSystemPath.ResolveInputFiles(this, new[] { pattern });
+            // The missing file is reported already, and the message would be incomplete without it.
+            if (matches.Length == 0) return;
+            files.AddRange(matches);
+        }
+
         string profileId = ProfileId!.Trim();
         MailProfile? profile = await Application.ProfileStore.GetByIdAsync(profileId, CancelToken).ConfigureAwait(false);
         if (profile == null) {
@@ -77,13 +86,6 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
         }
         if (profile.Kind != MailProfileKind.Jmap) {
             throw new PSNotSupportedException($"Profile '{profileId}' is not a JMAP profile.");
-        }
-        var files = new List<string>();
-        foreach (string pattern in Attachment) {
-            string[] matches = PowerShellFileSystemPath.ResolveInputFiles(this, new[] { pattern });
-            // The missing file is reported already, and the message would be incomplete without it.
-            if (matches.Length == 0) return;
-            files.AddRange(matches);
         }
 
         var message = new DraftMessage {

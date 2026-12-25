@@ -381,7 +381,7 @@ IMAP and Graph list the folder when there is no cursor. Gmail needs a history id
 | `durable-condstore` | CONDSTORE | The server reports flag changes. Removed messages are found by comparing UIDs. |
 | `durable-uid` | neither | Each read lists the UIDs and flags in the folder and compares them with the cursor. |
 
-The last two kinds keep the known UIDs in the cursor, so it grows with gaps in the folder's UIDs. A cursor works only with the account and folder that created it. Using it elsewhere is an error.
+The last two kinds keep the known UIDs in the cursor, so it grows with gaps in the folder's UIDs. A cursor works only with the account and folder that created it. Using it elsewhere is an error. With a custom IMAP session factory the account isn't known, so the cursor is tied to the profile ID instead. Discard it when you point that profile at another account.
 
 `ResetRequired` means that changes since the cursor can't be determined any more. Discard what you stored for the folder and start without a cursor. Gmail can't list a mailbox this way, so synchronize it in full and start from a new history identifier. `ResetReason` is one of:
 

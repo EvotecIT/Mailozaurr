@@ -147,7 +147,8 @@ public sealed partial class MailDeliveryEngine : IDisposable {
             return new MailDeliveryAttempt(profile.Id, profile.Kind, MailDeliveryOutcome.Accepted, ProviderMessageId: result.ProviderMessageId);
         return result.DeliveryRejected && !result.DeliveryUnknown && !result.Queued
             ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "provider_rejected", result.IsTransient)
-            : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed");
+            // The identifier lets the caller look for the message before sending it again.
+            : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed") with { ProviderMessageId = result.ProviderMessageId };
     }
 
     private SmtpDeliverySession SmtpSession(string id) {
