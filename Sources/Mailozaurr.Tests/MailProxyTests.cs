@@ -61,17 +61,21 @@ public sealed class MailProxyTests {
         Assert.Equal($"mail.invalid:{smtpServer.Port}", Assert.Single(proxy.Targets));
     }
 
-    [Fact]
-    public async Task HttpsProxy_ThatNeverAnswersTheHandshake_TimesOut() {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("::1")]
+    public async Task HttpsProxy_ThatNeverAnswersTheHandshake_TimesOut(string address) {
+        var listener = new TcpListener(IPAddress.Parse(address), 0);
         listener.Start();
         var accepted = listener.AcceptTcpClientAsync();
-        var client = new MailProxyOptions(MailProxyType.Https, "127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port).CreateClient();
+        var client = new MailProxyOptions(MailProxyType.Https, address, ((IPEndPoint)listener.LocalEndpoint).Port).CreateClient();
         try {
             var attempt = client.ConnectAsync("mail.invalid", 25, 1000);
 
             Assert.Same(attempt, await Task.WhenAny(attempt, Task.Delay(TimeSpan.FromSeconds(20))));
             await Assert.ThrowsAnyAsync<Exception>(() => attempt);
+            // The failure must come from the silent proxy, not from being unable to reach it.
+            Assert.Equal(TaskStatus.RanToCompletion, accepted.Status);
         } finally {
             listener.Stop();
             if (accepted.Status == TaskStatus.RanToCompletion) (await accepted).Dispose();
@@ -85,13 +89,41 @@ public sealed class MailProxyTests {
         var originalFactory = Smtp.ClientFactory;
         Smtp.ClientFactory = _ => new ClientSmtp { ProxyClient = new MailKit.Net.Proxy.Socks5Client("127.0.0.1", proxy.Port) };
         try {
-            await Task.Run(() => Smtp.TestConnection("mail.invalid", smtpServer.Port, SecureSocketOptions.None, false));
+            var info = await Task.Run(() => Smtp.TestConnection("mail.invalid", smtpServer.Port, SecureSocketOptions.None, false,
+                "recipient@example.com", "sender@example.com", "localhost", null));
 
-            Assert.Equal($"mail.invalid:{smtpServer.Port}", Assert.Single(proxy.Targets));
+            Assert.True(info.RecipientProbe!.Accepted, info.RecipientProbe.Error);
+            Assert.Equal(2, proxy.Targets.Count);
+            Assert.All(proxy.Targets, target => Assert.Equal($"mail.invalid:{smtpServer.Port}", target));
         } finally {
             Smtp.ClientFactory = originalFactory;
         }
     }
+
+#if NETFRAMEWORK
+    [Fact]
+    public async Task HttpsProxy_WithoutItsOwnCallback_UsesTheProcessWideOne() {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var request = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=127.0.0.1", rsa,
+            System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+        using var generated = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        using var certificate = CertificateDataLoader.LoadPkcs12(
+            generated.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx), null);
+        await using var smtpServer = new LoopbackSmtpServer();
+        await using var proxy = new LoopbackProxyServer(certificate);
+        var original = ServicePointManager.ServerCertificateValidationCallback;
+        ServicePointManager.ServerCertificateValidationCallback = (_, presented, _, errors) =>
+            presented?.GetCertHashString() == certificate.GetCertHashString() || errors == System.Net.Security.SslPolicyErrors.None;
+        try {
+            var client = new MailProxyOptions(MailProxyType.Https, "127.0.0.1", proxy.Port).CreateClient();
+            using var stream = await client.ConnectAsync("mail.invalid", smtpServer.Port, 10000);
+
+            Assert.Equal($"mail.invalid:{smtpServer.Port}", Assert.Single(proxy.Targets));
+        } finally {
+            ServicePointManager.ServerCertificateValidationCallback = original;
+        }
+    }
+#endif
 
     [Fact]
     public async Task ConnectionPool_KeepsProxiesApart() {

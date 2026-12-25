@@ -450,6 +450,8 @@ public partial class Smtp {
 
         var smtp = new Smtp(logging);
         if (proxy != null) smtp.Proxy = proxy;
+        // Also covers a proxy configured by the client factory, so the probe takes the same route.
+        var transportProxy = smtp.Client.ProxyClient;
         _ = smtp.Connect(server, port, secureSocketOptions, useSsl);
 
         string? banner = null;
@@ -486,7 +488,7 @@ public partial class Smtp {
 
         SmtpRecipientProbeInfo? recipientProbe = null;
         if (!string.IsNullOrWhiteSpace(recipient)) {
-            recipientProbe = TestRecipient(server, port, recipient!, sender, heloHost, secureSocketOptions, useSsl, proxy);
+            recipientProbe = ProbeRecipient(server, port, recipient!, sender, heloHost, secureSocketOptions, useSsl, transportProxy);
         }
 
         SmtpValidationMessageInfo? validationMessageInfo = null;

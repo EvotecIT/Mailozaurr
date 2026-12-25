@@ -1,6 +1,8 @@
 using System.Net.Security;
 using System.Net.Sockets;
 
+using MailKit.Net.Proxy;
+
 namespace Mailozaurr;
 
 public partial class Smtp {
@@ -46,7 +48,18 @@ public partial class Smtp {
         string heloHost,
         SecureSocketOptions secureSocketOptions,
         bool useSsl,
-        MailProxyOptions? proxy) {
+        MailProxyOptions? proxy) =>
+        ProbeRecipient(server, port, recipient, sender, heloHost, secureSocketOptions, useSsl, proxy?.CreateClient());
+
+    private static SmtpRecipientProbeInfo ProbeRecipient(
+        string server,
+        int port,
+        string recipient,
+        string sender,
+        string heloHost,
+        SecureSocketOptions secureSocketOptions,
+        bool useSsl,
+        IProxyClient? proxy) {
         if (!SmtpValidation.TryValidateServer(server, port, out var validationError)) {
             return new SmtpRecipientProbeInfo(server ?? string.Empty, port, heloHost, sender, recipient, null, false, null, null, null, null, false, validationError);
         }
@@ -79,7 +92,7 @@ public partial class Smtp {
             using var tcpClient = new TcpClient();
             Stream stream;
             if (proxy != null) {
-                stream = proxy.CreateClient().Connect(server, port, RecipientProbeTimeoutMilliseconds);
+                stream = proxy.Connect(server, port, RecipientProbeTimeoutMilliseconds);
                 if (stream.CanTimeout) {
                     stream.ReadTimeout = RecipientProbeTimeoutMilliseconds;
                     stream.WriteTimeout = RecipientProbeTimeoutMilliseconds;

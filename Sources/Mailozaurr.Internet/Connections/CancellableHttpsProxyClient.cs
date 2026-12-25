@@ -31,12 +31,14 @@ internal sealed class CancellableHttpsProxyClient : ProxyClient {
         if (string.IsNullOrEmpty(host)) throw new ArgumentException("A host is required.", nameof(host));
         cancellationToken.ThrowIfCancellationRequested();
 
-        var client = LocalEndPoint == null ? new TcpClient() : new TcpClient(LocalEndPoint);
+        TcpClient? client = null;
         SslStream? stream = null;
-        using var registration = cancellationToken.Register(client.Close);
+        CancellationTokenRegistration registration = default;
         try {
-            await client.ConnectAsync(ProxyHost, ProxyPort).ConfigureAwait(false);
-            stream = new SslStream(client.GetStream(), false, _validation);
+            client = await OpenSocketAsync(cancellationToken).ConfigureAwait(false);
+            registration = cancellationToken.Register(client.Close);
+            // Same order as MailKit: the proxy's callback, the process-wide one, then default validation.
+            stream = new SslStream(client.GetStream(), false, _validation ?? ServicePointManager.ServerCertificateValidationCallback);
             await stream.AuthenticateAsClientAsync(ProxyHost, null, SslProtocols.None, true).ConfigureAwait(false);
 
             var authority = host.IndexOf(':') >= 0 ? $"[{host}]:{port}" : $"{host}:{port}";
@@ -53,13 +55,42 @@ internal sealed class CancellableHttpsProxyClient : ProxyClient {
             return stream;
         } catch (Exception exception) {
             stream?.Dispose();
-            client.Close();
+            client?.Close();
             if (cancellationToken.IsCancellationRequested) {
                 throw new OperationCanceledException("The proxy connection was cancelled or timed out.", exception, cancellationToken);
             }
 
             throw;
+        } finally {
+            registration.Dispose();
         }
+    }
+
+    // A TcpClient without an address family is IPv4 only here, so the socket follows the resolved address.
+    private async Task<TcpClient> OpenSocketAsync(CancellationToken cancellationToken) {
+        var resolving = Dns.GetHostAddressesAsync(ProxyHost);
+        await Task.WhenAny(resolving, Task.Delay(Timeout.Infinite, cancellationToken)).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Exception? failure = null;
+        foreach (var address in await resolving.ConfigureAwait(false)) {
+            if (LocalEndPoint != null && LocalEndPoint.AddressFamily != address.AddressFamily) {
+                continue;
+            }
+
+            var client = LocalEndPoint == null ? new TcpClient(address.AddressFamily) : new TcpClient(LocalEndPoint);
+            using var registration = cancellationToken.Register(client.Close);
+            try {
+                await client.ConnectAsync(address, ProxyPort).ConfigureAwait(false);
+                return client;
+            } catch (Exception exception) {
+                client.Close();
+                cancellationToken.ThrowIfCancellationRequested();
+                failure = exception;
+            }
+        }
+
+        throw failure ?? new SocketException((int)SocketError.HostNotFound);
     }
 
     // One byte at a time, so that nothing the mail server sends after the headers is consumed.
