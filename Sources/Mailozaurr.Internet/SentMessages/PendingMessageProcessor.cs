@@ -62,7 +62,7 @@ public sealed class PendingMessageProcessor {
 
         this.maxRetryAttempts = maxRetryAttempts;
         this.logger = logger;
-        this.observer = observer ?? NullPendingMessageProcessorObserver.Instance;
+        this.observer = new SafeObserver(observer, WriteTerminalWarning);
         this.deadLetterRepository = deadLetterRepository;
         this.permanentFailureDetector = permanentFailureDetector ?? DefaultPermanentFailureDetector;
         processingLeaseDuration ??= TimeSpan.FromMinutes(1);
@@ -144,7 +144,7 @@ public sealed class PendingMessageProcessor {
             }
 
             if (leasedRecord.AttemptCount >= maxRetryAttempts) {
-                logger?.WriteWarning($"Removing message {leasedRecord.MessageId} after reaching the retry limit ({leasedRecord.AttemptCount}).");
+                WriteTerminalWarning($"Removing message {leasedRecord.MessageId} after reaching the retry limit ({leasedRecord.AttemptCount}).");
                 observer.MessageDropped(leasedRecord, leasedRecord.AttemptCount, PendingMessageDropReason.RetryLimitReached, null);
                 await ExecuteWithLeaseRenewalAsync(leasedRecord, cancellationToken,
                     deliveryToken => DeadLetterAndRemoveAsync(leasedRecord, leasedRecord.AttemptCount,
@@ -203,7 +203,7 @@ public sealed class PendingMessageProcessor {
                         await SaveOwnedAsync(leasedRecord, leaseId, CancellationToken.None).ConfigureAwait(false);
                         cancellationLeaseReleased = true;
                     } catch (Exception saveEx) {
-                        logger?.WriteWarning($"Failed to release processing lease for message {leasedRecord.MessageId} after cancellation: {saveEx.Message}");
+                        WriteTerminalWarning($"Failed to release processing lease for message {leasedRecord.MessageId} after cancellation: {saveEx.Message}");
                     }
                     throw;
                 } catch (OperationCanceledException) when (deliveryToken.IsCancellationRequested) {
@@ -215,40 +215,43 @@ public sealed class PendingMessageProcessor {
                     stopwatch.Stop();
                     // Nothing was sent, and only a corrected record can be. It stays, however often it is refused.
                     leasedRecord.DeliveryUnknownAt = null;
-                    TimeSpan refusedDelay = NormalizeDelay(retryDelaySelector(attempt));
+                    TimeSpan refusedDelay = GetRetryDelay(attempt);
                     leasedRecord.ExchangeAttemptCount(originalAttemptCount);
                     leasedRecord.NextAttemptAt = ApplyDelay(clock(), refusedDelay);
                     leasedRecord.ProcessingLeaseUntil = null;
                     leasedRecord.ProcessingLeaseId = null;
+                    // Also when the caller cancels now. The hold saved before sending would keep the message from ever being sent.
+                    await SaveOwnedAsync(leasedRecord, leaseId, CancellationToken.None).ConfigureAwait(false);
+                    cancellationLeaseReleased = true;
                     observer.MessageFailed(leasedRecord, attempt, ex, stopwatch.Elapsed, willRetry: true, retryDelay: refusedDelay);
-                    logger?.WriteWarning($"Message {leasedRecord.MessageId} stays in the queue. {ex.Message}");
-                    await SaveOwnedAsync(leasedRecord, leaseId, deliveryToken).ConfigureAwait(false);
+                    WriteTerminalWarning($"Message {leasedRecord.MessageId} stays in the queue. {ex.Message}");
+                    cancellationToken.ThrowIfCancellationRequested();
                     return;
                 } catch (Exception ex) {
                     stopwatch.Stop();
                     leasedRecord.DeliveryUnknownAt = null;
-                    var permanentFailure = permanentFailureDetector(ex);
-                    var willRetry = !permanentFailure && attempt < maxRetryAttempts;
-                    TimeSpan? delay = null;
-                    if (willRetry) {
-                        delay = NormalizeDelay(retryDelaySelector(attempt));
-                        var failureTime = clock();
-                        leasedRecord.NextAttemptAt = ApplyDelay(failureTime, delay.Value);
-                        leasedRecord.ProcessingLeaseUntil = null;
-                        leasedRecord.ProcessingLeaseId = null;
-                    }
-
-                    observer.MessageFailed(leasedRecord, attempt, ex, stopwatch.Elapsed, willRetry, delay);
-
-                    if (!willRetry) {
-                        logger?.WriteWarning($"Dropping message {leasedRecord.MessageId} due to {(permanentFailure ? "permanent failure" : "exceeding retry attempts")}: {ex.Message}");
-                        observer.MessageDropped(leasedRecord, attempt, permanentFailure ? PendingMessageDropReason.PermanentFailure : PendingMessageDropReason.RetryLimitReached, ex);
-                        await DeadLetterAndRemoveAsync(leasedRecord, attempt, permanentFailure ? PendingMessageDropReason.PermanentFailure : PendingMessageDropReason.RetryLimitReached, ex, leaseId, deliveryToken).ConfigureAwait(false);
+                    var permanentFailure = IsPermanentFailure(ex);
+                    if (permanentFailure || attempt >= maxRetryAttempts) {
+                        var reason = permanentFailure ? PendingMessageDropReason.PermanentFailure : PendingMessageDropReason.RetryLimitReached;
+                        observer.MessageFailed(leasedRecord, attempt, ex, stopwatch.Elapsed, willRetry: false, retryDelay: null);
+                        WriteTerminalWarning($"Dropping message {leasedRecord.MessageId} due to {(permanentFailure ? "permanent failure" : "exceeding retry attempts")}: {ex.Message}");
+                        observer.MessageDropped(leasedRecord, attempt, reason, ex);
+                        await DeadLetterAndRemoveAsync(leasedRecord, attempt, reason, ex, leaseId, CancellationToken.None).ConfigureAwait(false);
+                        cancellationLeaseReleased = true;
+                        cancellationToken.ThrowIfCancellationRequested();
                         return;
                     }
 
-                    logger?.WriteWarning($"Failed to send message {leasedRecord.MessageId}. Scheduling retry #{attempt + 1} at {leasedRecord.NextAttemptAt:O}. Error: {ex.Message}");
-                    await SaveOwnedAsync(leasedRecord, leaseId, deliveryToken).ConfigureAwait(false);
+                    TimeSpan delay = GetRetryDelay(attempt);
+                    leasedRecord.NextAttemptAt = ApplyDelay(clock(), delay);
+                    leasedRecord.ProcessingLeaseUntil = null;
+                    leasedRecord.ProcessingLeaseId = null;
+                    // Like a refusal, this has to replace the hold even when the caller cancels now.
+                    await SaveOwnedAsync(leasedRecord, leaseId, CancellationToken.None).ConfigureAwait(false);
+                    cancellationLeaseReleased = true;
+                    observer.MessageFailed(leasedRecord, attempt, ex, stopwatch.Elapsed, willRetry: true, delay);
+                    WriteTerminalWarning($"Failed to send message {leasedRecord.MessageId}. Scheduling retry #{attempt + 1} at {leasedRecord.NextAttemptAt:O}. Error: {ex.Message}");
+                    cancellationToken.ThrowIfCancellationRequested();
                     return;
                 }
 
@@ -283,6 +286,24 @@ public sealed class PendingMessageProcessor {
                 observer.MessageSent(acceptedRecord, attempt, stopwatch.Elapsed);
                 await RemoveOwnedAsync(leasedRecord.MessageId, leaseId, CancellationToken.None).ConfigureAwait(false);
             }, () => cancellationLeaseReleased).ConfigureAwait(false);
+        }
+    }
+
+    private TimeSpan GetRetryDelay(int attempt) {
+        try {
+            return NormalizeDelay(retryDelaySelector(attempt));
+        } catch (Exception exception) {
+            WriteTerminalWarning($"The retry delay could not be determined, so the default one is used: {exception.Message}");
+            return DefaultRetryDelaySelector(attempt);
+        }
+    }
+
+    private bool IsPermanentFailure(Exception failure) {
+        try {
+            return permanentFailureDetector(failure);
+        } catch (Exception exception) {
+            WriteTerminalWarning($"The failure could not be classified, so the message is tried again: {exception.Message}");
+            return false;
         }
     }
 
@@ -477,35 +498,30 @@ public sealed class PendingMessageProcessor {
         return reference + delay;
     }
 
-    private sealed class NullPendingMessageProcessorObserver : IPendingMessageProcessorObserver {
-        internal static NullPendingMessageProcessorObserver Instance { get; } = new();
+    /// <summary>Passes events on, and turns a failure of the caller's observer into a warning so it can't stop the queue.</summary>
+    private sealed class SafeObserver(IPendingMessageProcessorObserver? observer, Action<string> warn) : IPendingMessageProcessorObserver {
+        public void MessageSkipped(PendingMessageRecord record, PendingMessageSkipReason reason) =>
+            Notify(target => target.MessageSkipped(record, reason));
 
-        private NullPendingMessageProcessorObserver() {
-        }
+        public void MessageAttemptStarted(PendingMessageRecord record, int attempt) =>
+            Notify(target => target.MessageAttemptStarted(record, attempt));
 
-        public void MessageSkipped(PendingMessageRecord record, PendingMessageSkipReason reason) {
-        }
+        public void MessageSent(PendingMessageRecord record, int attempt, TimeSpan duration) =>
+            Notify(target => target.MessageSent(record, attempt, duration));
 
-        public void MessageAttemptStarted(PendingMessageRecord record, int attempt) {
-        }
+        public void MessageFailed(PendingMessageRecord record, int attempt, Exception exception, TimeSpan duration, bool willRetry, TimeSpan? retryDelay) =>
+            Notify(target => target.MessageFailed(record, attempt, exception, duration, willRetry, retryDelay));
 
-        public void MessageSent(PendingMessageRecord record, int attempt, TimeSpan duration) {
-        }
+        public void MessageDropped(PendingMessageRecord record, int attempt, PendingMessageDropReason reason, Exception? exception) =>
+            Notify(target => target.MessageDropped(record, attempt, reason, exception));
 
-        public void MessageFailed(
-            PendingMessageRecord record,
-            int attempt,
-            Exception exception,
-            TimeSpan duration,
-            bool willRetry,
-            TimeSpan? retryDelay) {
-        }
-
-        public void MessageDropped(
-            PendingMessageRecord record,
-            int attempt,
-            PendingMessageDropReason reason,
-            Exception? exception) {
+        private void Notify(Action<IPendingMessageProcessorObserver> notify) {
+            if (observer == null) return;
+            try {
+                notify(observer);
+            } catch (Exception exception) {
+                warn($"The observer of the queue failed: {exception.Message}");
+            }
         }
     }
 }

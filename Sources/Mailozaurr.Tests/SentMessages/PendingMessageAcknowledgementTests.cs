@@ -170,6 +170,68 @@ public sealed class PendingMessageAcknowledgementTests {
         }
     }
 
+    /// <summary>The hold saved before sending keeps a message from being sent again, so a send that surely failed has to replace it.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task AFailedSendNeverStaysOnHold(bool refused, bool canceled) {
+        var now = DateTimeOffset.UtcNow;
+        var repository = new SlowAcceptanceRepository(new PendingMessageRecord { MessageId = "failed", Timestamp = now, NextAttemptAt = now });
+        using var cancellation = new CancellationTokenSource();
+        var sender = new FailingSender(refused ? new PendingMessageRefusedException("Refused.") : new IOException("Closed."), canceled ? cancellation : null);
+        var factory = new PendingMessageSenderFactory(new Dictionary<EmailProvider, IPendingMessageSender> { [EmailProvider.None] = sender });
+        var logger = new InternalLogger();
+        logger.OnWarningMessage += (_, _) => throw new InvalidOperationException("The subscriber failed.");
+        var processor = new PendingMessageProcessor(repository, factory, _ => throw new InvalidOperationException("The delay failed."),
+            logger: logger, observer: new ThrowingObserver());
+
+        Task processing = processor.ProcessAsync(cancellation.Token);
+        if (canceled) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => processing);
+        else await processing;
+
+        Assert.Equal(1, sender.SendCount);
+        Assert.NotNull(repository.Record);
+        Assert.Null(repository.Record!.DeliveryUnknownAt);
+        Assert.Null(repository.Record.ProcessingLeaseId);
+        Assert.Equal(refused ? 0 : 1, repository.Record.AttemptCount);
+    }
+
+    [Fact]
+    public async Task AFailingObserverDoesNotKeepAnAcceptedMessage() {
+        var now = DateTimeOffset.UtcNow;
+        var repository = new SlowAcceptanceRepository(new PendingMessageRecord { MessageId = "accepted", Timestamp = now, NextAttemptAt = now });
+        var sender = new CountingSender();
+        var factory = new PendingMessageSenderFactory(new Dictionary<EmailProvider, IPendingMessageSender> { [EmailProvider.None] = sender });
+
+        await new PendingMessageProcessor(repository, factory, observer: new ThrowingObserver()).ProcessAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, sender.SendCount);
+        Assert.Null(repository.Record);
+    }
+
+    private sealed class FailingSender(Exception failure, CancellationTokenSource? cancellation) : IPendingMessageSender {
+        public int SendCount { get; private set; }
+
+        public Task SendAsync(PendingMessageRecord record, CancellationToken cancellationToken) {
+            SendCount++;
+            cancellation?.Cancel();
+            return Task.FromException(failure);
+        }
+    }
+
+    private sealed class ThrowingObserver : IPendingMessageProcessorObserver {
+        private static Exception Failure => new InvalidOperationException("The observer failed.");
+        public void MessageSkipped(PendingMessageRecord record, PendingMessageSkipReason reason) => throw Failure;
+        public void MessageAttemptStarted(PendingMessageRecord record, int attempt) => throw Failure;
+        public void MessageSent(PendingMessageRecord record, int attempt, TimeSpan duration) => throw Failure;
+        public void MessageFailed(PendingMessageRecord record, int attempt, Exception exception,
+            TimeSpan duration, bool willRetry, TimeSpan? retryDelay) => throw Failure;
+        public void MessageDropped(PendingMessageRecord record, int attempt,
+            PendingMessageDropReason reason, Exception? exception) => throw Failure;
+    }
+
     private sealed class CancelingSender : IPendingMessageSender {
         private readonly CancellationTokenSource cancellation;
 
@@ -297,6 +359,7 @@ public sealed class PendingMessageAcknowledgementTests {
 
         public async Task<bool> TrySaveWithLeaseAsync(PendingMessageRecord record, string leaseId,
             CancellationToken cancellationToken = default) {
+            cancellationToken.ThrowIfCancellationRequested();
             if (record.DeliveryAcceptedAt.HasValue) await Task.Delay(300, cancellationToken);
             if (Record?.ProcessingLeaseId != leaseId) return false;
             if (record.ProcessingLeaseId == null) {
