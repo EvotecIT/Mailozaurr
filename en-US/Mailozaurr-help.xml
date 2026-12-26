@@ -14172,33 +14172,6 @@ message and folder counts as well as attachment sizes.</maml:para>
       <maml:para>The Get-IMAPFolder cmdlet opens the inbox folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.</maml:para>
     </maml:description>
     <command:syntax>
-      <command:syntaxItem parameterSetName="Root">
-        <maml:name>Get-IMAPFolder</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
-          <maml:name>Client</maml:name>
-          <maml:description>
-            <maml:para>The ImapConnectionInfo object representing the active IMAP connection. This is the object returned by Connect-IMAP.</maml:para>
-          </maml:description>
-          <command:parameterValue required="false" variableLength="false">ImapConnectionInfo</command:parameterValue>
-          <dev:type>
-            <maml:name>ImapConnectionInfo</maml:name>
-            <maml:uri />
-          </dev:type>
-          <dev:defaultValue>None</dev:defaultValue>
-        </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
-          <maml:name>Root</maml:name>
-          <maml:description>
-            <maml:para>When specified, lists only the top-level folders instead of opening one.</maml:para>
-          </maml:description>
-          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
-          <dev:type>
-            <maml:name>SwitchParameter</maml:name>
-            <maml:uri />
-          </dev:type>
-          <dev:defaultValue>None</dev:defaultValue>
-        </command:parameter>
-      </command:syntaxItem>
       <command:syntaxItem parameterSetName="Open">
         <maml:name>Get-IMAPFolder</maml:name>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
@@ -14238,6 +14211,33 @@ message and folder counts as well as attachment sizes.</maml:para>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
             <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+      <command:syntaxItem parameterSetName="Root">
+        <maml:name>Get-IMAPFolder</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
+          <maml:name>Client</maml:name>
+          <maml:description>
+            <maml:para>The ImapConnectionInfo object representing the active IMAP connection. This is the object returned by Connect-IMAP.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">ImapConnectionInfo</command:parameterValue>
+          <dev:type>
+            <maml:name>ImapConnectionInfo</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Root</maml:name>
+          <maml:description>
+            <maml:para>When specified, lists only the top-level folders instead of opening one.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>

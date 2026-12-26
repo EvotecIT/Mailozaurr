@@ -191,6 +191,8 @@ public sealed class CmdletConnectPOP3 : AsyncPSCmdlet {
         if (EnableExplicit.IsPresent && opts == SecureSocketOptions.Auto) {
             opts = SecureSocketOptions.StartTls;
         }
+        // The next command must not use the mailbox before this one when the connection fails.
+        DefaultSessions.Pop3Session = null;
         try {
             client = await Pop3Connector.ConnectAsync(
                 Server,

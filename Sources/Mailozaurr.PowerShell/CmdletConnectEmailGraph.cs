@@ -248,6 +248,8 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override async Task ProcessRecordAsync() {
+        // The next command must not use the mailbox before this one when the connection fails.
+        DefaultSessions.GraphSession = null;
         GraphCredential cred;
         OAuthCredential? oauth = null;
         var clientSecret = ParameterSetName == "PlainSecretManagement" || ParameterSetName == "OnBehalfOfSecretManagement"
@@ -405,7 +407,7 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
         }
 
         var info = new GraphConnectionInfo { Credential = cred, IsConnected = connected, OAuthCredential = oauth };
-        DefaultSessions.GraphSession = info;
+        if (connected) DefaultSessions.GraphSession = info;
         WriteObject(info);
     }
 }

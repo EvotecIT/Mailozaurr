@@ -197,12 +197,6 @@ public sealed class CmdletCopyMailToMailbox : MailStoreCmdletBase {
         ? new DateTimeOffset(date.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(date, DateTimeKind.Local) : date)
         : null;
 
-    /// <summary>Windows PowerShell turns an item of Get-ChildItem into its name without the folder.</summary>
-    private sealed class FullPathAttribute : ArgumentTransformationAttribute {
-        public override object Transform(EngineIntrinsics engineIntrinsics, object inputData) =>
-            (inputData as PSObject)?.BaseObject is FileSystemInfo item ? WildcardPattern.Escape(item.FullName) : inputData;
-    }
-
     private sealed class ThrottledProgress : IProgress<MailboxUploadProgress> {
         private readonly CmdletCopyMailToMailbox _cmdlet;
         private readonly ProgressRecord _record;

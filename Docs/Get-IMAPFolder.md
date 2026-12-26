@@ -11,14 +11,14 @@ Retrieves the IMAP inbox folder and updates message counts for an active IMAP co
 The Get-IMAPFolder cmdlet opens the inbox folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.
 
 ## SYNTAX
+### Open (Default)
+```powershell
+Get-IMAPFolder [[-Client] <ImapConnectionInfo>] [[-FolderAccess] <FolderAccess>] [-Path <string>] [<CommonParameters>]
+```
+
 ### Root
 ```powershell
 Get-IMAPFolder [[-Client] <ImapConnectionInfo>] [-Root] [<CommonParameters>]
-```
-
-### Open
-```powershell
-Get-IMAPFolder [[-Client] <ImapConnectionInfo>] [[-FolderAccess] <FolderAccess>] [-Path <string>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION

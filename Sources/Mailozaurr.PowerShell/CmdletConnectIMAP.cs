@@ -194,6 +194,8 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
             proxy,
             ct);
 
+        // The next command must not use the mailbox before this one when the connection fails.
+        DefaultSessions.ImapSession = null;
         ImapClient client;
         try {
             client = await Connect(CancelToken);

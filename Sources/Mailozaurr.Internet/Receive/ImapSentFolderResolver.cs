@@ -9,11 +9,11 @@ using System.Threading.Tasks;
 namespace Mailozaurr;
 
 /// <summary>
-/// Resolves IMAP Sent-folder names using explicit overrides, server attributes, and name heuristics.
+/// Resolves IMAP Sent-folder names using explicit overrides, server attributes, and known names.
 /// </summary>
 public static class ImapSentFolderResolver {
     /// <summary>
-    /// Lightweight IMAP folder metadata used by resolver heuristics.
+    /// Lightweight IMAP folder metadata used by the resolver.
     /// </summary>
     public sealed class ImapFolderInfo {
         /// <summary>Folder full name as used by IMAP.</summary>
@@ -124,8 +124,7 @@ public static class ImapSentFolderResolver {
             configuredFolder: configuredFolder,
             folders: folders,
             attributePredicate: x => x.IsSent,
-            looksLikePredicate: LooksLikeSentFolder,
-            heuristicScoreSelector: SentFolderHeuristicScore,
+            knownNames: SentNames,
             fallbackFolder: fallbackFolder);
         return resolved ?? ResolveFolderName(null, null, fallbackFolder);
     }
@@ -143,8 +142,7 @@ public static class ImapSentFolderResolver {
             configuredFolder: configuredFolder,
             folders: folders,
             attributePredicate: x => x.IsDrafts,
-            looksLikePredicate: LooksLikeDraftsFolder,
-            heuristicScoreSelector: DraftsFolderHeuristicScore,
+            knownNames: DraftsNames,
             fallbackFolder: fallbackFolder);
     }
 
@@ -161,8 +159,7 @@ public static class ImapSentFolderResolver {
             configuredFolder: configuredFolder,
             folders: folders,
             attributePredicate: x => x.IsTrash,
-            looksLikePredicate: LooksLikeTrashFolder,
-            heuristicScoreSelector: TrashFolderHeuristicScore,
+            knownNames: TrashNames,
             fallbackFolder: fallbackFolder);
     }
 
@@ -179,8 +176,7 @@ public static class ImapSentFolderResolver {
             configuredFolder: configuredFolder,
             folders: folders,
             attributePredicate: x => x.IsArchive,
-            looksLikePredicate: LooksLikeArchiveFolder,
-            heuristicScoreSelector: ArchiveFolderHeuristicScore,
+            knownNames: ArchiveNames,
             fallbackFolder: fallbackFolder);
     }
 
@@ -197,13 +193,12 @@ public static class ImapSentFolderResolver {
             configuredFolder: configuredFolder,
             folders: folders,
             attributePredicate: x => x.IsJunk,
-            looksLikePredicate: LooksLikeJunkFolder,
-            heuristicScoreSelector: JunkFolderHeuristicScore,
+            knownNames: JunkNames,
             fallbackFolder: fallbackFolder);
     }
 
     /// <summary>
-    /// Resolves all primary special folders using configuration overrides, attributes, and heuristics.
+    /// Resolves all primary special folders using configuration overrides, attributes, and known names.
     /// </summary>
     public static ImapSpecialFolderMappings ResolveSpecialFolderMappings(
         string? configuredInboxFolder,
@@ -309,239 +304,19 @@ public static class ImapSentFolderResolver {
         }
     }
 
-    private static bool LooksLikeSentFolder(string? value) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            return false;
-        }
+    // Names without spaces and punctuation, the most common one first.
+    private static readonly string[] SentNames = { "sent", "sentitems", "sentmail", "sentmessages" };
+    private static readonly string[] DraftsNames = { "drafts", "draft" };
+    private static readonly string[] TrashNames = { "trash", "bin", "deleteditems", "deletedmessages", "deleted", "recyclebin", "wastebasket" };
+    private static readonly string[] ArchiveNames = { "archive", "archives", "allmail" };
+    private static readonly string[] JunkNames = { "junk", "spam", "junkemail", "junkmail", "bulkmail", "bulk" };
 
-        var lower = (value ?? string.Empty).Trim().ToLowerInvariant();
-        if (lower.Length == 0) {
-            return false;
-        }
-        if (lower.Contains("draft", StringComparison.Ordinal) ||
-            lower.Contains("trash", StringComparison.Ordinal) ||
-            lower.Contains("junk", StringComparison.Ordinal) ||
-            lower.Contains("spam", StringComparison.Ordinal) ||
-            lower.Contains("archive", StringComparison.Ordinal)) {
-            return false;
-        }
-
-        var normalized = new string(lower.Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ').ToArray());
-        var tokens = normalized
-            .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(token => token.Trim())
-            .Where(token => token.Length > 0);
-        foreach (var token in tokens) {
-            if (token == "sent" || token == "sentitems" || token == "sentmail") {
-                return true;
-            }
-        }
-
-        return lower.Contains("/sent", StringComparison.Ordinal) ||
-               lower.Contains(".sent", StringComparison.Ordinal) ||
-               lower.Contains("sent", StringComparison.Ordinal);
-    }
-
-    private static int SentFolderHeuristicScore(ImapFolderInfo folder) {
-        var name = (folder.Name ?? string.Empty).Trim().ToLowerInvariant();
-        var full = (folder.FullName ?? string.Empty).Trim().ToLowerInvariant();
-
-        if (name == "sent" ||
-            full == "sent" ||
-            full.EndsWith("/sent", StringComparison.Ordinal) ||
-            full.EndsWith(".sent", StringComparison.Ordinal)) {
-            return 0;
-        }
-
-        if (name is "sent items" or "sent mail" ||
-            full.Contains("/sent items", StringComparison.Ordinal) ||
-            full.Contains("/sent mail", StringComparison.Ordinal)) {
-            return 1;
-        }
-
-        if (full.Contains("sent", StringComparison.Ordinal) || name.Contains("sent", StringComparison.Ordinal)) {
-            return 2;
-        }
-
-        return 1000;
-    }
-
-    private static int DraftsFolderHeuristicScore(ImapFolderInfo folder) {
-        var name = (folder.Name ?? string.Empty).Trim().ToLowerInvariant();
-        var full = (folder.FullName ?? string.Empty).Trim().ToLowerInvariant();
-
-        if (name == "drafts" ||
-            full == "drafts" ||
-            full.EndsWith("/drafts", StringComparison.Ordinal) ||
-            full.EndsWith(".drafts", StringComparison.Ordinal)) {
-            return 0;
-        }
-        if (name == "draft" ||
-            full.EndsWith("/draft", StringComparison.Ordinal) ||
-            full.EndsWith(".draft", StringComparison.Ordinal)) {
-            return 1;
-        }
-        if (name.Contains("draft", StringComparison.Ordinal) || full.Contains("draft", StringComparison.Ordinal)) {
-            return 2;
-        }
-
-        return 1000;
-    }
-
-    private static int TrashFolderHeuristicScore(ImapFolderInfo folder) {
-        var name = (folder.Name ?? string.Empty).Trim().ToLowerInvariant();
-        var full = (folder.FullName ?? string.Empty).Trim().ToLowerInvariant();
-
-        if (name == "trash" ||
-            name == "bin" ||
-            full == "trash" ||
-            full.EndsWith("/trash", StringComparison.Ordinal) ||
-            full.EndsWith(".trash", StringComparison.Ordinal)) {
-            return 0;
-        }
-        if (name is "deleted items" or "deleted messages" ||
-            full.Contains("/deleted items", StringComparison.Ordinal) ||
-            full.Contains("/deleted messages", StringComparison.Ordinal)) {
-            return 1;
-        }
-        if (name.Contains("trash", StringComparison.Ordinal) || full.Contains("trash", StringComparison.Ordinal) ||
-            name.Contains("deleted", StringComparison.Ordinal) || full.Contains("deleted", StringComparison.Ordinal) ||
-            name.Contains("bin", StringComparison.Ordinal) || full.Contains("/bin", StringComparison.Ordinal)) {
-            return 2;
-        }
-
-        return 1000;
-    }
-
-    private static int ArchiveFolderHeuristicScore(ImapFolderInfo folder) {
-        var name = (folder.Name ?? string.Empty).Trim().ToLowerInvariant();
-        var full = (folder.FullName ?? string.Empty).Trim().ToLowerInvariant();
-
-        if (name == "archive" ||
-            full == "archive" ||
-            full.EndsWith("/archive", StringComparison.Ordinal) ||
-            full.EndsWith(".archive", StringComparison.Ordinal)) {
-            return 0;
-        }
-        if (name == "all mail" ||
-            full.EndsWith("/all mail", StringComparison.Ordinal) ||
-            full.EndsWith(".all mail", StringComparison.Ordinal)) {
-            return 1;
-        }
-        if (name.Contains("archive", StringComparison.Ordinal) || full.Contains("archive", StringComparison.Ordinal) ||
-            name.Contains("all mail", StringComparison.Ordinal) || full.Contains("all mail", StringComparison.Ordinal)) {
-            return 2;
-        }
-
-        return 1000;
-    }
-
-    private static int JunkFolderHeuristicScore(ImapFolderInfo folder) {
-        var name = (folder.Name ?? string.Empty).Trim().ToLowerInvariant();
-        var full = (folder.FullName ?? string.Empty).Trim().ToLowerInvariant();
-
-        if (name == "junk" ||
-            name == "spam" ||
-            full == "junk" ||
-            full.EndsWith("/junk", StringComparison.Ordinal) ||
-            full.EndsWith(".junk", StringComparison.Ordinal)) {
-            return 0;
-        }
-        if (name == "junk e-mail" || full.Contains("/junk e-mail", StringComparison.Ordinal)) {
-            return 1;
-        }
-        if (name.Contains("junk", StringComparison.Ordinal) || full.Contains("junk", StringComparison.Ordinal) ||
-            name.Contains("spam", StringComparison.Ordinal) || full.Contains("spam", StringComparison.Ordinal) ||
-            name.Contains("bulk", StringComparison.Ordinal) || full.Contains("bulk", StringComparison.Ordinal)) {
-            return 2;
-        }
-
-        return 1000;
-    }
-
-    private static bool LooksLikeDraftsFolder(string? value) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            return false;
-        }
-
-        var lower = (value ?? string.Empty).Trim().ToLowerInvariant();
-        if (lower.Length == 0) {
-            return false;
-        }
-        if (lower.Contains("sent", StringComparison.Ordinal) ||
-            lower.Contains("trash", StringComparison.Ordinal) ||
-            lower.Contains("junk", StringComparison.Ordinal) ||
-            lower.Contains("spam", StringComparison.Ordinal) ||
-            lower.Contains("archive", StringComparison.Ordinal)) {
-            return false;
-        }
-
-        return lower.Contains("draft", StringComparison.Ordinal);
-    }
-
-    private static bool LooksLikeTrashFolder(string? value) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            return false;
-        }
-
-        var lower = (value ?? string.Empty).Trim().ToLowerInvariant();
-        if (lower.Length == 0) {
-            return false;
-        }
-        if (lower.Contains("sent", StringComparison.Ordinal) ||
-            lower.Contains("draft", StringComparison.Ordinal) ||
-            lower.Contains("junk", StringComparison.Ordinal) ||
-            lower.Contains("spam", StringComparison.Ordinal) ||
-            lower.Contains("archive", StringComparison.Ordinal)) {
-            return false;
-        }
-
-        return lower.Contains("trash", StringComparison.Ordinal) ||
-               lower.Contains("deleted", StringComparison.Ordinal) ||
-               lower.Contains("bin", StringComparison.Ordinal) ||
-               lower.Contains("waste", StringComparison.Ordinal);
-    }
-
-    private static bool LooksLikeArchiveFolder(string? value) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            return false;
-        }
-
-        var lower = (value ?? string.Empty).Trim().ToLowerInvariant();
-        if (lower.Length == 0) {
-            return false;
-        }
-        if (lower.Contains("sent", StringComparison.Ordinal) ||
-            lower.Contains("draft", StringComparison.Ordinal) ||
-            lower.Contains("trash", StringComparison.Ordinal) ||
-            lower.Contains("junk", StringComparison.Ordinal) ||
-            lower.Contains("spam", StringComparison.Ordinal)) {
-            return false;
-        }
-
-        return lower.Contains("archive", StringComparison.Ordinal) ||
-               lower.Contains("all mail", StringComparison.Ordinal);
-    }
-
-    private static bool LooksLikeJunkFolder(string? value) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            return false;
-        }
-
-        var lower = (value ?? string.Empty).Trim().ToLowerInvariant();
-        if (lower.Length == 0) {
-            return false;
-        }
-        if (lower.Contains("sent", StringComparison.Ordinal) ||
-            lower.Contains("draft", StringComparison.Ordinal) ||
-            lower.Contains("trash", StringComparison.Ordinal) ||
-            lower.Contains("archive", StringComparison.Ordinal)) {
-            return false;
-        }
-
-        return lower.Contains("junk", StringComparison.Ordinal) ||
-               lower.Contains("spam", StringComparison.Ordinal) ||
-               lower.Contains("bulk", StringComparison.Ordinal);
+    /// <summary>Position of the folder's own name in the known names, or -1. A part of a name doesn't count: "Presentations" is not "Sent".</summary>
+    private static int GetNameRank(ImapFolderInfo folder, string[] knownNames) {
+        string name = folder.Name.Length == 0 || folder.Name == folder.FullName
+            ? folder.FullName.Split('/', '.', '\\').Last()
+            : folder.Name;
+        return Array.IndexOf(knownNames, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
     }
 
     private static string? ResolveSpecialFolderName(
@@ -549,8 +324,7 @@ public static class ImapSentFolderResolver {
         string? configuredFolder,
         IEnumerable<ImapFolderInfo>? folders,
         Func<ImapFolderInfo, bool> attributePredicate,
-        Func<string?, bool> looksLikePredicate,
-        Func<ImapFolderInfo, int> heuristicScoreSelector,
+        string[] knownNames,
         string? fallbackFolder) {
         var requested = NormalizeOptionalFolder(requestedFolder);
         if (requested != null) {
@@ -584,13 +358,13 @@ public static class ImapSentFolderResolver {
             return byAttribute.FullName;
         }
 
-        var byHeuristic = available
-            .Where(x => looksLikePredicate(x.Name) || looksLikePredicate(x.FullName))
-            .OrderBy(heuristicScoreSelector)
+        var byName = available
+            .Where(x => GetNameRank(x, knownNames) >= 0)
+            .OrderBy(x => GetNameRank(x, knownNames))
             .ThenBy(x => x.FullName.Length)
             .FirstOrDefault();
-        if (byHeuristic != null) {
-            return byHeuristic.FullName;
+        if (byName != null) {
+            return byName.FullName;
         }
 
         return NormalizeOptionalFolder(fallbackFolder);

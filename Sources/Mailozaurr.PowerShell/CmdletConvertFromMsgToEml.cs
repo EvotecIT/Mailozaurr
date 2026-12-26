@@ -30,6 +30,7 @@ public sealed class CmdletConvertFromMsgToEml : AsyncPSCmdlet {
     /// </summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
     [ValidateNotNullOrEmpty]
+    [FullPath]
     public string[]? InputPath { get; set; }
 
     /// <summary>

@@ -167,4 +167,34 @@ public sealed class ImapSentFolderResolverTests {
         Assert.Equal("Archive", mappings.Archive);
         Assert.Equal("Spam", mappings.Junk);
     }
+
+    [Theory]
+    [InlineData("Presentations", "Overdrafts", "Cabinet", "Archived projects", "Bulk orders")]
+    [InlineData("Clients/Absent", "Draft contracts", "Not deleted yet", "INBOX.Archiver", "Antispam reports")]
+    public void FolderWithAKnownNameInsideItsNameIsNotASpecialFolder(string sent, string drafts, string trash, string archive, string junk) {
+        var folders = new[] { sent, drafts, trash, archive, junk }.Select(Folder).ToArray();
+
+        Assert.Equal("Sent", ImapSentFolderResolver.ResolveSentFolderName(null, folders));
+        Assert.Null(ImapSentFolderResolver.ResolveDraftsFolderName(null, null, folders));
+        Assert.Null(ImapSentFolderResolver.ResolveTrashFolderName(null, null, folders));
+        Assert.Null(ImapSentFolderResolver.ResolveArchiveFolderName(null, null, folders));
+        Assert.Null(ImapSentFolderResolver.ResolveJunkFolderName(null, null, folders));
+    }
+
+    [Theory]
+    [InlineData("INBOX.Sent", "INBOX.Drafts", "INBOX.Trash", "INBOX.Archive", "INBOX.Junk")]
+    [InlineData("SENT-MAIL", "Draft", "Deleted Messages", "Archives", "Junk E-mail")]
+    [InlineData("INBOX/Sent Messages", "INBOX/Drafts", "Deleted Items", "[Gmail]/All Mail", "Bulk Mail")]
+    [InlineData("Sent Items", "Drafts", "[Gmail]/Bin", "Archive", "[Gmail]/Spam")]
+    public void WholeKnownNamesAreFound(string sent, string drafts, string trash, string archive, string junk) {
+        var folders = new[] { "Presentations", "Overdrafts", sent, drafts, trash, archive, junk }.Select(Folder).ToArray();
+
+        Assert.Equal(sent, ImapSentFolderResolver.ResolveSentFolderName(null, folders));
+        Assert.Equal(drafts, ImapSentFolderResolver.ResolveDraftsFolderName(null, null, folders));
+        Assert.Equal(trash, ImapSentFolderResolver.ResolveTrashFolderName(null, null, folders));
+        Assert.Equal(archive, ImapSentFolderResolver.ResolveArchiveFolderName(null, null, folders));
+        Assert.Equal(junk, ImapSentFolderResolver.ResolveJunkFolderName(null, null, folders));
+    }
+
+    private static ImapSentFolderResolver.ImapFolderInfo Folder(string name) => new() { FullName = name, Name = name.Split('/', '.').Last() };
 }
