@@ -60,15 +60,7 @@ public sealed class PreparedMailFileTests : IDisposable {
         if (name == "signed.eml") {
             Write(name, "From: author@example.test\r\nTo: one@example.test\r\nSubject: Signed\r\nMIME-Version: 1.0\r\n" + entity);
         } else {
-            // Outlook stores the signed part whole and names its type without the boundary.
-            byte[] payload = Encoding.ASCII.GetBytes(entity);
-            var document = EmailDocument.Create();
-            document.MessageClass = "IPM.Note.SMIME.MultipartSigned";
-            document.Subject = "Signed";
-            document.From = new EmailAddress("author@example.test");
-            document.AddRecipient(EmailRecipientKind.To, new EmailAddress("one@example.test"));
-            document.AddAttachment(new EmailAttachment { FileName = "smime.p7m", ContentType = "multipart/signed", Content = payload, Length = payload.Length });
-            document.Save(path, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
+            SaveSignedMsg(path, entity);
         }
         using var message = MailFileReader.Read(path);
 
@@ -84,6 +76,38 @@ public sealed class PreparedMailFileTests : IDisposable {
         if (name == "signed.eml") Assert.Throws<MessageContentException>(() => PreparedMailFile.FromMailFile(message));
         message.OfficeDocument.Body.Text = "Changed";
         Assert.Throws<MessageContentException>(() => PreparedMailFile.FromMailFile(message));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SignedMsg_ComparesItsBodyWithWhatWasLoadedNotWithTheFileOfToday(bool deleted) {
+        const string entity = "Content-Type: multipart/signed; boundary=sig; protocol=\"application/pkcs7-signature\"; micalg=sha-256\r\n\r\n" +
+            "--sig\r\nContent-Type: text/plain\r\n\r\nSIGNED-TEXT\r\n--sig\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\n" +
+            "Content-Transfer-Encoding: base64\r\n\r\nQUJD\r\n--sig--\r\n";
+        string path = Path.Combine(_folder, "signed.msg");
+        SaveSignedMsg(path, entity);
+        using var message = MailFileReader.Read(path);
+        File.Delete(path);
+        if (!deleted) SaveSignedMsg(path, entity, "Another message");
+
+        Assert.Contains("SIGNED-TEXT", Encoding.ASCII.GetString(MimeTransport.WriteWithoutBcc(PreparedMailFile.FromMailFile(message).CreateMessage())));
+
+        message.OfficeDocument.Body.Text = "Changed";
+        Assert.Throws<MessageContentException>(() => PreparedMailFile.FromMailFile(message));
+    }
+
+    // Outlook stores the signed part whole and names its type without the boundary.
+    private static void SaveSignedMsg(string path, string entity, string? text = null) {
+        byte[] payload = Encoding.ASCII.GetBytes(entity);
+        var document = EmailDocument.Create();
+        document.MessageClass = "IPM.Note.SMIME.MultipartSigned";
+        document.Subject = "Signed";
+        document.Body.Text = text;
+        document.From = new EmailAddress("author@example.test");
+        document.AddRecipient(EmailRecipientKind.To, new EmailAddress("one@example.test"));
+        document.AddAttachment(new EmailAttachment { FileName = "smime.p7m", ContentType = "multipart/signed", Content = payload, Length = payload.Length });
+        document.Save(path, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
     }
 
     [Theory]
