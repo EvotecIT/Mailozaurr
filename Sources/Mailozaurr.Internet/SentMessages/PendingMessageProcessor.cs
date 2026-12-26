@@ -205,6 +205,18 @@ public sealed class PendingMessageProcessor {
                     // Renewal cancellation is reported by ExecuteWithLeaseRenewalAsync.
                     // Keep the fenced record intact until its lease expires.
                     throw;
+                } catch (PendingMessageEndpointRefusedException ex) {
+                    stopwatch.Stop();
+                    // Nothing was sent, and only a corrected record can be. It stays, however often it is refused.
+                    TimeSpan refusedDelay = NormalizeDelay(retryDelaySelector(attempt));
+                    leasedRecord.ExchangeAttemptCount(originalAttemptCount);
+                    leasedRecord.NextAttemptAt = ApplyDelay(clock(), refusedDelay);
+                    leasedRecord.ProcessingLeaseUntil = null;
+                    leasedRecord.ProcessingLeaseId = null;
+                    observer.MessageFailed(leasedRecord, attempt, ex, stopwatch.Elapsed, willRetry: true, retryDelay: refusedDelay);
+                    logger?.WriteWarning($"Message {leasedRecord.MessageId} stays in the queue. {ex.Message}");
+                    await SaveOwnedAsync(leasedRecord, leaseId, deliveryToken).ConfigureAwait(false);
+                    return;
                 } catch (Exception ex) {
                     stopwatch.Stop();
                     leasedRecord.DeliveryUnknownAt = null;

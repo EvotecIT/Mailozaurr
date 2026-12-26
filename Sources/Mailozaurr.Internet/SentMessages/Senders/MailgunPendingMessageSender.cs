@@ -11,9 +11,9 @@ public sealed class MailgunPendingMessageSender : IPendingMessageSender {
     internal const string ApiKeyKey = "ApiKey";
     internal const string ApiKeyBase64Key = "ApiKeyBase64";
     internal const string ApiKeyProtectedKey = "ApiKeyProtected";
-    internal const string EndpointKey = "Endpoint";
 
     private readonly HttpClient httpClient;
+    private readonly Uri? endpoint;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MailgunPendingMessageSender"/> class.
@@ -21,6 +21,16 @@ public sealed class MailgunPendingMessageSender : IPendingMessageSender {
     /// <param name="httpClient">HTTP client used to send requests.</param>
     public MailgunPendingMessageSender(HttpClient? httpClient = null) {
         this.httpClient = httpClient ?? Helpers.SharedHttpClient;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MailgunPendingMessageSender"/> class with another endpoint.
+    /// </summary>
+    /// <remarks>A queued message can name an endpoint of its own only on a Mailgun server or on the server of <paramref name="endpoint"/>.</remarks>
+    /// <param name="httpClient">HTTP client used to send requests.</param>
+    /// <param name="endpoint">Address used instead of the Mailgun one, such as a gateway. It must use HTTPS unless it is on this computer.</param>
+    public MailgunPendingMessageSender(HttpClient? httpClient, Uri endpoint) : this(httpClient) {
+        this.endpoint = PendingMessageEndpoint.RequireSecure(endpoint ?? throw new ArgumentNullException(nameof(endpoint)), nameof(endpoint));
     }
 
     /// <inheritdoc />
@@ -34,10 +44,10 @@ public sealed class MailgunPendingMessageSender : IPendingMessageSender {
         if (!record.ProviderData.TryGetValue(DomainKey, out var domain) || string.IsNullOrWhiteSpace(domain)) {
             throw new InvalidOperationException("Pending Mailgun message is missing the Mailgun domain.");
         }
+        Uri address = PendingMessageEndpoint.Resolve(record, MailgunMimeRequest.GetEndpoint(domain), endpoint, "api.mailgun.net", "api.eu.mailgun.net");
         var apiKey = ResolveApiKey(record.ProviderData);
-        var endpoint = ResolveEndpoint(record.ProviderData, domain);
         using var content = MailgunMimeRequest.CreateContent(MimeTransport.Parse(Convert.FromBase64String(record.MimeMessage)));
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) {
+        using var request = new HttpRequestMessage(HttpMethod.Post, address) {
             Content = content
         };
         var credentials = Convert.ToBase64String(Encoding.ASCII.GetBytes($"api:{apiKey}"));
@@ -54,13 +64,6 @@ public sealed class MailgunPendingMessageSender : IPendingMessageSender {
                 response.StatusCode,
                 $"Mailgun returned {(int)response.StatusCode} ({response.StatusCode}): {error}");
         }
-    }
-
-    private static Uri ResolveEndpoint(Dictionary<string, string> providerData, string domain) {
-        if (providerData.TryGetValue(EndpointKey, out var value) && !string.IsNullOrWhiteSpace(value) && Uri.TryCreate(value, UriKind.Absolute, out var uri)) {
-            return uri;
-        }
-        return MailgunMimeRequest.GetEndpoint(domain);
     }
 
     private static string ResolveApiKey(Dictionary<string, string> providerData) {

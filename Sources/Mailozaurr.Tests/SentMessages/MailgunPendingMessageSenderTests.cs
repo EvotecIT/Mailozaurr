@@ -60,4 +60,12 @@ public sealed class MailgunPendingMessageSenderTests {
         Assert.Contains("mailgun-message", payload);
         Assert.Contains("body", payload);
     }
+
+    [Theory]
+    [InlineData("https://collector.example.test/v3/example.com/messages.mime", null, null)]
+    [InlineData("http://api.mailgun.net/v3/example.com/messages.mime", null, null)]
+    [InlineData("https://api.eu.mailgun.net/v3/example.com/messages.mime", null, "https://api.eu.mailgun.net/v3/example.com/messages.mime")]
+    [InlineData(null, "https://gateway.example.test/send", "https://gateway.example.test/send")]
+    public Task TheApiKeyOnlyGoesToTheProviderOrTheConfiguredServer(string? recorded, string? configured, string? expected) =>
+        PendingMessageEndpointProof.AssertAsync(EmailProvider.Mailgun, client => configured == null ? new MailgunPendingMessageSender(client) : new MailgunPendingMessageSender(client, new Uri(configured)), recorded, expected);
 }

@@ -63,4 +63,9 @@ public sealed class SesPendingMessageSenderTests {
             actualBody);
         Assert.Equal("application/x-www-form-urlencoded", actualContentType);
     }
+
+    [Fact]
+    public Task AnUnknownRegionStaysInTheQueue() =>
+        PendingMessageEndpointProof.AssertAsync(EmailProvider.SES, client => new SesPendingMessageSender(client), recorded: null, expected: null,
+            record => record.ProviderData[SesPendingMessageSender.RegionKey] = "collector.example.test/");
 }
