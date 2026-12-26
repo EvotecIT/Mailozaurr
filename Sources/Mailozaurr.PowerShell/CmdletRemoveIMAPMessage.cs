@@ -21,8 +21,9 @@ public sealed class CmdletRemoveIMAPMessage : AsyncPSCmdlet {
     [Parameter(Mandatory = true, Position = 1)]
     public uint[]? Uid { get; set; }
 
-    /// <summary>Optional folder containing the messages.</summary>
+    /// <summary>Folder containing the messages. Without it, the folder opened last or the inbox is used. An empty name is refused.</summary>
     [Parameter(Position = 2)]
+    [NotEmpty]
     public string? Folder { get; set; }
 
     /// <inheritdoc />

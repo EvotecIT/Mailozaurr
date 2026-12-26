@@ -272,6 +272,36 @@ public sealed class PowerShellMessageSelectionTests {
     }
 
     [Fact]
+    public async Task AnEmptyFolderNameDoesNotStandForTheInbox() {
+        await using var server = new LoopbackImapMailbox(capabilities: "NAMESPACE UIDPLUS MOVE");
+        for (int index = 1; index <= 4; index++) server["INBOX"].Add(Mail("Message " + index));
+        server.AddFolder("Archive").Add(Mail("Archived"));
+
+        PowerShellSmtpDeliveryTests.RunWithMailFiles($$"""
+            $client = Connect-IMAP -Server 127.0.0.1 -Port {{server.Port}} -Options None -UserName joe -Password test-only
+            foreach ($empty in $null, '', ' ') {
+                foreach ($command in { Remove-IMAPMessage -Client $client -Uid 1 -Folder $empty -Confirm:$false }, { Set-IMAPMessage -Client $client -Uid 1 -Read -Folder $empty },
+                    { Move-IMAPMessage -Client $client -Uid 1 -SourceFolder $empty -DestinationFolder Archive }, { Move-IMAPMessage -Client $client -Uid 1 -SourceFolder Archive -DestinationFolder $empty }) {
+                    $problem = $null
+                    try { & $command } catch { $problem = "$_" }
+                    if ($problem -notlike '*Folder*') { throw "$command with '$empty' said: $problem" }
+                }
+            }
+            """ + (char)10 + """
+            # Without a folder it is still the inbox.
+            Remove-IMAPMessage -Client $client -Uid 2 -Confirm:$false
+            Set-IMAPMessage -Client $client -Uid 3 -Read
+            Move-IMAPMessage -Client $client -Uid 4 -DestinationFolder Archive
+            Remove-IMAPMessage -Client $client -Uid 1 -Folder Archive -Confirm:$false
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+
+        Assert.Equal(new[] { "Message 1", "Message 3" }, server["INBOX"].Messages.Select(message => message.Subject));
+        Assert.Equal(new[] { "", "\\Seen" }, server["INBOX"].Messages.Select(message => message.Flags));
+        Assert.Equal(new[] { "Message 4" }, server["Archive"].Messages.Select(message => message.Subject));
+    }
+
+    [Fact]
     public async Task FetchRefusesToDeleteWhenAllIgnoresAFilter() {
         await using var imap = new LoopbackImapMailbox();
         imap["INBOX"].Add(Mail("kept"));

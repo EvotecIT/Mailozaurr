@@ -19,8 +19,9 @@ public sealed class CmdletSetIMAPMessage : AsyncPSCmdlet {
     [Parameter(Mandatory = true, Position = 1)]
     public uint Uid { get; set; }
 
-    /// <summary>Optional folder containing the message.</summary>
+    /// <summary>Folder containing the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</summary>
     [Parameter(Position = 2)]
+    [NotEmpty]
     public string? Folder { get; set; }
 
     /// <summary>Marks the message as read.</summary>
