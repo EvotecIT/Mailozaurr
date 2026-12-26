@@ -60,6 +60,30 @@ public sealed class ApplicationProfileBootstrapServiceTests {
         Assert.True(updated.Succeeded, updated.Message);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(MicrosoftCloud.Global, true)]
+    [InlineData(MicrosoftCloud.China, false)]
+    public async Task SaveGraphProfileAsync_AnotherCloud_DropsTheSignInSettingsOfTheOldOne(MicrosoftCloud? cloud, bool kept) {
+        var profileStore = new InMemoryMailProfileStore();
+        var secretStore = new InMemoryMailSecretStore();
+        await profileStore.SaveAsync(new MailProfile {
+            Id = "graph-user", DisplayName = "User", Kind = MailProfileKind.Graph, DefaultMailbox = "a@example.com",
+            Settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                [MailProfileSettingsKeys.RedirectUri] = "https://login.microsoftonline.com/common/oauth2/nativeclient",
+                [MailProfileSettingsKeys.OAuthScopes] = "https://graph.microsoft.com/Mail.Read"
+            }
+        });
+        var service = new MailProfileBootstrapService(new MailProfileService(profileStore, secretStore), new MailProfileSecretService(profileStore, secretStore), secretStore);
+
+        var result = await service.SaveGraphProfileAsync(new GraphProfileBootstrapRequest { ProfileId = "graph-user", DisplayName = "User", Mailbox = "a@example.com", AccessToken = "token", Cloud = cloud });
+
+        Assert.True(result.Succeeded, result.Message);
+        var settings = (await profileStore.GetByIdAsync("graph-user"))!.Settings;
+        Assert.Equal(kept, settings.ContainsKey(MailProfileSettingsKeys.RedirectUri));
+        Assert.Equal(kept, settings.ContainsKey(MailProfileSettingsKeys.OAuthScopes));
+    }
+
     [Fact]
     public async Task SaveGraphProfileAsyncRejectsCrossProfileSecretReferencesEvenWithLegacyConsent() {
         var profileStore = new InMemoryProfileStore();

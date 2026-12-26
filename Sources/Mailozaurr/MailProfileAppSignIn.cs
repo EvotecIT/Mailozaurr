@@ -24,6 +24,12 @@ internal static class MailProfileAppSignIn {
 
     /// <summary>Saves the cloud. The worldwide one needs no setting, so profiles for it stay as they were.</summary>
     internal static void SetCloud(MailProfile profile, MicrosoftCloud cloud) {
+        string? saved = GetSetting(profile, MailProfileSettingsKeys.Cloud) ?? nameof(MicrosoftCloud.Global);
+        if (!MicrosoftCloudEndpoints.TryParseCloud(saved, out MicrosoftCloud savedCloud) || savedCloud != cloud) {
+            // The saved redirect address and scopes name hosts of the saved cloud.
+            profile.Settings.Remove(MailProfileSettingsKeys.RedirectUri);
+            profile.Settings.Remove(MailProfileSettingsKeys.OAuthScopes);
+        }
         if (cloud == MicrosoftCloud.Global) profile.Settings.Remove(MailProfileSettingsKeys.Cloud);
         else profile.Settings[MailProfileSettingsKeys.Cloud] = cloud.ToString();
     }
@@ -100,7 +106,7 @@ internal static class MailProfileAppSignIn {
 
         IEnumerable<string?> servers = profile.SmtpDelivery == null
             ? new[] { GetSetting(profile, MailProfileSettingsKeys.Server) }
-            : profile.SmtpDelivery.Servers.Select(server => (string?)server.Server);
+            : (profile.SmtpDelivery.Servers ?? new()).Select(server => server?.Server);
         try {
             foreach (string? server in servers) {
                 if (!string.IsNullOrWhiteSpace(server)) MicrosoftCloudEndpoints.For(GetCloud(profile)).RequireMailServer(server!);

@@ -5254,7 +5254,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Login</maml:name>
           <maml:description>
-            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.</maml:para>
+            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -5347,7 +5347,7 @@ or server settings.</maml:para>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Login</maml:name>
           <maml:description>
-            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.</maml:para>
+            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -5428,7 +5428,7 @@ or server settings.</maml:para>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Login</maml:name>
           <maml:description>
-            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.</maml:para>
+            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -5509,7 +5509,7 @@ or server settings.</maml:para>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Login</maml:name>
           <maml:description>
-            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.</maml:para>
+            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -5602,7 +5602,7 @@ or server settings.</maml:para>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Login</maml:name>
           <maml:description>
-            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.</maml:para>
+            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -5671,7 +5671,7 @@ or server settings.</maml:para>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Login</maml:name>
           <maml:description>
-            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.</maml:para>
+            <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -5824,7 +5824,7 @@ or server settings.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Login</maml:name>
         <maml:description>
-          <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.</maml:para>
+          <maml:para>Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>

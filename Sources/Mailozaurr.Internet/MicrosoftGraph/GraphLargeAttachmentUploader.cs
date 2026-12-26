@@ -10,7 +10,7 @@ public static class GraphLargeAttachmentUploader {
 
     /// <summary>Uploads decoded attachments to an existing draft message, in the given Microsoft 365 cloud.</summary>
     /// <param name="cloud">Cloud that issued the token.</param>
-    /// <param name="client">HTTP client for the requests. It stays open.</param>
+    /// <param name="client">HTTP client for the requests. It stays open. It must not follow redirects, because a redirect could take the attachment to another host.</param>
     /// <param name="accessToken">Microsoft Graph access token.</param>
     /// <param name="messageId">Identifier of the draft in the signed-in mailbox.</param>
     /// <param name="attachments">Attachments to upload.</param>

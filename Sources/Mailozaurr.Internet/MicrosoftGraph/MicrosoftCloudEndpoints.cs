@@ -151,9 +151,13 @@ public sealed class MicrosoftCloudEndpoints {
         throw new InvalidOperationException($"The attachment was not uploaded, because {Describe(uri)} is not part of the {Cloud} cloud.");
     }
 
-    /// <summary>Refuses an upload address outside every Microsoft 365 cloud, for a sign-in whose cloud is not known here.</summary>
+    /// <summary>
+    /// Refuses an upload address outside the cloud of the Graph answer it came in, for a sign-in whose cloud is not known here.
+    /// Without a known <c>@odata.context</c> in the answer, any Microsoft 365 cloud is accepted.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The address belongs to another host.</exception>
-    internal static string RequireAnyUpload(string address) {
+    internal static string RequireUploadFrom(string? context, string address) {
+        if (Uri.TryCreate(context, UriKind.Absolute, out Uri? graph) && FindByGraph(graph) is { } endpoints) return endpoints.RequireUpload(address);
         if (Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && All.Any(endpoints => endpoints.IsUpload(uri))) return address;
         throw new InvalidOperationException($"The attachment was not uploaded, because {Describe(uri)} is not part of Microsoft 365.");
     }

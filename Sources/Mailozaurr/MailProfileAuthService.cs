@@ -205,11 +205,7 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
             return Failure("cloud_invalid", ex.Message, profile.Id, MailProfileKind.Graph);
         }
         var cloud = request.Cloud ?? savedCloud;
-        // The saved redirect address and scopes name hosts of the saved cloud.
-        if (cloud != savedCloud) {
-            profile.Settings.Remove(MailProfileSettingsKeys.RedirectUri);
-            profile.Settings.Remove(MailProfileSettingsKeys.OAuthScopes);
-        }
+        MailProfileAppSignIn.SetCloud(profile, cloud);
         var redirectUri = FirstNonEmpty(request.RedirectUri, profile.Settings.TryGetValue(MailProfileSettingsKeys.RedirectUri, out var redirectUriSetting) ? redirectUriSetting : null)
             ?? MicrosoftCloudEndpoints.For(cloud).NativeClientRedirectUri;
 
@@ -237,7 +233,6 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
 
         profile.Settings[MailProfileSettingsKeys.ClientId] = clientId!;
         profile.Settings[MailProfileSettingsKeys.TenantId] = tenantId!;
-        MailProfileAppSignIn.SetCloud(profile, cloud);
         profile.Settings[MailProfileSettingsKeys.RedirectUri] = redirectUri;
         profile.Settings[MailProfileSettingsKeys.AuthFlow] = MailProfileAuthFlowNames.Interactive;
         profile.Settings[MailProfileSettingsKeys.OAuthScopes] = SerializeScopes(effectiveRequest.Scopes);

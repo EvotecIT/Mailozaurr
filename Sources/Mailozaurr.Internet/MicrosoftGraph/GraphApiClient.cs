@@ -110,7 +110,7 @@ public sealed partial class GraphApiClient : IDisposable {
     /// If <paramref name="client"/> does not specify <see cref="HttpClient.BaseAddress"/>, it will be set to the Graph v1.0 endpoint
     /// (or <paramref name="baseAddress"/> if provided).
     /// </remarks>
-    /// <param name="client">HTTP client to use for requests.</param>
+    /// <param name="client">HTTP client to use for requests. It must not follow redirects, because a redirect could take a request to another host.</param>
     /// <param name="refreshToken">Optional delegate used to refresh an access token when a request returns 401/403.</param>
     /// <param name="credential">Optional OAuth credential holding an access token.</param>
     /// <param name="baseAddress">Optional Graph base address used when <paramref name="client"/> has no base address configured.</param>

@@ -154,8 +154,13 @@ $imap = Connect-IMAP -Server 'outlook.office365.us' -OAuth2 -Credential $mail
   without the setting use the worldwide cloud. The cloud of a profile with stored secrets can't be changed.
 - In .NET, set `GraphCredential.Cloud` or `OAuthCredential.Cloud`. `MicrosoftCloudEndpoints.For` returns the hosts.
 
-A token is only sent to its own cloud. Mailozaurr refuses page links, change cursors and upload addresses that lead
-elsewhere, and doesn't follow redirects.
+Microsoft Graph requests stay in their cloud. Mailozaurr refuses page links, change cursors and upload addresses that
+lead elsewhere, and doesn't follow redirects. `Connect-IMAP`, `Connect-POP3` and `Send-EmailMessage -Server` send the token
+to the server you name, so check that name. SMTP, IMAP and POP3 profiles with `authFlow=appOnly` or a `cloud` setting are
+checked before they sign in.
+
+Earlier versions don't know the `cloud` setting and use the worldwide cloud. When several computers or programs share
+profiles or a message queue, update all of them before you add a tenant in another cloud.
 
 Microsoft lists the hosts under [national cloud deployments](https://learn.microsoft.com/graph/deployments) and
 [Microsoft Entra authentication and national clouds](https://learn.microsoft.com/entra/identity-platform/authentication-national-cloud).

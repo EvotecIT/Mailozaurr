@@ -228,9 +228,10 @@ public sealed class GraphApplicationCredentialRotation {
         using (GraphAuthenticationClient authentication = CreateAuthenticationClient(credential)) {
             authorization = await authentication.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
         }
-        return new GraphApiClient(_graphClient, credential: new OAuthCredential {
+        // The HTTP client is shared, so it must not keep the address of the cloud that used it first.
+        return new GraphApiClient(_graphClient, new OAuthCredential {
             ClientId = credential.ClientId, AccessToken = authorization.AccessToken, ExpiresOn = authorization.ExpiresOn, Cloud = credential.Cloud
-        });
+        }, _graphClient.BaseAddress ?? MicrosoftCloudEndpoints.For(credential.Cloud).GraphBaseAddress);
     }
 
     private GraphAuthenticationClient CreateAuthenticationClient(GraphCredential credential) =>

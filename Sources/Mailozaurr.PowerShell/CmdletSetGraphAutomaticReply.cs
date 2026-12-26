@@ -127,7 +127,7 @@ public sealed class CmdletSetGraphAutomaticReply : AsyncPSCmdlet {
                 return;
             } catch (Exception ex) when (ex is not (PipelineStoppedException or OperationCanceledException)) {
                 WriteWarning($"Set-GraphAutomaticReply - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
+                if (!GraphRetryHelper.IsTransient(ex) || attempts >= RetryCount) {
                     WriteError(new ErrorRecord(ex, ex is GraphApiException ? "GraphApiError" : "GraphError", ErrorCategory.InvalidOperation, UserPrincipalName));
                     return;
                 }

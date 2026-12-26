@@ -556,13 +556,6 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     }
 
     private Task<bool> InvokeMgGraphRequestPUT(Graph graph, string uri, EmailAction action, GraphAttachmentPlaceHolder attachment, string sentFrom, string sentTo, TimeSpan elapsed) {
-        try {
-            // Invoke-MgGraphRequest sends its token along.
-            MicrosoftCloudEndpoints.RequireAnyUpload(uri);
-        } catch (InvalidOperationException ex) {
-            WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ex.Message), ex);
-            return Task.FromResult(false);
-        }
         bool result = graph.ForEachPreparedAttachmentChunk(attachment, (body, contentRange) => {
             var parameters = new Hashtable {
                 { "Method", "PUT" },
@@ -616,7 +609,14 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
                 var results = InvokeMgGraphRequestChecked(powerShell);
                 if (results.Count > 0) {
                     if (TryGetPowerShellResultValue(results[0], "uploadUrl", out var uploadUrl)) {
-                        return uploadUrl;
+                        TryGetPowerShellResultValue(results[0], "@odata.context", out var context);
+                        try {
+                            // Invoke-MgGraphRequest sends its token along.
+                            return MicrosoftCloudEndpoints.RequireUploadFrom(context, uploadUrl);
+                        } catch (InvalidOperationException ex) {
+                            WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ex.Message), ex);
+                            return "";
+                        }
                     }
                     throw new InvalidOperationException("The result does not contain an 'uploadUrl' property.");
                 } else {

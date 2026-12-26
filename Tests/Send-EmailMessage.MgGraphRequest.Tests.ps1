@@ -123,14 +123,18 @@ Describe 'Send-EmailMessage - MgGraphRequest attachments' {
         $script:mgGraphRequestCalls[3].Uri | Should -Be 'v1.0/users/from%40example.com/messages/draft-id/send'
     }
 
-    It 'uploads nothing to an address outside Microsoft 365' {
+    It 'uploads nothing to <Address>, outside the cloud of the draft' -ForEach @(
+        @{ Address = 'https://upload.example/session' }
+        @{ Address = 'https://outlook.office.com/session' }
+    ) {
+        $script:uploadSession = @{ uploadUrl = $Address; '@odata.context' = 'https://graph.microsoft.us/v1.0/$metadata#microsoft.graph.uploadSession' }
         $script:mgGraphRequestCalls = [System.Collections.Generic.List[string]]::new()
 
         function global:Invoke-MgGraphRequest {
             param($Method, $Uri, $ContentType, $Body, $Headers)
 
             $script:mgGraphRequestCalls.Add("$Method $Uri")
-            if ($Uri -like '*/createUploadSession') { return @{ uploadUrl = 'https://upload.example/session' } }
+            if ($Uri -like '*/createUploadSession') { return $script:uploadSession }
             @{ id = 'draft-id' }
         }
 

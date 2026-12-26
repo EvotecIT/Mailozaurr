@@ -129,7 +129,7 @@ public sealed class GraphAutomaticRepliesUpdate {
     private static void WriteTime(Utf8JsonWriter writer, string name, DateTimeOffset? time) {
         if (time == null) return;
         writer.WriteStartObject(name);
-        writer.WriteString("dateTime", time.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
+        writer.WriteString("dateTime", time.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture));
         writer.WriteString("timeZone", "UTC");
         writer.WriteEndObject();
     }

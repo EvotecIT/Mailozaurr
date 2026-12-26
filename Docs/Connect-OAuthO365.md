@@ -238,7 +238,7 @@ Accept wildcard characters: False
 ```
 
 ### -Login
-Specifies the login (user principal name) for the Office 365 account. Optional for a user, who can pick the account in the browser. Required for an app: the mailbox to open or send from.
+Specifies the login (user principal name) for the Office 365 account. Optional for a user: without it, the first account that already signed in on this computer is used, or the browser asks for one. Name the account to be sure which mailbox you connect to. Required for an app: the mailbox to open or send from.
 
 ```yaml
 Type: String

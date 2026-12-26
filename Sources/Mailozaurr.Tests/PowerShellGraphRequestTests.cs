@@ -29,10 +29,12 @@ public sealed class PowerShellGraphRequestTests {
             public class RecordingHandler : HttpMessageHandler {
                 public static readonly List<string> Requests = new List<string>();
                 public static readonly List<string> Hosts = new List<string>();
+                public static int Failures;
                 protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
                     string body = request.Content == null ? "" : await request.Content.ReadAsStringAsync();
                     Hosts.Add(request.RequestUri.Host);
                     if (request.Method.Method != "GET") Requests.Add((request.Method + " " + request.RequestUri + " " + body).Trim());
+                    if (Failures-- > 0) return new HttpResponseMessage((System.Net.HttpStatusCode)503) { Content = new StringContent("") };
                     string answer = "{\"value\":[{\"id\":\"owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"roles\":[\"read\"]}]}";
                     return new HttpResponseMessage { Content = new StringContent(answer) };
                 }
@@ -154,9 +156,17 @@ public sealed class PowerShellGraphRequestTests {
         Assert-Change 'A plain time in another zone' @{ Start = '2026-12-24 20:00'; TimeZone = 'Tokyo Standard Time' } $winter
         Assert-Change 'A summer time' @{ Status = 'Scheduled'; Start = '2026-12-24 12:00'; End = '2027-07-01 12:00'; TimeZone = 'Central European Standard Time' } "`"status`":`"scheduled`",$winter,`"scheduledEndDateTime`":{`"dateTime`":`"2027-07-01T10:00:00`",`"timeZone`":`"UTC`"}"
         Assert-Change 'A time with an offset' @{ Start = '2026-12-24T06:00:00-05:00' } $winter
+        Assert-Change 'A time within a second' @{ Start = $utc.AddMilliseconds(100) } $winter.Replace('11:00:00', '11:00:00.1')
         Assert-Change 'A time in UTC' @{ Start = $utc } $winter
         Assert-Change 'A time of this computer' @{ Start = $utc.ToLocalTime() } $winter
         Assert-Change 'A plain time of this computer' @{ Start = [datetime]::SpecifyKind($utc.ToLocalTime(), 'Unspecified') } $winter
+        foreach ($retries in 0, 1) {
+            [RecordingHandler]::Failures = 1
+            $sent = @(Get-Requests { Set-GraphAutomaticReply @user -Status Disabled -RetryCount $retries -ErrorAction SilentlyContinue 3>$null }) -join "`n"
+            $count = [regex]::Matches($sent, 'PATCH').Count
+            if ($count -ne $retries + 1) { throw "With $retries retries it was sent $count times" }
+        }
+        [RecordingHandler]::Failures = 0
         if (Get-Requests { Set-GraphAutomaticReply @user -Status Disabled -WhatIf }) { throw 'WhatIf changed the mailbox' }
         Assert-Error 'Nothing to change' { Set-GraphAutomaticReply @user }
         Assert-Error 'An end before the start' { Set-GraphAutomaticReply @user -Start '2026-12-24' -End '2026-12-23' }

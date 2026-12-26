@@ -105,6 +105,27 @@ public sealed class MicrosoftCloudTests : IDisposable {
         }
     }
 
+    [Fact]
+    public async Task RotatingSecretsInTwoCloudsWithOneHttpClientAsksEachCloud() {
+        HttpResponseMessage Added() => Json($"{{\"keyId\":\"{Guid.NewGuid()}\",\"secretText\":\"new\"}}");
+        var handler = new RecordingHandler(Added(), Added(), Added());
+        using var http = new HttpClient(handler);
+        foreach ((MicrosoftCloud cloud, string login) in new[] { (MicrosoftCloud.USGov, "https://login.microsoftonline.us/"),
+            (MicrosoftCloud.Global, "https://login.microsoftonline.com/"), (MicrosoftCloud.China, "https://login.partner.microsoftonline.cn/") }) {
+            var transport = new GraphAuthenticationClientTests.TokenTransport(new Uri(login));
+            await new GraphApplicationCredentialRotation(http, new GraphApplicationCredentialRotationOptions { AuthenticationSend = transport.SendAsync, VerificationDelay = TimeSpan.Zero }).RotateSecretAsync(App(cloud));
+        }
+        Assert.Equal(new[] { "graph.microsoft.us", "graph.microsoft.com", "microsoftgraph.chinacloudapi.cn" }, handler.Requests.Select(request => request.RequestUri!.Host));
+    }
+
+    [Fact]
+    public void AnSmtpProfileWithAnEmptyServerEntryIsReportedNotThrown() {
+        MailProfile profile = AppOnlyMailTokenTests.Profile(MailProfileKind.Smtp, "client");
+        profile.Settings["cloud"] = "Global";
+        profile.SmtpDelivery = new SmtpDeliveryOptions { Servers = new() { null! } };
+        Assert.Contains(MailProfileValidator.Validate(profile).Errors, error => error.Contains("cannot be null"));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NoContent)]
     [InlineData(HttpStatusCode.OK)]
