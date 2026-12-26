@@ -25,12 +25,13 @@ public static class MessageFetcher {
     /// <param name="priority">Message priority filter.</param>
     /// <param name="since">Earliest delivery date.</param>
     /// <param name="before">Latest delivery date.</param>
-    /// <param name="all">If set, ignores other filters.</param>
+    /// <param name="all">If set, ignores the subject, sender, recipient and date filters. Together with <paramref name="delete"/> they are refused.</param>
     /// <param name="delete">If set, messages are deleted after fetching.</param>
     /// <param name="hasAttachment">When set, only messages with attachments are returned.</param>
     /// <param name="additionalQueries">Additional <see cref="SearchQuery"/> filters.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>Collection of matching messages.</returns>
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
     public static IAsyncEnumerable<ImapEmailMessage> Fetch(
         ImapClient client,
         string? folder = null,
@@ -64,7 +65,8 @@ public static class MessageFetcher {
     /// <summary>
     /// Fetches messages from an IMAP client using optional filters, optionally simulating deletes.
     /// </summary>
-    public static async IAsyncEnumerable<ImapEmailMessage> Fetch(
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
+    public static IAsyncEnumerable<ImapEmailMessage> Fetch(
         ImapClient client,
         string? folder,
         string? subject,
@@ -78,7 +80,33 @@ public static class MessageFetcher {
         bool hasAttachment,
         IEnumerable<SearchQuery>? additionalQueries,
         bool dryRun,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) {
+        if (all && delete) {
+            RefuseIgnoredFilters((nameof(subject), IsGiven(subject)), (nameof(fromContains), IsGiven(fromContains)), (nameof(toContains), IsGiven(toContains)),
+                (nameof(since), since.HasValue), (nameof(before), before.HasValue));
+        }
+        return FetchRange(client, folder, uids: null, positions: null, subject, fromContains, toContains, priority, since, before, all, delete, hasAttachment, additionalQueries, dryRun, cancellationToken);
+    }
+
+    /// <summary>Fetches the messages of an IMAP folder that match the filters and are inside a range.</summary>
+    /// <remarks>Both ends of a range are included, and null doesn't limit anything. The oldest message has position 0.</remarks>
+    internal static async IAsyncEnumerable<ImapEmailMessage> FetchRange(
+        ImapClient client,
+        string? folder,
+        (uint First, uint Last)? uids,
+        (int First, int Last)? positions,
+        string? subject,
+        string? fromContains,
+        string? toContains,
+        MessagePriority? priority,
+        DateTime? since,
+        DateTime? before,
+        bool all,
+        bool delete,
+        bool hasAttachment,
+        IEnumerable<SearchQuery>? additionalQueries,
+        bool dryRun,
+        [EnumeratorCancellation] CancellationToken cancellationToken) {
         var performDelete = delete && !dryRun;
         IMailFolder mailFolder;
         try {
@@ -88,7 +116,17 @@ public static class MessageFetcher {
             throw;
         }
 
+        if (positions is { } wanted) {
+            uids = await GetUidsAsync(client, mailFolder, wanted.First, wanted.Last, cancellationToken).ConfigureAwait(false);
+            if (uids == null) {
+                yield break;
+            }
+        }
+
         SearchQuery query = SearchQuery.All;
+        if (uids is { } range) {
+            query = SearchQuery.Uids(new UniqueIdRange(new UniqueId(range.First), new UniqueId(range.Last)));
+        }
         if (!all) {
             if (!string.IsNullOrWhiteSpace(subject)) {
                 query = query.And(SearchQuery.SubjectContains(subject!));
@@ -115,9 +153,13 @@ public static class MessageFetcher {
             }
         }
 
-        var uids = await mailFolder.SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        var found = await mailFolder.SearchAsync(query, cancellationToken).ConfigureAwait(false);
         var deletedUids = new List<UniqueId>();
-        foreach (var uid in uids) {
+        foreach (var uid in found) {
+            // A range that ends with the highest UID is sent as "first:*", and that always includes the newest message.
+            if (uids is { } limit && (uid.Id < limit.First || uid.Id > limit.Last)) {
+                continue;
+            }
             MimeMessage msg;
             try {
                 msg = await mailFolder.GetMessageAsync(uid, cancellationToken).ConfigureAwait(false);
@@ -143,6 +185,31 @@ public static class MessageFetcher {
         }
     }
 
+    /// <summary>Finds the UIDs of a range of positions. UIDs rise with the position, so the first and last one describe the range.</summary>
+    private static async Task<(uint First, uint Last)?> GetUidsAsync(ImapClient client, IMailFolder folder, int first, int last, CancellationToken cancellationToken) {
+        // The server reports new and removed messages here, so the positions are current.
+        await client.NoOpAsync(cancellationToken).ConfigureAwait(false);
+        if (first < 0 || last < first || first >= folder.Count) {
+            return null;
+        }
+
+        last = Math.Min(last, folder.Count - 1);
+        var ends = await folder.FetchAsync(first == last ? new[] { first } : new[] { first, last }, MessageSummaryItems.UniqueId, cancellationToken).ConfigureAwait(false);
+        uint Find(int index) => ends.FirstOrDefault(end => end.Index == index && end.UniqueId.IsValid)?.UniqueId.Id
+            ?? throw new InvalidOperationException($"The IMAP server didn't return the UID of message {index}.");
+        return (Find(first), Find(last));
+    }
+
+    private static bool IsGiven(string? filter) => !string.IsNullOrWhiteSpace(filter);
+
+    private static void RefuseIgnoredFilters(params (string Name, bool Given)[] filters) {
+        var given = filters.Where(filter => filter.Given).Select(filter => filter.Name).ToList();
+        if (given.Count > 0) {
+            var names = string.Join(", ", given);
+            throw new ArgumentException($"The all parameter ignores {names}, so messages that don't match would be deleted too. Leave out all to delete only the messages that match.", given[0]);
+        }
+    }
+
     /// <summary>
     /// Fetches messages from a POP3 client using optional filters.
     /// </summary>
@@ -153,11 +220,12 @@ public static class MessageFetcher {
     /// <param name="priority">Message priority filter.</param>
     /// <param name="since">Earliest delivery date.</param>
     /// <param name="before">Latest delivery date.</param>
-    /// <param name="all">If set, ignores other filters.</param>
+    /// <param name="all">If set, ignores the subject, sender, recipient, priority and date filters. Together with <paramref name="delete"/> they are refused.</param>
     /// <param name="delete">If set, messages are deleted after fetching.</param>
     /// <param name="hasAttachment">When set, only messages with attachments are returned.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>Collection of matching messages.</returns>
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
     public static IAsyncEnumerable<Pop3EmailMessage> Fetch(
         Pop3Client client,
         string? subject = null,
@@ -187,7 +255,8 @@ public static class MessageFetcher {
     /// <summary>
     /// Fetches messages from a POP3 client using optional filters, optionally simulating deletes.
     /// </summary>
-    public static async IAsyncEnumerable<Pop3EmailMessage> Fetch(
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
+    public static IAsyncEnumerable<Pop3EmailMessage> Fetch(
         Pop3Client client,
         string? subject,
         string? fromContains,
@@ -199,9 +268,34 @@ public static class MessageFetcher {
         bool delete,
         bool hasAttachment,
         bool dryRun,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) {
+        if (all && delete) {
+            RefuseIgnoredFilters((nameof(subject), IsGiven(subject)), (nameof(fromContains), IsGiven(fromContains)), (nameof(toContains), IsGiven(toContains)),
+                (nameof(priority), priority.HasValue), (nameof(since), since.HasValue), (nameof(before), before.HasValue));
+        }
+        return FetchRange(client, first: 0, count: int.MaxValue, subject, fromContains, toContains, priority, since, before, all, delete, hasAttachment, dryRun, cancellationToken);
+    }
+
+    /// <summary>Fetches the messages of a POP3 mailbox that match the filters and are inside a range.</summary>
+    /// <remarks>The first message has index 0. The server keeps the numbers until the connection ends, also after deletions.</remarks>
+    internal static async IAsyncEnumerable<Pop3EmailMessage> FetchRange(
+        Pop3Client client,
+        int first,
+        int count,
+        string? subject,
+        string? fromContains,
+        string? toContains,
+        MessagePriority? priority,
+        DateTime? since,
+        DateTime? before,
+        bool all,
+        bool delete,
+        bool hasAttachment,
+        bool dryRun,
+        [EnumeratorCancellation] CancellationToken cancellationToken) {
         var performDelete = delete && !dryRun;
-        for (int i = 0; i < client.Count; i++) {
+        long end = Math.Min((long)first + count, client.Count);
+        for (int i = first; i < end; i++) {
             MimeMessage message;
             try {
                 message = await client.GetMessageAsync(i, cancellationToken).ConfigureAwait(false);

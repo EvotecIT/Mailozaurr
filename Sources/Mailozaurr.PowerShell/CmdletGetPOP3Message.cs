@@ -6,7 +6,7 @@ namespace Mailozaurr.PowerShell;
 
 /// <summary>
 /// <para type="synopsis">Retrieves messages from a POP3 mailbox with optional filters.</para>
-/// <para type="description">The <c>Get-POP3Message</c> cmdlet fetches messages from a POP3 mailbox using the provided <see cref="PopConnectionInfo"/> object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence. Messages can be removed after retrieval using <c>-Delete</c>.</para>
+/// <para type="description">The <c>Get-POP3Message</c> cmdlet fetches messages from a POP3 mailbox using the provided <see cref="PopConnectionInfo"/> object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. Messages can be removed after retrieval using <c>-Delete</c>.</para>
 /// <example>
 ///   <summary>Get messages from a POP3 mailbox with a subject filter</summary>
 ///   <code>$client = Connect-POP3 ...; Get-POP3Message -Client $client -Subject 'Report'</code>
@@ -14,6 +14,10 @@ namespace Mailozaurr.PowerShell;
 /// <example>
 ///   <summary>Get all messages from a POP3 mailbox and delete them</summary>
 ///   <code>$client = Connect-POP3 ...; Get-POP3Message -Client $client -All -Delete</code>
+/// </example>
+/// <example>
+///   <summary>Get the first five messages from a POP3 mailbox</summary>
+///   <code>$client = Connect-POP3 ...; Get-POP3Message -Client $client -Index 0 -Count 5</code>
 /// </example>
 /// <remarks>
 /// Use this cmdlet to enumerate or download messages from a POP3 mailbox for backup, migration, or processing.
@@ -32,19 +36,23 @@ public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {
     public PopConnectionInfo? Client { get; set; }
 
     /// <summary>
-    /// <para type="description">Index of the first message. It is currently ignored with a warning, and refused with -Delete.</para>
+    /// <para type="description">Index of the first message. The first message in the mailbox is 0, which is also the start when only -Count is given. Without -Count only this message is selected. Without -Index and -Count every message is. The numbers stay the same until you disconnect, also after deleting messages.</para>
     /// </summary>
     [Parameter(Position = 1)]
+    [NotEmpty]
+    [ValidateRange(0, int.MaxValue)]
     public int Index { get; set; }
 
     /// <summary>
-    /// <para type="description">Number of messages starting from <c>Index</c>. It is currently ignored with a warning, and refused with -Delete.</para>
+    /// <para type="description">Number of messages to look at, starting from <c>Index</c>. It is 1 when only -Index is given. The filters apply to these messages, so fewer can be returned.</para>
     /// </summary>
     [Parameter(Position = 2)]
+    [NotEmpty]
+    [ValidateRange(1, int.MaxValue)]
     public int Count { get; set; } = 1;
 
     /// <summary>
-    /// <para type="description">If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</para>
+    /// <para type="description">If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment, -Index and -Count still apply.</para>
     /// </summary>
     [Parameter()]
     public SwitchParameter All { get; set; }
@@ -103,9 +111,7 @@ public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {
     protected override async Task ProcessRecordAsync() {
         MessageSelectionGuard.Check(this, All.IsPresent, Delete.IsPresent,
             ignoredWithAll: new[] { nameof(Subject), nameof(FromContains), nameof(ToContains), nameof(Priority), nameof(Since), nameof(Before) },
-            otherFilters: Array.Empty<string>(),
-            unused: new[] { nameof(Index), nameof(Count) },
-            alternative: "Use Remove-POP3Message -Index to delete chosen messages.");
+            otherFilters: Array.Empty<string>());
         var conn = Client ?? DefaultSessions.Pop3Session;
         if (conn != null && conn.Data != null) {
             if (!conn.IsConnected) {
@@ -118,8 +124,12 @@ public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {
                 delete = false;
             }
 
-            await foreach (var message in MessageFetcher.Fetch(
+            var hasRange = MyInvocation.BoundParameters.ContainsKey(nameof(Index)) || MyInvocation.BoundParameters.ContainsKey(nameof(Count));
+            var found = false;
+            await foreach (var message in MessageFetcher.FetchRange(
                 conn.Data,
+                Index,
+                hasRange ? Count : int.MaxValue,
                 Subject,
                 FromContains,
                 ToContains,
@@ -129,8 +139,13 @@ public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {
                 All.IsPresent,
                 delete,
                 HasAttachment.IsPresent,
+                dryRun: false,
                 CancelToken)) {
+                found = true;
                 WriteObject(new Pop3MessageInfo(message));
+            }
+            if (hasRange && !found) {
+                WriteWarning($"Get-POP3Message - No matching message is in the range that starts at -Index {Index} with -Count {Count}. The mailbox has {conn.Data.Count} message(s), and the first index is 0.");
             }
         } else {
             ThrowTerminatingError(new ErrorRecord(

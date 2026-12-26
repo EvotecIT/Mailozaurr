@@ -4,7 +4,7 @@ Import-Module $PSScriptRoot\..\Mailozaurr.psd1 -Force
 # Advanced IMAP and POP3 clean-up
 # ------------------------------------
 $imap = Connect-IMAP -Server 'imap.example.com' -UserName 'user' -Password 'pass'
-$uids = Get-IMAPMessage -Client $imap -Subject 'Spam' -Limit 10 | Select-Object -ExpandProperty Uid
+$uids = Get-IMAPMessage -Client $imap -Subject 'Spam' | Select-Object -First 10 | ForEach-Object { $_.Uid.Id }
 Remove-IMAPMessage -Client $imap -Uid $uids -Confirm:$false
 Disconnect-IMAP -Client $imap
 

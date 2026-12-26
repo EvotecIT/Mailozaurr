@@ -143,8 +143,7 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     protected override Task ProcessRecordAsync() {
         MessageSelectionGuard.Check(this, All.IsPresent, Delete.IsPresent,
             ignoredWithAll: new[] { nameof(Subject), nameof(FromContains), nameof(ToContains), nameof(Priority), nameof(Since), nameof(Before) },
-            otherFilters: new[] { nameof(Filter), nameof(Limit) },
-            unused: Array.Empty<string>());
+            otherFilters: new[] { nameof(Filter), nameof(Limit) });
         // The first message is read before the limit is checked.
         if (Delete.IsPresent && Limit < 1) MessageSelectionGuard.Stop(this, "-Limit has to be at least 1 with -Delete. Leave it out to delete every message that matches.");
         var upn = UserPrincipalName;
