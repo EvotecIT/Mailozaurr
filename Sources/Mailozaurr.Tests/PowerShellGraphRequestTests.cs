@@ -148,6 +148,7 @@ public sealed class PowerShellGraphRequestTests {
                         if ($special.ContainsKey($parameter.Name)) { $arguments[$parameter.Name] = $special[$parameter.Name] }
                         elseif ($parameter.IsMandatory) { $arguments[$parameter.Name] = Get-Sample $parameter.ParameterType }
                     }
+                    if ($command.Name -eq 'Set-GraphMessage') { $arguments['Read'] = $true }
                     if ($command.Name -eq 'Wait-GraphMessage') { $arguments['TimeoutSeconds'] = 1 }
                     [RecordingHandler]::Hosts.Clear()
                     # The answers fit no command in particular, so only the requests count. The connection is the last one.
@@ -203,6 +204,17 @@ public sealed class PowerShellGraphRequestTests {
         Assert-Error 'Two time zones for one time' { Set-GraphAutomaticReply @user -Start ([datetime]::UtcNow) -TimeZone 'Tokyo Standard Time' }
         Assert-Error 'An unknown time zone' { Set-GraphAutomaticReply @user -Start '2026-12-24' -TimeZone 'Nowhere' }
         Assert-Error 'A time the clocks skip' { Set-GraphAutomaticReply @user -Start '2026-03-29 02:30' -TimeZone 'Central European Standard Time' }
+        """);
+
+    [Fact]
+    public void SetGraphMessageChangesOnlyTheGivenReadState() => Run("""
+        foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
+            foreach ($read in $true, $false) {
+                $sent = Get-Requests { Set-GraphMessage @user @route -MessageId m -Read:$read }
+                if ($sent -notlike "PATCH *messages/m {`"isRead`":$("$read".ToLower())}") { throw "-Read:$read with $($route.Keys) sent: $sent" }
+            }
+            Assert-Error "Nothing to change with $($route.Keys)" { Set-GraphMessage @user @route -MessageId m }
+        }
         """);
 
     [Fact]

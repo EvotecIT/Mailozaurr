@@ -21,7 +21,13 @@ Updates flags on an IMAP message.
 
 ### EXAMPLE 1
 ```powershell
-Set-IMAPMessage -Uid 1
+Set-IMAPMessage -Client $client -Uid 10 -Read
+```
+
+
+### EXAMPLE 2
+```powershell
+Set-IMAPMessage -Client $client -Uid 10 -Unread -Folder 'Archive'
 ```
 
 
@@ -44,7 +50,7 @@ Accept wildcard characters: False
 ```
 
 ### -Folder
-Optional folder containing the message.
+Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.
 
 ```yaml
 Type: String

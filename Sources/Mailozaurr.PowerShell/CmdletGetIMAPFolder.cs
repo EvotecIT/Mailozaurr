@@ -7,18 +7,18 @@ using System.Threading.Tasks;
 namespace Mailozaurr.PowerShell;
 
 /// <summary>
-/// <para type="synopsis">Retrieves the IMAP inbox folder and updates message counts for an active IMAP connection.</para>
-/// <para type="description">The <c>Get-IMAPFolder</c> cmdlet opens the inbox folder for the provided <see cref="ImapConnectionInfo"/> object (from <c>Connect-IMAP</c>), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.</para>
-/// <example>
-///   <summary>Get the inbox folder and message counts</summary>
-///   <code>$client = Connect-IMAP ...; Get-IMAPFolder -Client $client</code>
-/// </example>
+/// <para type="synopsis">Opens an IMAP folder and updates the message counts of the connection.</para>
+/// <para type="description">The <c>Get-IMAPFolder</c> cmdlet opens a folder for the provided <see cref="ImapConnectionInfo"/> object (from <c>Connect-IMAP</c>), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.</para>
 /// <remarks>
 /// Use this cmdlet to refresh the folder state after connecting or to update message counts.
 /// </remarks>
 /// <seealso cref="CmdletConnectIMAP"/>
 /// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
 /// </summary>
+/// <example>
+///   <summary>Open a folder for the commands that follow</summary>
+///   <code>Get-IMAPFolder -Client $client -Path 'Archive'</code>
+/// </example>
 [Cmdlet(VerbsCommon.Get, "IMAPFolder", DefaultParameterSetName = OpenParameterSet)]
 public sealed class CmdletGetIMAPFolder : AsyncPSCmdlet {
     private const string OpenParameterSet = "Open";
@@ -37,7 +37,7 @@ public sealed class CmdletGetIMAPFolder : AsyncPSCmdlet {
     public SwitchParameter Root { get; set; }
 
     /// <summary>
-    /// <para type="description">Folder path to open. Defaults to the inbox when not provided.</para>
+    /// <para type="description">Folder path to open. The message commands use this folder until another one is opened with Get-IMAPFolder or Set-IMAPFolder. A folder given to another command doesn't change that. Without it, the folder opened before is refreshed, or the inbox when none was opened.</para>
     /// </summary>
     [Parameter(ParameterSetName = OpenParameterSet)]
     public string? Path { get; set; }

@@ -48,7 +48,7 @@ Accept wildcard characters: False
 ```
 
 ### -Folder
-Optional folder name from which to fetch the message. Defaults to Inbox.
+Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened.
 
 ```yaml
 Type: String

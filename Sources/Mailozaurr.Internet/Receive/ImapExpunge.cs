@@ -10,11 +10,13 @@ internal static class ImapExpunge {
     internal static async Task<bool> SelectedAsync(IMailFolder folder, IList<UniqueId> uids, CancellationToken cancellationToken) {
         if (uids.Count == 0) return false;
         try {
+            // Without UIDPLUS, MailKit takes the Deleted flag off the other marked messages, sends a plain
+            // EXPUNGE and sets the flag again. A message that another client marks in between is removed too.
             await folder.ExpungeAsync(uids, cancellationToken).ConfigureAwait(false);
             return true;
         } catch (NotSupportedException) {
-            // Without UIDPLUS the selected messages remain flagged. A global
-            // EXPUNGE would also permanently remove another client's messages.
+            // The selected messages stay flagged. A plain EXPUNGE would also
+            // permanently remove messages that another client marked.
             return false;
         }
     }

@@ -4,7 +4,8 @@ Import-Module $PSScriptRoot\..\Mailozaurr.psd1 -Force
 # Basic IMAP deletion
 # ----------------------
 $imap = Connect-IMAP -Server 'imap.example.com' -UserName 'user' -Password 'pass'
-# Delete a single message by UID. -WhatIf previews the action.
+# Delete a single message by UID. -WhatIf shows the message and its folder without deleting it.
+# Without -Folder it is the folder opened with Get-IMAPFolder or Set-IMAPFolder, or the inbox.
 Remove-IMAPMessage -Client $imap -Uid 1 -WhatIf
 Disconnect-IMAP -Client $imap
 

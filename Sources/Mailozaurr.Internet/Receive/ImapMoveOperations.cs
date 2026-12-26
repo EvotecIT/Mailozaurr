@@ -54,7 +54,12 @@ public static class ImapMoveOperations {
         Task<IList<UniqueId>> SearchByMessageIdAsync(string messageId, CancellationToken cancellationToken = default);
     }
 
-    private sealed class MailKitMoveFolderAdapter : IImapMoveFolder, IImapUidExpungeFolder {
+    /// <summary>Optional folder capability for a move that returns the new UID when the server reports it.</summary>
+    internal interface IImapUidMoveFolder {
+        Task<UniqueId?> MoveWithUidAsync(UniqueId uid, IImapMoveFolder destination, CancellationToken cancellationToken);
+    }
+
+    private sealed class MailKitMoveFolderAdapter : IImapMoveFolder, IImapUidMoveFolder, IImapUidExpungeFolder {
         private readonly IMailFolder _folder;
 
         internal MailKitMoveFolderAdapter(IMailFolder folder) {
@@ -79,6 +84,9 @@ public static class ImapMoveOperations {
         }
 
         public Task MoveToAsync(UniqueId uid, IImapMoveFolder destination, CancellationToken cancellationToken = default) =>
+            _folder.MoveToAsync(uid, AsMailKitFolder(destination), cancellationToken);
+
+        public Task<UniqueId?> MoveWithUidAsync(UniqueId uid, IImapMoveFolder destination, CancellationToken cancellationToken) =>
             _folder.MoveToAsync(uid, AsMailKitFolder(destination), cancellationToken);
 
         public async Task<IDictionary<UniqueId, UniqueId>?> CopyToWithMapAsync(IReadOnlyCollection<UniqueId> uids, IImapMoveFolder destination, CancellationToken cancellationToken = default) {
@@ -129,7 +137,7 @@ public static class ImapMoveOperations {
         /// <summary>True when move succeeded for this UID.</summary>
         public bool Ok { get; set; }
 
-        /// <summary>Destination UID when available.</summary>
+        /// <summary>Destination UID, or null when the server does not report it and the message cannot be told apart from others with the same Message-Id.</summary>
         public long? TargetUid { get; set; }
 
         /// <summary>Normalized Message-Id used for destination lookup.</summary>
@@ -233,7 +241,6 @@ public static class ImapMoveOperations {
         }
 
         await EnsureFolderAccessAsync(source, FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
-        await EnsureFolderAccessAsync(destination, FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
 
         result.SourceFolder = source.FullName;
         result.TargetFolder = destination.FullName;
@@ -254,14 +261,18 @@ public static class ImapMoveOperations {
                 }
 
                 try {
-                    await source.MoveToAsync(uid, destination, cancellationToken).ConfigureAwait(false);
+                    if (source is IImapUidMoveFolder mapped) {
+                        targetUid = (await mapped.MoveWithUidAsync(uid, destination, cancellationToken).ConfigureAwait(false))?.Id;
+                    } else {
+                        await source.MoveToAsync(uid, destination, cancellationToken).ConfigureAwait(false);
+                    }
                 } catch (NotSupportedException) {
                     usedCopyFallback = true;
 
                     try {
                         var map = await source.CopyToWithMapAsync(new[] { uid }, destination, cancellationToken).ConfigureAwait(false);
-                        if (map != null && map.TryGetValue(uid, out var mapped)) {
-                            targetUid = mapped.Id;
+                        if (map != null && map.TryGetValue(uid, out var copied)) {
+                            targetUid = copied.Id;
                         }
                     } catch {
                         await source.CopyToAsync(uid, destination, cancellationToken).ConfigureAwait(false);
@@ -269,18 +280,6 @@ public static class ImapMoveOperations {
 
                     await source.AddFlagsAsync(uid, MessageFlags.Deleted, silent: true, cancellationToken).ConfigureAwait(false);
                     copiedUids.Add(uid);
-                }
-
-                if (!targetUid.HasValue && !string.IsNullOrWhiteSpace(messageId)) {
-                    try {
-                        var lookupMessageId = messageId!;
-                        var matches = await destination.SearchByMessageIdAsync(lookupMessageId, cancellationToken).ConfigureAwait(false);
-                        if (matches.Count > 0) {
-                            targetUid = matches[matches.Count - 1].Id;
-                        }
-                    } catch {
-                        // best-effort
-                    }
                 }
 
                 result.Moved++;
@@ -324,7 +323,37 @@ public static class ImapMoveOperations {
             }
         }
 
+        await FindTargetUidsAsync(destination, result.Results, cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Looks up moved messages. Opening the destination closes the source, so this comes after all changes there.</summary>
+    private static async Task FindTargetUidsAsync(IImapMoveFolder destination, IReadOnlyCollection<ImapMoveResultItem> items, CancellationToken cancellationToken) {
+        // Messages with the same Message-Id can't be told apart in the destination. A failed one may have been copied too.
+        var unknown = items
+            .Where(item => !item.TargetUid.HasValue && !string.IsNullOrWhiteSpace(item.MessageId))
+            .GroupBy(item => item.MessageId, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() == 1 && group.First().Ok)
+            .Select(group => group.First())
+            .ToList();
+        if (unknown.Count == 0) {
+            return;
+        }
+
+        try {
+            await EnsureFolderAccessAsync(destination, FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
+            var known = new HashSet<long>(items.Where(item => item.TargetUid.HasValue).Select(item => item.TargetUid!.Value));
+            foreach (var item in unknown) {
+                var matches = await destination.SearchByMessageIdAsync(item.MessageId!, cancellationToken).ConfigureAwait(false);
+                // More than one match means that another copy was there already or arrived meanwhile.
+                var candidates = matches.Where(match => !known.Contains(match.Id)).ToList();
+                if (candidates.Count == 1) {
+                    item.TargetUid = candidates[0].Id;
+                }
+            }
+        } catch {
+            // best-effort: the messages are already moved.
+        }
     }
 
     private static async Task EnsureFolderAccessAsync(IImapMoveFolder folder, FolderAccess access, CancellationToken cancellationToken) {

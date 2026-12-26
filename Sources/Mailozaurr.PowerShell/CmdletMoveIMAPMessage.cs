@@ -8,17 +8,17 @@ namespace Mailozaurr.PowerShell;
 
 /// <summary>
 /// <para type="synopsis">Moves an IMAP message to another folder.</para>
-/// <para type="description">The <c>Move-IMAPMessage</c> cmdlet moves a message identified by its UID from the current folder to the specified destination folder.</para>
-/// <example>
-///   <summary>Move a message to Archive</summary>
-///   <code>$client = Connect-IMAP ...; Move-IMAPMessage -Client $client -Uid 10 -DestinationFolder "Archive"</code>
-/// </example>
+/// <para type="description">The <c>Move-IMAPMessage</c> cmdlet moves a message identified by its UID from the source folder to the destination folder.</para>
 /// <remarks>
 /// Use this cmdlet to organize messages on an IMAP server.
 /// </remarks>
 /// <seealso cref="CmdletConnectIMAP"/>
 /// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
 /// </summary>
+/// <example>
+///   <summary>Move a message to Archive</summary>
+///   <code>Move-IMAPMessage -Client $client -Uid 10 -SourceFolder "INBOX" -DestinationFolder "Archive"</code>
+/// </example>
 [Cmdlet(VerbsCommon.Move, "IMAPMessage", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 public sealed class CmdletMoveIMAPMessage : AsyncPSCmdlet {
     /// <summary>
@@ -35,15 +35,17 @@ public sealed class CmdletMoveIMAPMessage : AsyncPSCmdlet {
     public uint Uid { get; set; }
 
     /// <summary>
-    /// <para type="description">Optional source folder of the message. Defaults to Inbox.</para>
+    /// <para type="description">Source folder of the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</para>
     /// </summary>
     [Parameter(Position = 2)]
+    [NotEmpty]
     public string? SourceFolder { get; set; }
 
     /// <summary>
     /// <para type="description">Destination folder where the message should be moved.</para>
     /// </summary>
     [Parameter(Mandatory = true, Position = 3)]
+    [NotEmpty]
     [ValidateNotNullOrEmpty]
     public string? DestinationFolder { get; set; }
 
@@ -53,12 +55,14 @@ public sealed class CmdletMoveIMAPMessage : AsyncPSCmdlet {
     protected override Task ProcessRecordAsync() {
         var conn = Client ?? DefaultSessions.ImapSession;
         if (conn != null && conn.Data != null) {
-            if (!ShouldProcess(Uid.ToString(), $"Moving IMAP message to {DestinationFolder}")) {
+            if (!ShouldProcess($"UID {Uid} in folder {conn.DescribeFolder(SourceFolder)}", $"Moving IMAP message to {DestinationFolder}")) {
                 return Task.CompletedTask;
             }
             var uid = new UniqueId(Uid);
-            var source = conn.Data.GetCachedFolder(SourceFolder ?? conn.Folder?.FullName, FolderAccess.ReadWrite);
+            var sourceName = SourceFolder ?? conn.Folder?.FullName;
+            // Only one folder can be open, and the source has to be. The destination is opened first to check that it exists.
             var dest = conn.Data.GetCachedFolder(DestinationFolder!, FolderAccess.ReadWrite);
+            var source = conn.Data.GetCachedFolder(sourceName, FolderAccess.ReadWrite);
             conn.Folders[source.FullName] = (ImapFolder)source;
             conn.Folders[dest.FullName] = (ImapFolder)dest;
             source.MoveTo(uid, dest);

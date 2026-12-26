@@ -21,11 +21,11 @@ Get-IMAPMessage -Client $client -HasAttachment
 # 6. Delete old reports older than 30 days
 Get-IMAPMessage -Client $client -Subject 'Report' -Before (Get-Date).AddDays(-30) -Delete
 
-# 7. Fetch messages by UID range
+# 7. Messages with the UIDs 1 to 20. A single -UidStart returns one message
 Get-IMAPMessage -Client $client -UidStart 1 -UidEnd 20
 
-# 8. Fetch messages by sequence numbers
-Get-IMAPMessage -Client $client -SequenceStart 1 -SequenceEnd 5
+# 8. The first five messages in the folder. Positions start at 0
+Get-IMAPMessage -Client $client -SequenceStart 0 -SequenceEnd 4
 
 # 9. Messages from the last 24 hours that include attachments
 Get-IMAPMessage -Client $client -Since (Get-Date).AddDays(-1) -HasAttachment

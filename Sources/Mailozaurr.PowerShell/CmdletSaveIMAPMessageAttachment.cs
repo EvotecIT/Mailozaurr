@@ -26,7 +26,7 @@ public sealed class CmdletSaveIMAPMessageAttachment : AsyncPSCmdlet {
     public uint Uid { get; set; }
 
     /// <summary>
-    /// <para type="description">Optional folder from which to retrieve the message. Defaults to Inbox.</para>
+    /// <para type="description">Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened.</para>
     /// </summary>
     [Parameter(Position = 2)]
     public string? Folder { get; set; }

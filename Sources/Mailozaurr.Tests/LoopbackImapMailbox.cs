@@ -125,18 +125,63 @@ internal sealed class LoopbackImapMailbox : IAsyncDisposable {
                             Send(stream, $"* STATUS \"{status.Name}\" (UIDNEXT {status.NextUid})");
                             break;
                         case "UID" when command.StartsWith("UID SEARCH"):
-                            string text = Unquote(command.Substring(command.LastIndexOf(' ') + 1));
-                            Send(stream, "* SEARCH " + string.Join(" ", selected!.Messages.Where(message => message.MessageId.Contains(text)).Select(message => message.Uid)));
+                            var matches = SearchCriteria(command.Substring("UID SEARCH ".Length), selected!.Messages);
+                            Send(stream, "* SEARCH " + string.Join(" ", matches.Select(message => message.Uid)));
+                            break;
+                        case "FETCH":
+                            int[][] numbers = command.Split(' ')[1].Split(',').Select(part => part.Split(':').Select(int.Parse).ToArray()).ToArray();
+                            foreach (int number in numbers.SelectMany(range => Enumerable.Range(range[0], range[range.Length - 1] - range[0] + 1))) {
+                                Send(stream, $"* {number} FETCH (UID {selected!.Messages[number - 1].Uid})");
+                            }
+                            break;
+                        case "UID" when command.StartsWith("UID STORE"):
+                            string[] store = command.Split(new[] { ' ' }, 5);
+                            foreach (var message in InSet(store[2], selected!.Messages)) {
+                                string[] flags = message.Flags.Split(' ').Except(store[4].Trim('(', ')').Split(' ')).Where(flag => flag.Length > 0).ToArray();
+                                if (store[3].StartsWith("+")) flags = flags.Append(store[4].Trim('(', ')')).ToArray();
+                                selected.Messages[selected.Messages.IndexOf(message)] = message with { Flags = string.Join(" ", flags) };
+                            }
+                            break;
+                        case "SEARCH":
+                            var numbered = SearchCriteria(command.Substring("SEARCH ".Length), selected!.Messages);
+                            Send(stream, "* SEARCH " + string.Join(" ", numbered.Select(message => selected.Messages.IndexOf(message) + 1)));
+                            break;
+                        case "MOVE":
+                        case "COPY":
+                        case "UID" when command.StartsWith("UID MOVE") || command.StartsWith("UID COPY"):
+                            string[] words = command.Split(' ');
+                            var target = Find(words[words.Length - 1])!;
+                            var chosen = verb == "UID" ? InSet(words[2], selected!.Messages) : words[1].Split(',').Select(number => selected!.Messages[int.Parse(number) - 1]).ToArray();
+                            var added = chosen.Select(message => target.Add(message.Content, message.Flags, message.Date)).ToArray();
+                            string mapping = $"OK [COPYUID {target.UidValidity} {string.Join(",", chosen.Select(message => message.Uid))} {string.Join(",", added.Select(message => message.Uid))}] done";
+                            bool mapped = Capabilities.Contains("UIDPLUS") && chosen.Length > 0;
+                            if (command.Contains("COPY ")) {
+                                if (mapped) result = mapping;
+                                break;
+                            }
+                            if (mapped) Send(stream, "* " + mapping);
+                            foreach (var message in chosen) Remove(stream, selected!, message);
+                            break;
+                        case "EXPUNGE":
+                        case "UID" when command.StartsWith("UID EXPUNGE"):
+                            foreach (var message in (verb == "UID" ? InSet(command.Split(' ')[2], selected!.Messages) : selected!.Messages.ToArray()).Where(message => message.Flags.Contains("\\Deleted"))) {
+                                Remove(stream, selected, message);
+                            }
                             break;
                         case "UID" when command.StartsWith("UID FETCH"):
-                            string set = command.Split(' ')[2];
                             var messages = selected!.Messages;
-                            var ranges = set.Split(',').Select(part => part.Split(':').Select(end => end == "*" ? (messages.Count == 0 ? 0 : messages.Max(message => message.Uid)) : uint.Parse(end)).ToArray()).ToArray();
-                            foreach (var message in messages.Where(message => ranges.Any(range => message.Uid >= range.Min() && message.Uid <= range.Max()))) {
+                            foreach (var message in InSet(command.Split(' ')[2], messages)) {
                                 if (command.Contains("BODY.PEEK[]")) {
                                     Send(stream, $"* {messages.IndexOf(message) + 1} FETCH (UID {message.Uid} BODY[] {{{message.Content.Length}}}");
                                     stream.Write(message.Content, 0, message.Content.Length);
                                     Send(stream, ")");
+                                    continue;
+                                }
+                                if (command.Contains("HEADER")) {
+                                    string content = Encoding.ASCII.GetString(message.Content);
+                                    string header = content.Substring(0, content.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4);
+                                    string section = Regex.Match(command, "\\[[^\\]]*\\]").Value;
+                                    Send(stream, $"* {messages.IndexOf(message) + 1} FETCH (UID {message.Uid} BODY{section} {{{header.Length}}}\r\n{header})");
                                     continue;
                                 }
                                 Send(stream, $"* {messages.IndexOf(message) + 1} FETCH (UID {message.Uid} RFC822.SIZE {message.Content.Length} ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL {(message.MessageId.Length == 0 ? "NIL" : $"\"{message.MessageId}\"")}))");
@@ -157,6 +202,45 @@ internal sealed class LoopbackImapMailbox : IAsyncDisposable {
         } finally {
             client.Dispose();
         }
+    }
+
+    private static void Remove(Stream stream, Folder folder, Message message) {
+        Send(stream, $"* {folder.Messages.IndexOf(message) + 1} EXPUNGE");
+        folder.Messages.Remove(message);
+    }
+
+    /// <summary>Messages of a UID set. As in the protocol, * is the newest message and a range works in both directions.</summary>
+    private static Message[] InSet(string set, List<Message> messages) {
+        uint newest = messages.Count == 0 ? 0 : messages.Max(message => message.Uid);
+        var ranges = set.Split(',').Select(part => part.Split(':').Select(end => end == "*" ? newest : uint.Parse(end)).ToArray()).ToArray();
+        return messages.Where(message => ranges.Any(range => message.Uid >= range.Min() && message.Uid <= range.Max())).ToArray();
+    }
+
+    /// <summary>Evaluates the criteria that the tests use. All of them have to match.</summary>
+    private static IEnumerable<Message> SearchCriteria(string criteria, List<Message> messages) {
+        var words = Regex.Matches(criteria, "\"[^\"]*\"|[^\\s()]+").Cast<Match>().Select(match => Unquote(match.Value)).ToList();
+        IEnumerable<Message> found = messages;
+        bool Header(Message message, string name, string text) =>
+            Regex.IsMatch(Encoding.ASCII.GetString(message.Content), $"^{name}:.*{Regex.Escape(text)}", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        DateTime Day(string text) => DateTime.ParseExact(text, "d-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        for (int index = 0; index < words.Count; index++) {
+            string word = words[index].ToUpperInvariant();
+            bool not = word == "NOT";
+            if (not) word = words[++index].ToUpperInvariant();
+            Func<Message, bool> match;
+            switch (word) {
+                case "ALL": match = _ => true; break;
+                case "DELETED": match = message => message.Flags.Contains("\\Deleted"); break;
+                case "UID": var set = InSet(words[++index], messages); match = message => set.Contains(message); break;
+                case "SUBJECT": case "FROM": case "TO": string text = words[++index]; match = message => Header(message, word, text); break;
+                case "SINCE": var since = Day(words[++index]); match = message => Day(message.Date) >= since; break;
+                case "BEFORE": var before = Day(words[++index]); match = message => Day(message.Date) < before; break;
+                case "HEADER": string name = words[++index], value = words[++index]; match = message => Header(message, name, value); break;
+                default: throw new NotSupportedException("Unexpected search: " + criteria);
+            }
+            found = found.Where(message => match(message) != not).ToArray();
+        }
+        return found;
     }
 
     private bool Append(Stream stream, string tag, string command) {

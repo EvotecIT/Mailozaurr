@@ -7,12 +7,12 @@ $client = Connect-IMAP -Server 'imap.example.com' -Credential $cred -Port 993 -O
 Get-IMAPMessage -Client $client -All | Select-Object -First 10 Uid, From, Subject
 
 # 2. Display which email has UID 10
-Get-IMAPMessage -Client $client -Uid 10 | ForEach-Object { $_.Raw.Message }
+Get-IMAPMessage -Client $client -UidStart 10 | ForEach-Object { $_.Raw.Message }
 
 # 3. Mark message with UID 10 as read
 Set-IMAPMessage -Client $client -Uid 10 -Read
 
-# 4. Mark message UID 5 from 'Archive' as unread
+# 4. Mark message UID 5 from 'Archive' as unread. The commands below still use the inbox
 Set-IMAPMessage -Client $client -Uid 5 -Unread -Folder 'Archive'
 
 # 5. Find messages from a sender with a matching subject

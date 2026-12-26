@@ -3,6 +3,7 @@ Import-Module $PSScriptRoot\..\Mailozaurr.psd1 -Force
 $cred = Get-Credential
 $client = Connect-IMAP -Server 'imap.example.com' -Credential $cred -Port 993 -Options Auto
 
+# The first message in the folder is at position 0
 $msg = Get-IMAPMessage -Client $client -SequenceStart 0 -SequenceEnd 0
 $mime = $msg
 if ($msg.Encryption -eq [Mailozaurr.EmailEncryption]::PgpEncrypted) {
@@ -13,7 +14,7 @@ if ($msg.Encryption -eq [Mailozaurr.EmailEncryption]::PgpEncrypted) {
 }
 
 # Save to disk in EML format
-$mime | Save-MimeMessage -Path "$Env:TEMP\latest.eml"
+$mime | Save-MimeMessage -Path "$Env:TEMP\first.eml"
 
 # Extract plain text and HTML bodies
 $content = $mime | Get-MimeMessageContent

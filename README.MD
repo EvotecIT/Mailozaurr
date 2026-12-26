@@ -800,6 +800,12 @@ Get-IMAPFolder -Client $client -Path 'Deleted Items'
 Get-IMAPMessage -Client $client
 ```
 
+`Get-IMAPFolder -Path` and `Set-IMAPFolder` choose the folder for the commands that follow. Until then it is the inbox. A folder given to a single command, such as `Set-IMAPMessage -Folder 'Archive'`, counts only for that command: a `Remove-IMAPMessage` without `-Folder` still uses the folder chosen before. The same UID can be a different message there, so name the folder or check with `-WhatIf`, which shows it:
+
+```powershell
+Remove-IMAPMessage -Client $client -Uid 10 -Folder 'Archive' -WhatIf
+```
+
 ### Listening for new IMAP mail
 
 The `ImapIdleListener` class uses the IMAP IDLE command to raise events whenever

@@ -6,9 +6,9 @@ schema: 2.0.0
 ---
 # Get-IMAPFolder
 ## SYNOPSIS
-Retrieves the IMAP inbox folder and updates message counts for an active IMAP connection.
+Opens an IMAP folder and updates the message counts of the connection.
 
-The Get-IMAPFolder cmdlet opens the inbox folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.
+The Get-IMAPFolder cmdlet opens a folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.
 
 ## SYNTAX
 ### Open (Default)
@@ -30,13 +30,7 @@ The Get-IMAPFolder cmdlet opens the inbox folder for the provided ImapConnection
 
 ### EXAMPLE 1
 ```powershell
-Get-IMAPFolder -Path 'C:\Path'
-```
-
-
-### EXAMPLE 2
-```powershell
-Get-IMAPFolder -Client 'Value'
+Get-IMAPFolder -Client $client -Path 'Archive'
 ```
 
 
@@ -75,7 +69,7 @@ Accept wildcard characters: False
 ```
 
 ### -Path
-Folder path to open. Defaults to the inbox when not provided.
+Folder path to open. The message commands use this folder until another one is opened with Get-IMAPFolder or Set-IMAPFolder. A folder given to another command doesn't change that. Without it, the folder opened before is refreshed, or the inbox when none was opened.
 
 ```yaml
 Type: String
