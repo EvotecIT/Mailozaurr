@@ -88,7 +88,7 @@ public class CmdletGetEmailGraphFolder : AsyncPSCmdlet {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
         List<System.Text.Json.JsonElement> folders = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => folders = await MicrosoftGraphUtils.GetMailFoldersAsync(signedIn, UserPrincipalName!))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => folders = await MicrosoftGraphUtils.GetMailFoldersAsync(cred, UserPrincipalName!))) return;
         foreach (var folder in folders) {
             WriteObject(folder);
         }

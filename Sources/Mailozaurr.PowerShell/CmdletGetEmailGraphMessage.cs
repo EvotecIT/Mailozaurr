@@ -167,7 +167,7 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
         var filter = BuildFilter(Filter);
         bool delete = Delete.IsPresent && ShouldProcess(userPrincipalName, "Deleting Graph messages");
         List<Dictionary<string, object>> messages = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => messages = await MicrosoftGraphUtils.GetMailMessagesAsync(signedIn, userPrincipalName, Property, filter, Limit))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => messages = await MicrosoftGraphUtils.GetMailMessagesAsync(cred, userPrincipalName, Property, filter, Limit))) return;
         foreach (var msg in messages) {
             WriteObject(new GraphMessageInfo(msg, userPrincipalName));
             // Each deletion is repeated on its own, so no message is written twice.

@@ -88,7 +88,7 @@ public class CmdletGetEmailGraphMessageAttachment : AsyncPSCmdlet {
             MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
             MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
             List<Attachment> attachments = new();
-            if (!await this.TryRequestAsync(conn.Credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => attachments = await MicrosoftGraphUtils.GetMailMessageAttachmentsAsync(signedIn, UserPrincipalName!, MessageId!, Property))) return;
+            if (!await this.TryRequestAsync(conn.Credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => attachments = await MicrosoftGraphUtils.GetMailMessageAttachmentsAsync(conn.Credential, UserPrincipalName!, MessageId!, Property))) return;
             foreach (var att in attachments) {
                 WriteObject(att);
             }

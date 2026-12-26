@@ -24,7 +24,7 @@ internal static class GraphCommandRetry {
     /// <param name="repeat">What a repeated request can do.</param>
     /// <param name="retryCount">Times to repeat.</param>
     /// <param name="retryDelayMilliseconds">Shortest wait before repeating.</param>
-    /// <param name="request">Request. It gets a credential with the token from this sign-in, so it needs no sign-in of its own.</param>
+    /// <param name="request">Request. It gets a credential with the token from this sign-in, for a single request that needs no sign-in of its own. Reading several pages can outlast that token and takes the credential of the connection instead.</param>
     /// <param name="target">Object named in the error.</param>
     /// <returns>False when the request failed.</returns>
     internal static async Task<bool> TryRequestAsync(this AsyncPSCmdlet command, GraphCredential credential, GraphRepeat repeat,

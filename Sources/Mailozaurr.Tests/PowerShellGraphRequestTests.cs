@@ -30,7 +30,7 @@ public sealed class PowerShellGraphRequestTests {
                 public static readonly List<string> Requests = new List<string>();
                 public static readonly List<string> Hosts = new List<string>();
                 public static readonly List<string> Addresses = new List<string>();
-                public static int Failures, Throttled, Dropped, Gone, SignIns, BrokenSignIn;
+                public static int Failures, Throttled, Dropped, Gone, SignIns, BrokenSignIn, MorePages;
                 public static bool UnknownTenantAfterFailure;
                 public static readonly Dictionary<string, object> Pages = new Dictionary<string, object>();
                 public static string RetryAfter = "1";
@@ -54,6 +54,7 @@ public sealed class PowerShellGraphRequestTests {
                     if (Failures-- > 0) return new HttpResponseMessage((System.Net.HttpStatusCode)503) { Content = new StringContent("") };
                     if (Gone-- > 0) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { Content = new StringContent("") };
                     string answer = "{\"value\":[{\"id\":\"owner\",\"displayName\":\"Owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"displayName\":\"Reader\",\"roles\":[\"read\"]}]}";
+                    if (MorePages-- > 0) answer = "{\"value\":[],\"@odata.nextLink\":\"" + request.RequestUri.AbsoluteUri + "\"}";
                     return new HttpResponseMessage { Content = new StringContent(answer) };
                 }
             }
@@ -442,6 +443,33 @@ public sealed class PowerShellGraphRequestTests {
             $null = Get-Requests { Get-EmailGraphMessage -UserPrincipalName joe@example.test @route -Priority Low }
             $asked = [uri]::UnescapeDataString("$([RecordingHandler]::Addresses) $([RecordingHandler]::Requests)")
             if ($asked -notlike "*importance eq 'low'*") { throw "$($route.Keys) asked for: $asked" }
+        }
+        """);
+
+    [Fact]
+    public void ReadingSeveralPagesRenewsTheSignIn() => Run("""
+        $cache = Join-Path ([IO.Path]::GetTempPath()) "$([guid]::NewGuid()).json"
+        $env:MAILOZAURR_OAUTH_CACHE_PATH = $cache
+        try {
+            $credential = $library.GetType('Mailozaurr.GraphCredential')::new()
+            $credential.ClientId = $credential.ClientSecret = 'x'
+            $credential.DirectoryId = 'tenant'
+            $connection = $connection.GetType()::new()
+            $connection.Credential = $credential
+            $connection.IsConnected = $true
+            foreach ($command in { Get-GraphMailboxStatistics @common }, { Get-EmailGraphFolder @common }, { Get-EmailGraphMessage @common },
+                { Get-EmailGraphMessageAttachment @common -MessageId m }, { Clear-GraphJunk @common -Preview }) {
+                $common = @{ UserPrincipalName = 'joe@example.test'; Connection = $connection }
+                [RecordingHandler]::SignIns = 0
+                [RecordingHandler]::Addresses.Clear()
+                [RecordingHandler]::MorePages = 2
+                $null = & $command
+                # The test's tokens are too short-lived to be used twice.
+                $requests = [RecordingHandler]::Addresses.Count
+                if ($requests -lt 3 -or [RecordingHandler]::SignIns -lt $requests) { throw "$command signed in $([RecordingHandler]::SignIns) times for $requests requests" }
+            }
+        } finally {
+            Remove-Item -LiteralPath $cache -ErrorAction SilentlyContinue
         }
         """);
 

@@ -57,7 +57,7 @@ public class CmdletGetGraphMailboxStatistics : AsyncPSCmdlet {
     private async Task ProcessGraphAsync(GraphCredential cred) {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         GraphMailboxStatistics? stats = null;
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => stats = await MicrosoftGraphUtils.GetMailboxStatisticsAsync(signedIn, UserPrincipalName!))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => stats = await MicrosoftGraphUtils.GetMailboxStatisticsAsync(cred, UserPrincipalName!))) return;
         WriteObject(stats);
     }
 }

@@ -136,7 +136,6 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
             return;
         }
         List<string> ids = new();
-        // Checking attachments can take longer than one token is valid, so the listing signs in on its own.
         if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => ids = await MicrosoftGraphUtils.GetJunkMailIdsAsync(
             cred, UserPrincipalName!, SkipId, SkipFrom, SkipTo, SkipSubjectContains, SkipHasAttachment.IsPresent, SkipAttachmentExtension))) return;
         foreach (string id in ids) {
