@@ -29,18 +29,21 @@ public sealed class PowerShellGraphRequestTests {
             public class RecordingHandler : HttpMessageHandler {
                 public static readonly List<string> Requests = new List<string>();
                 public static readonly List<string> Hosts = new List<string>();
-                public static int Failures, Throttled;
+                public static int Failures, Throttled, Dropped, Gone;
+                public static string RetryAfter = "1";
                 protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
                     string body = request.Content == null ? "" : await request.Content.ReadAsStringAsync();
                     Hosts.Add(request.RequestUri.Host);
                     if (request.Method.Method != "GET") Requests.Add((request.Method + " " + request.RequestUri + " " + body).Trim());
                     if (Throttled-- > 0) {
                         var throttled = new HttpResponseMessage((System.Net.HttpStatusCode)429) { Content = new StringContent("") };
-                        throttled.Headers.TryAddWithoutValidation("Retry-After", "1");
+                        throttled.Headers.TryAddWithoutValidation("Retry-After", RetryAfter);
                         return throttled;
                     }
+                    if (Dropped-- > 0) throw new HttpRequestException("The connection was closed.");
                     if (Failures-- > 0) return new HttpResponseMessage((System.Net.HttpStatusCode)503) { Content = new StringContent("") };
-                    string answer = "{\"value\":[{\"id\":\"owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"roles\":[\"read\"]}]}";
+                    if (Gone-- > 0) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { Content = new StringContent("") };
+                    string answer = "{\"value\":[{\"id\":\"owner\",\"displayName\":\"Owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"displayName\":\"Reader\",\"roles\":[\"read\"]}]}";
                     return new HttpResponseMessage { Content = new StringContent(answer) };
                 }
             }
@@ -187,6 +190,76 @@ public sealed class PowerShellGraphRequestTests {
         Assert-Error 'Two time zones for one time' { Set-GraphAutomaticReply @user -Start ([datetime]::UtcNow) -TimeZone 'Tokyo Standard Time' }
         Assert-Error 'An unknown time zone' { Set-GraphAutomaticReply @user -Start '2026-12-24' -TimeZone 'Nowhere' }
         Assert-Error 'A time the clocks skip' { Set-GraphAutomaticReply @user -Start '2026-03-29 02:30' -TimeZone 'Central European Standard Time' }
+        """);
+
+    [Fact]
+    public void RetryCountRepeatsOnlyWhatCannotHappenTwice() => Run("""
+        $event = $library.GetType('Mailozaurr.GraphEvent')::new()
+        $rule = $library.GetType('Mailozaurr.GraphInboxRule')::new()
+        $reads = @{
+            'Get-EmailGraphFolder' = @{}; 'Get-EmailGraphMessage' = @{}; 'Get-EmailGraphMessageAttachment' = @{ MessageId = 'm' }; 'Get-GraphEvent' = @{}
+            'Get-GraphInboxRule' = @{}; 'Get-GraphMailboxPermission' = @{}; 'Get-GraphMailboxStatistics' = @{}; 'Clear-GraphJunk' = @{ Preview = $true }
+        }
+        $repeatable = @{
+            'Set-GraphMessage' = @{ MessageId = 'm'; Read = $true }; 'Set-GraphInboxRule' = @{ RuleId = 'r'; RuleObject = $rule }; 'Rename-GraphFolder' = @{ FolderId = 'f'; NewName = 'n' }
+        }
+        $deletions = @{
+            'Remove-GraphEvent' = @{ EventId = 'e' }; 'Remove-GraphInboxRule' = @{ RuleId = 'r' }; 'Remove-GraphMailboxPermission' = @{ PermissionId = 'p' }; 'Remove-GraphMessage' = @{ MessageId = 'm' }
+        }
+        $once = @{
+            'New-GraphEvent' = @{ Event = $event }; 'Set-GraphEvent' = @{ EventId = 'e'; Event = $event }; 'New-GraphInboxRule' = @{ RuleObject = $rule }
+            'Add-GraphMailboxPermission' = @{ Permission = @{ roles = @('read') } }; 'Move-GraphMessage' = @{ MessageId = 'm'; DestinationFolderId = 'd' }
+            'Move-GraphFolder' = @{ FolderId = 'f'; DestinationFolderId = 'd' }; 'Remove-GraphFolder' = @{ FolderId = 'f' }
+        }
+        # Every command with -RetryCount has its place here, or its own test.
+        $module = (Get-Command Connect-EmailGraph).Module
+        $known = @($reads.Keys) + $repeatable.Keys + $deletions.Keys + $once.Keys + 'Get-GraphAutomaticReply' + 'Set-GraphAutomaticReply'
+        $missing = $module.ExportedCmdlets.Values | Where-Object { $_.Parameters['Connection'].ParameterType.Name -eq 'GraphConnectionInfo' -and $_.Parameters.ContainsKey('RetryCount') -and $_.Name -notin $known }
+        if ($missing) { throw "Not covered: $missing" }
+        function Invoke-Failing($Name, $Arguments, $Failure, $Retries) {
+            [RecordingHandler]::Hosts.Clear()
+            foreach ($kind in 'Failures', 'Throttled', 'Dropped', 'Gone') { [RecordingHandler]::$kind = [int] $Failure[$kind] }
+            $arguments = $Arguments.Clone()
+            if ((Get-Command $Name).Parameters.ContainsKey('Confirm')) { $arguments.Confirm = $false }
+            $null = & $Name -UserPrincipalName joe@example.test -Connection $connection @arguments -RetryCount $Retries -ErrorAction SilentlyContinue -ErrorVariable problems 3>$null
+            @{ Requests = [RecordingHandler]::Hosts.Count; Problem = "$(@($problems)[0])" }
+        }
+        function Assert-Outcome($Name, $Arguments, $Failure, $Retries, $Requests, $Problem) {
+            $outcome = Invoke-Failing $Name $Arguments $Failure $Retries
+            if ($outcome.Requests -lt $Requests -or ($Problem -and $outcome.Requests -ne $Requests) -or $outcome.Problem -notlike $Problem) {
+                throw "$Name with $($Failure.Keys) and $Retries retries sent $($outcome.Requests) requests: $($outcome.Problem)"
+            }
+        }
+        [RecordingHandler]::RetryAfter = '0'
+        foreach ($group in $reads, $repeatable, $deletions) {
+            foreach ($command in $group.GetEnumerator()) {
+                foreach ($kind in 'Failures', 'Dropped') {
+                    Assert-Outcome $command.Key $command.Value @{ $kind = 1 } 0 1 '?*'
+                    Assert-Outcome $command.Key $command.Value @{ $kind = 2 } 2 3 ''
+                }
+            }
+        }
+        foreach ($command in $deletions.GetEnumerator()) {
+            # The first answer was lost, and the second one says that nothing is left to delete.
+            Assert-Outcome $command.Key $command.Value @{ Failures = 1; Gone = 1 } 1 2 ''
+            Assert-Outcome $command.Key $command.Value @{ Gone = 1 } 1 1 '?*'
+            Assert-Outcome $command.Key $command.Value @{ Throttled = 2; Gone = 1 } 1 3 '?*'
+        }
+        foreach ($command in $once.GetEnumerator()) {
+            Assert-Outcome $command.Key $command.Value @{ Failures = 1 } 3 1 '?*'
+            Assert-Outcome $command.Key $command.Value @{ Dropped = 1 } 3 1 '?*'
+            # A throttled request was not carried out. The request itself is repeated once, then the command repeats it.
+            Assert-Outcome $command.Key $command.Value @{ Throttled = 2 } 1 3 ''
+        }
+        # A deletion that fails doesn't list or write the messages again.
+        [RecordingHandler]::Hosts.Clear()
+        $script:seen = 0
+        Get-EmailGraphMessage -UserPrincipalName joe@example.test -Connection $connection -Delete -Confirm:$false -RetryCount 2 3>$null | ForEach-Object { if (-not $script:seen++) { [RecordingHandler]::Failures = 1 } }
+        if ($script:seen -ne 2) { throw "Wrote $script:seen messages" }
+        [RecordingHandler]::RetryAfter = '2592000'
+        foreach ($group in $reads, $repeatable, $deletions, $once) {
+            foreach ($command in $group.GetEnumerator()) { Assert-Outcome $command.Key $command.Value @{ Throttled = 9 } 3 1 '*asks to wait 43,200 minutes*' }
+        }
         """);
 
     [Fact]

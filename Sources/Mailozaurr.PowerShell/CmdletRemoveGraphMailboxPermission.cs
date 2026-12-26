@@ -77,13 +77,13 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
     public int TimeoutSeconds { get; set; } = 100;
 
     /// <summary>
-    /// Number of retry attempts on failure.
+    /// <para type="description">Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When it is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// Delay between retries in milliseconds.
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -131,7 +131,9 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
     }
 
     private async Task ProcessFilterAsync(GraphCredential cred) {
-        var perms = await MicrosoftGraphUtils.GetMailboxPermissionsAsync(cred, UserPrincipalName!);
+        MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
+        List<GraphMailboxPermission> perms = new();
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => perms = await MicrosoftGraphUtils.GetMailboxPermissionsAsync(cred, UserPrincipalName!))) return;
         var filtered = perms.AsEnumerable();
         if (Role != null && Role.Length > 0)
             filtered = filtered.Where(p => p.Roles != null && p.Roles.Intersect(Role).Any());
@@ -148,28 +150,7 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
             await MicrosoftGraphUtils.RemoveMailboxPermissionAsync(cred, UserPrincipalName!, id, dryRun: true);
             return;
         }
-        int attempts = 0;
-        Exception? lastException = null;
-        do {
-            try {
-                await MicrosoftGraphUtils.RemoveMailboxPermissionAsync(cred, UserPrincipalName!, id, dryRun: false);
-                return;
-            } catch (Exception ex) {
-                lastException = ex;
-                WriteWarning($"Remove-GraphMailboxPermission - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
-                    if (ex is GraphApiException gex)
-                        WriteError(new ErrorRecord(gex, "GraphApiError", ErrorCategory.InvalidOperation, null));
-                    else
-                        WriteError(new ErrorRecord(ex, "GraphError", ErrorCategory.InvalidOperation, null));
-                    return;
-                }
-                if (RetryDelayMilliseconds > 0) await Task.Delay(RetryDelayMilliseconds);
-            }
-            attempts++;
-        } while (attempts <= RetryCount);
-        if (lastException is not null)
-            WriteError(new ErrorRecord(lastException, "GraphError", ErrorCategory.InvalidOperation, null));
+        await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.RemoveMailboxPermissionAsync(cred, UserPrincipalName!, id, dryRun: false));
     }
 
     private void InvokeMgGraph(string id) {

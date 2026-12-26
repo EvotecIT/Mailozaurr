@@ -62,13 +62,13 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
     public int TimeoutSeconds { get; set; } = 100;
 
     /// <summary>
-    /// Number of retry attempts on failure.
+    /// <para type="description">Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the permission could be added twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// Delay between retries in milliseconds.
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -116,8 +116,6 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
     private async Task ProcessGraphAsync(GraphCredential cred, object permission) {
         var dryRun = !ShouldProcess(UserPrincipalName!, "Adding mailbox permission");
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
-        int attempts = 0;
-        Exception? lastException = null;
         string body = permission switch {
             Hashtable ht => HashtableJson.Convert(ht).ToJsonString(),
             GraphMailboxPermission p => JsonSerializer.Serialize(p.ToDictionary(), MailozaurrJsonContext.Default.DictionaryStringObject),
@@ -127,26 +125,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
             await MicrosoftGraphUtils.AddMailboxPermissionAsync(cred, UserPrincipalName!, body, dryRun: true);
             return;
         }
-        do {
-            try {
-                await MicrosoftGraphUtils.AddMailboxPermissionAsync(cred, UserPrincipalName!, body, dryRun: false);
-                return;
-            } catch (Exception ex) {
-                lastException = ex;
-                WriteWarning($"Add-GraphMailboxPermission - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
-                    if (ex is GraphApiException gex)
-                        WriteError(new ErrorRecord(gex, "GraphApiError", ErrorCategory.InvalidOperation, null));
-                    else
-                        WriteError(new ErrorRecord(ex, "GraphError", ErrorCategory.InvalidOperation, null));
-                    return;
-                }
-                if (RetryDelayMilliseconds > 0) await Task.Delay(RetryDelayMilliseconds);
-            }
-            attempts++;
-        } while (attempts <= RetryCount);
-        if (lastException is not null)
-            WriteError(new ErrorRecord(lastException, "GraphError", ErrorCategory.InvalidOperation, null));
+        await this.TryRequestAsync(cred, GraphRepeat.OnlyIfRefused, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.AddMailboxPermissionAsync(cred, UserPrincipalName!, body, dryRun: false));
     }
 
     private void ProcessMgGraph() {

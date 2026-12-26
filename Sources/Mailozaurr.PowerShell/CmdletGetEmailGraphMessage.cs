@@ -125,13 +125,13 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     public int MaxConcurrentRequests { get; set; } = 5;
 
     /// <summary>
-    /// Number of retry attempts on failure.
+    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: a message that is gone by then counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// Delay between retries in milliseconds.
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -158,49 +158,15 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     private async Task ProcessGraphAsync(GraphCredential cred, string userPrincipalName) {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
-        int attempts = 0;
-        Exception? lastException = null;
-        do {
-            try {
-                var filter = BuildFilter(Filter);
-                var delete = Delete.IsPresent;
-                if (delete && !ShouldProcess(userPrincipalName, "Deleting Graph messages")) {
-                    delete = false;
-                }
-                var messages = await MicrosoftGraphUtils.GetMailMessagesAsync(
-                    cred,
-                    userPrincipalName,
-                    Property,
-                    filter,
-                    Limit);
-
-                foreach (var msg in messages) {
-                    var info = new GraphMessageInfo(msg, userPrincipalName);
-                    WriteObject(info);
-                    if (delete && msg.TryGetValue("id", out var idObj) && idObj is string id) {
-                        await MicrosoftGraphUtils.DeleteMailMessageAsync(cred, userPrincipalName, id);
-                    }
-                }
-                return;
-            } catch (Exception ex) {
-                lastException = ex;
-                WriteWarning($"Get-EmailGraphMessage - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
-                    if (ex is GraphApiException gex) {
-                        WriteError(new ErrorRecord(gex, "GraphApiError", ErrorCategory.InvalidOperation, null));
-                    } else {
-                        WriteError(new ErrorRecord(ex, "GraphError", ErrorCategory.InvalidOperation, null));
-                    }
-                    return;
-                }
-                if (RetryDelayMilliseconds > 0) {
-                    await Task.Delay(RetryDelayMilliseconds);
-                }
-            }
-            attempts++;
-        } while (attempts <= RetryCount);
-        if (lastException is not null) {
-            WriteError(new ErrorRecord(lastException, "GraphError", ErrorCategory.InvalidOperation, null));
+        var filter = BuildFilter(Filter);
+        bool delete = Delete.IsPresent && ShouldProcess(userPrincipalName, "Deleting Graph messages");
+        List<Dictionary<string, object>> messages = new();
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => messages = await MicrosoftGraphUtils.GetMailMessagesAsync(cred, userPrincipalName, Property, filter, Limit))) return;
+        foreach (var msg in messages) {
+            WriteObject(new GraphMessageInfo(msg, userPrincipalName));
+            // Each deletion is repeated on its own, so no message is written twice.
+            if (delete && msg.TryGetValue("id", out var idObj) && idObj is string id &&
+                !await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.DeleteMailMessageAsync(cred, userPrincipalName, id))) return;
         }
     }
 
