@@ -420,7 +420,7 @@ public static partial class MicrosoftGraphUtils {
                     response.StatusCode,
                     $"GetMailMessageMimeBytesAsync - Error: {response.StatusCode} - {errorContent}",
                     errorContent,
-                    response.Headers.RetryAfter?.Delta);
+                    GraphRetryHelper.ReadRetryAfter(response));
             }
             if (response.Content.Headers.ContentLength is long declared && declared > maxBytes) {
                 throw new InvalidDataException($"Graph MIME message exceeded the {maxBytes} byte limit.");
@@ -476,6 +476,21 @@ public static partial class MicrosoftGraphUtils {
         if (dryRun) {
             return;
         }
+        foreach (string id in await GetJunkMailIdsAsync(credential, userPrincipalName, skipIds, skipFrom, skipTo, skipSubjectContains, skipHasAttachment, skipAttachmentExtension).ConfigureAwait(false)) {
+            await DeleteMailMessageAsync(credential, userPrincipalName, id).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Lists the junk messages that no skip criterion keeps.</summary>
+    internal static async Task<List<string>> GetJunkMailIdsAsync(
+        GraphCredential credential,
+        string userPrincipalName,
+        IEnumerable<string>? skipIds,
+        IEnumerable<string>? skipFrom,
+        IEnumerable<string>? skipTo,
+        IEnumerable<string>? skipSubjectContains,
+        bool skipHasAttachment,
+        IEnumerable<string>? skipAttachmentExtension) {
         var properties = new List<string> { "id" };
         if (skipFrom != null) properties.Add("from");
         if (skipTo != null) properties.Add("toRecipients");
@@ -493,11 +508,7 @@ public static partial class MicrosoftGraphUtils {
             skipHasAttachment,
             skipAttachmentExtension).ConfigureAwait(false);
 
-        foreach (var msg in messages) {
-            var id = msg["id"] as string;
-            if (string.IsNullOrWhiteSpace(id)) continue;
-            await DeleteMailMessageAsync(credential, userPrincipalName, id!).ConfigureAwait(false);
-        }
+        return messages.Select(message => message["id"] as string).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!).ToList();
     }
 
     /// <summary>

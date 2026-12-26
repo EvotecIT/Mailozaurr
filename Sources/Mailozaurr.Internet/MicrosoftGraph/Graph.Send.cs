@@ -147,7 +147,7 @@ public partial class Graph {
                 LogGraphFailure("Send-EmailMessage - Error during sending using Graph API", ex);
                 bool rejected = GraphRetryHelper.IsUnsubmittedSend(ex);
                 bool retryable = rejected && GraphRetryHelper.IsRetryableSendRejection(ex);
-                if (rejected && attempt < maxRetries && (RetryAlways || (retryable && (policy?.RetryOnTransient ?? true)))) {
+                if (rejected && attempt < maxRetries && !GraphRetryHelper.AsksToWaitTooLong(ex) && (RetryAlways || (retryable && (policy?.RetryOnTransient ?? true)))) {
                     await DelayWithBackoffAsync(policy, attempt, (ex as GraphApiException)?.RetryAfter, ex, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
@@ -189,7 +189,7 @@ public partial class Graph {
 
             var content = await GraphRetryHelper.ReadSendErrorContentAsync(response, _client.Timeout, cancellationToken).ConfigureAwait(false);
             throw new GraphApiException(response.StatusCode, FormatGraphSendError(response.StatusCode, content),
-                content, ParseRetryAfter(response));
+                content, GraphRetryHelper.ReadRetryAfter(response));
         } finally {
             MicrosoftGraphUtils.ConcurrencySemaphore.Release();
         }
@@ -403,7 +403,7 @@ public partial class Graph {
                 var errorMessage = (error == null || error.Error == null)
                     ? $"Unknown error: {draftContent}"
                     : $"Error code: {error.Error.Code}, message: {error.Error.Message}";
-                var retryAfter = ParseRetryAfter(draftResponse);
+                var retryAfter = GraphRetryHelper.ReadRetryAfter(draftResponse);
                 throw new GraphApiException(draftResponse.StatusCode, errorMessage, draftContent, retryAfter);
             }
 

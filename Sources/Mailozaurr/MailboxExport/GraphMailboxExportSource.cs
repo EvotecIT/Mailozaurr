@@ -7,7 +7,8 @@ namespace Mailozaurr.MailboxExport;
 /// <summary>Reads an Exchange Online mailbox through Microsoft Graph for PST export.</summary>
 /// <remarks>
 /// Requests use the v1.0 endpoint. Throttled (429) and transient (502, 503, 504) responses are retried
-/// with the server's Retry-After delay or an exponential backoff.
+/// with the server's Retry-After delay or an exponential backoff. When the server asks to wait more than
+/// five minutes, the error is reported instead.
 /// </remarks>
 public sealed class GraphMailboxExportSource : IGraphMailboxExportSource {
     private const int PageSize = 100;
@@ -228,6 +229,8 @@ public sealed class GraphMailboxExportSource : IGraphMailboxExportSource {
 
     private Task<JsonDocument> GetJsonAsync(string uri, CancellationToken cancellationToken) =>
         WithRetryAsync(async () => {
+            // Checked before signing in, so a wrong page link is reported as one and needs no request.
+            MicrosoftCloudEndpoints.For(_credential.Cloud).RequireGraph(uri);
             string token = await MicrosoftGraphUtils.ConnectGraphAsync(_credential, cancellationToken).ConfigureAwait(false);
             var headers = new Dictionary<string, string> { ["Authorization"] = token };
             return await MicrosoftGraphUtils.InvokeGraphApiAsync(_credential.Cloud, "GET", uri, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -237,7 +240,8 @@ public sealed class GraphMailboxExportSource : IGraphMailboxExportSource {
         for (int attempt = 1; ; attempt++) {
             try {
                 return await operation().ConfigureAwait(false);
-            } catch (GraphApiException exception) when (attempt < MaxAttempts && IsTransient(exception.StatusCode)) {
+            } catch (GraphApiException exception) when (
+                attempt < MaxAttempts && IsTransient(exception.StatusCode) && !GraphRetryHelper.AsksToWaitTooLong(exception)) {
                 await _delay(GetRetryDelay(exception, attempt), cancellationToken).ConfigureAwait(false);
             }
         }
@@ -250,9 +254,7 @@ public sealed class GraphMailboxExportSource : IGraphMailboxExportSource {
         statusCode == HttpStatusCode.GatewayTimeout;
 
     private static TimeSpan GetRetryDelay(GraphApiException exception, int attempt) {
-        if (exception.RetryAfter is TimeSpan retryAfter && retryAfter > TimeSpan.Zero) {
-            return retryAfter > TimeSpan.FromMinutes(5) ? TimeSpan.FromMinutes(5) : retryAfter;
-        }
+        if (exception.RetryAfter is TimeSpan retryAfter && retryAfter > TimeSpan.Zero) return retryAfter;
         return TimeSpan.FromSeconds(Math.Min(60, Math.Pow(2, attempt)));
     }
 

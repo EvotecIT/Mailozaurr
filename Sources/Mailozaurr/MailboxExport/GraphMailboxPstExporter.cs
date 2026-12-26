@@ -227,7 +227,9 @@ public sealed partial class GraphMailboxPstExporter {
             RecordIssue(GraphMailboxExportIssueKind.Skipped, GraphMailboxExportItemTypes.Mail, folder.Path,
                 message.Id, message.Subject, exception.Message);
             return;
-        } catch (Exception exception) when (!IsCancellation(exception, cancellationToken)) {
+        } catch (Exception exception) when (!IsCancellation(exception, cancellationToken) &&
+            // A long pause concerns the whole mailbox. Going on would only skip the messages that are left.
+            !GraphRetryHelper.AsksToWaitTooLong(exception)) {
             HandleFailure(GraphMailboxExportItemTypes.Mail, folder.Path, message.Id, message.Subject, exception);
             return;
         }

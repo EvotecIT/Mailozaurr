@@ -178,26 +178,4 @@ public sealed partial class GraphApiClient : IDisposable {
         string token = await _refreshToken(cancellationToken).ConfigureAwait(false);
         if (_credential != null) _credential.AccessToken = token;
     }
-
-    private static TimeSpan? TryGetRetryAfter(HttpResponseMessage response) {
-        if (response.Headers?.RetryAfter == null) {
-            return null;
-        }
-        if (response.Headers.RetryAfter.Delta.HasValue) {
-            return response.Headers.RetryAfter.Delta.Value;
-        }
-        if (response.Headers.RetryAfter.Date.HasValue) {
-            var utc = response.Headers.RetryAfter.Date.Value.ToUniversalTime();
-            var now = DateTimeOffset.UtcNow;
-            if (utc > now) {
-                return utc - now;
-            }
-        }
-        return null;
-    }
-
-
-
-
-
 }

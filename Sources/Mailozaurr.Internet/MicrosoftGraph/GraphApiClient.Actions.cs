@@ -60,7 +60,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph delta failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph delta failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
         var orderedIds = new List<string>();
@@ -142,7 +142,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph move failed for messageId '{messageId.Trim()}' ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph move failed for messageId '{messageId.Trim()}' ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
     }
 
@@ -166,7 +166,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph delete failed for messageId '{messageId.Trim()}' ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph delete failed for messageId '{messageId.Trim()}' ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
     }
 
@@ -197,7 +197,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph set-isRead failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph set-isRead failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
     }
 
@@ -231,7 +231,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph set-flag failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph set-flag failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
     }
 
@@ -554,7 +554,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph batch failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph batch failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
         var results = new List<GraphBatchResult>();

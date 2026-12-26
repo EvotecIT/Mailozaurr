@@ -51,7 +51,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph message create failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph message create failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
         GraphMessage? created;
@@ -110,7 +110,7 @@ public sealed partial class GraphApiClient {
                     refreshError = ex;
                 }
             }
-            var failure = new GraphApiException(statusCode, message, body, TryGetRetryAfter(response), refreshError);
+            var failure = new GraphApiException(statusCode, message, body, GraphRetryHelper.ReadRetryAfter(response), refreshError);
             if (!GraphRetryHelper.IsSendRejection(statusCode)) throw new GraphDeliveryUnknownException(failure);
             throw failure;
         }
@@ -155,7 +155,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph upload session create failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph upload session create failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
         GraphUploadSessionResult? result;
@@ -202,7 +202,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph attachment create failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph attachment create failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
     }
 
@@ -248,7 +248,7 @@ public sealed partial class GraphApiClient {
             return;
         }
 
-        throw new GraphApiException(resp.StatusCode, $"Graph attachment chunk upload failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+        throw new GraphApiException(resp.StatusCode, $"Graph attachment chunk upload failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
     }
 
     private static string BuildCreateUploadSessionPayload(GraphAttachmentItem attachmentItem) {

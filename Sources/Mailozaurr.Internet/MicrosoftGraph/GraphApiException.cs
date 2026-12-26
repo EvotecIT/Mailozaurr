@@ -24,6 +24,7 @@ public class GraphApiException : Exception {
     /// <summary>
     /// Optional server-provided retry-after delay when throttled.
     /// </summary>
+    /// <remarks>A wait of more than five minutes is not made automatically. The message names it then.</remarks>
     public TimeSpan? RetryAfter { get; }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class GraphApiException : Exception {
         : this(statusCode, message, responseContent, retryAfter, null) { }
 
     internal GraphApiException(HttpStatusCode statusCode, string message, string responseContent, TimeSpan? retryAfter, Exception? innerException)
-        : base(message, innerException) {
+        : base(GraphRetryHelper.DescribeWait(message, retryAfter), innerException) {
         StatusCode = statusCode;
         ResponseContent = responseContent;
         RetryAfter = retryAfter;

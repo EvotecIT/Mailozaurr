@@ -410,6 +410,30 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
             new GraphMailboxExportSource(_credential, Mailbox, (_, _) => Task.CompletedTask),
             options);
 
+    [Fact]
+    public async Task ALongPauseStopsTheExportInsteadOfSkippingMessages() {
+        _graph.ThrottledMimeIds.Add("sent-1");
+        _graph.RetryAfter = TimeSpan.FromDays(30);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        var failure = await Assert.ThrowsAsync<GraphApiException>(() => NewExporter(NewOptions("paused.pst", GraphMailboxExportItemTypes.Mail)).ExportAsync(cancellationToken: timeout.Token));
+
+        Assert.Equal(TimeSpan.FromDays(30), failure.RetryAfter);
+        Assert.Single(_graph.MimeRequests, id => id == "sent-1");
+    }
+
+    [Fact]
+    public async Task AForeignPageLinkIsRefusedBeforeSigningIn() {
+        // Without a kept token, signing in would need a request, which the fake mailbox does not know.
+        Assert.True(_tokenCache.TryRemove(_tokenKey, out _));
+        var source = new GraphMailboxExportSource(new GraphCredential { ClientId = Guid.NewGuid().ToString(), DirectoryId = "tenant", ClientSecret = "secret" }, Mailbox);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            source.GetMessagesAsync("inbox-id", null, null, "https://graph.example.test/v1.0/next", CancellationToken.None));
+
+        Assert.Contains("graph.example.test", failure.Message);
+    }
+
     private static List<(string Folder, EmailDocument Document)> ReadPart(string path) {
         using EmailStoreSession session = EmailStoreSession.Open(path);
         Dictionary<EmailStoreFolderId, EmailStoreFolderInfo> folders = session.Folders.ToDictionary(folder => folder.Id);
@@ -450,6 +474,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
         internal Action<string, int>? OnMimeRequest { get; set; }
         internal bool IncludeHiddenFixture { get; set; }
         internal string InboxDisplayName { get; set; } = "Inbox";
+        internal TimeSpan RetryAfter { get; set; } = TimeSpan.FromSeconds(1);
         internal string? EventsJson { get; set; }
         internal string? TasksJson { get; set; }
 
@@ -579,7 +604,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
             }
             if (ThrottledMimeIds.Remove(id)) {
                 var throttled = new HttpResponseMessage((HttpStatusCode)429) { Content = new StringContent("{\"error\":{\"code\":\"TooManyRequests\"}}") };
-                throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1));
+                throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(RetryAfter);
                 return throttled;
             }
             string padding = OversizedMimeIds.Contains(id) ? new string('x', 8192) : "Body of " + id;
