@@ -31,7 +31,7 @@ public static class MessageFetcher {
     /// <param name="additionalQueries">Additional <see cref="SearchQuery"/> filters.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>Collection of matching messages.</returns>
-    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them or a text filter is empty.</exception>
     public static IAsyncEnumerable<ImapEmailMessage> Fetch(
         ImapClient client,
         string? folder = null,
@@ -65,7 +65,7 @@ public static class MessageFetcher {
     /// <summary>
     /// Fetches messages from an IMAP client using optional filters, optionally simulating deletes.
     /// </summary>
-    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them or a text filter is empty.</exception>
     public static IAsyncEnumerable<ImapEmailMessage> Fetch(
         ImapClient client,
         string? folder,
@@ -81,6 +81,9 @@ public static class MessageFetcher {
         IEnumerable<SearchQuery>? additionalQueries,
         bool dryRun,
         CancellationToken cancellationToken = default) {
+        if (delete) {
+            RefuseEmptyFilters((nameof(subject), subject), (nameof(fromContains), fromContains), (nameof(toContains), toContains));
+        }
         if (all && delete) {
             RefuseIgnoredFilters((nameof(subject), IsGiven(subject)), (nameof(fromContains), IsGiven(fromContains)), (nameof(toContains), IsGiven(toContains)),
                 (nameof(since), since.HasValue), (nameof(before), before.HasValue));
@@ -89,7 +92,7 @@ public static class MessageFetcher {
     }
 
     /// <summary>Fetches the messages of an IMAP folder that match the filters and are inside a range.</summary>
-    /// <remarks>Both ends of a range are included, and null doesn't limit anything. The oldest message has position 0.</remarks>
+    /// <remarks>Both ends of a range are included, and null doesn't limit anything. The first message in the folder has position 0.</remarks>
     internal static async IAsyncEnumerable<ImapEmailMessage> FetchRange(
         ImapClient client,
         string? folder,
@@ -202,6 +205,14 @@ public static class MessageFetcher {
 
     private static bool IsGiven(string? filter) => !string.IsNullOrWhiteSpace(filter);
 
+    private static void RefuseEmptyFilters(params (string Name, string? Value)[] filters) {
+        foreach (var (name, value) in filters) {
+            if (value != null && string.IsNullOrWhiteSpace(value)) {
+                throw new ArgumentException($"The {name} filter is empty and would be ignored, so messages that don't match would be deleted too. Give it a value, or null for no filter.", name);
+            }
+        }
+    }
+
     private static void RefuseIgnoredFilters(params (string Name, bool Given)[] filters) {
         var given = filters.Where(filter => filter.Given).Select(filter => filter.Name).ToList();
         if (given.Count > 0) {
@@ -225,7 +236,7 @@ public static class MessageFetcher {
     /// <param name="hasAttachment">When set, only messages with attachments are returned.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>Collection of matching messages.</returns>
-    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them or a text filter is empty.</exception>
     public static IAsyncEnumerable<Pop3EmailMessage> Fetch(
         Pop3Client client,
         string? subject = null,
@@ -255,7 +266,7 @@ public static class MessageFetcher {
     /// <summary>
     /// Fetches messages from a POP3 client using optional filters, optionally simulating deletes.
     /// </summary>
-    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them.</exception>
+    /// <exception cref="ArgumentException">Messages would be deleted that don't match the filters, because <paramref name="all"/> ignores them or a text filter is empty.</exception>
     public static IAsyncEnumerable<Pop3EmailMessage> Fetch(
         Pop3Client client,
         string? subject,
@@ -269,6 +280,9 @@ public static class MessageFetcher {
         bool hasAttachment,
         bool dryRun,
         CancellationToken cancellationToken = default) {
+        if (delete) {
+            RefuseEmptyFilters((nameof(subject), subject), (nameof(fromContains), fromContains), (nameof(toContains), toContains));
+        }
         if (all && delete) {
             RefuseIgnoredFilters((nameof(subject), IsGiven(subject)), (nameof(fromContains), IsGiven(fromContains)), (nameof(toContains), IsGiven(toContains)),
                 (nameof(priority), priority.HasValue), (nameof(since), since.HasValue), (nameof(before), before.HasValue));

@@ -233,7 +233,6 @@ public static class ImapMoveOperations {
         }
 
         await EnsureFolderAccessAsync(source, FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
-        await EnsureFolderAccessAsync(destination, FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
 
         result.SourceFolder = source.FullName;
         result.TargetFolder = destination.FullName;
@@ -269,18 +268,6 @@ public static class ImapMoveOperations {
 
                     await source.AddFlagsAsync(uid, MessageFlags.Deleted, silent: true, cancellationToken).ConfigureAwait(false);
                     copiedUids.Add(uid);
-                }
-
-                if (!targetUid.HasValue && !string.IsNullOrWhiteSpace(messageId)) {
-                    try {
-                        var lookupMessageId = messageId!;
-                        var matches = await destination.SearchByMessageIdAsync(lookupMessageId, cancellationToken).ConfigureAwait(false);
-                        if (matches.Count > 0) {
-                            targetUid = matches[matches.Count - 1].Id;
-                        }
-                    } catch {
-                        // best-effort
-                    }
                 }
 
                 result.Moved++;
@@ -324,7 +311,28 @@ public static class ImapMoveOperations {
             }
         }
 
+        await FindTargetUidsAsync(destination, result.Results, cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Looks up moved messages. Opening the destination closes the source, so this comes after all changes there.</summary>
+    private static async Task FindTargetUidsAsync(IImapMoveFolder destination, IEnumerable<ImapMoveResultItem> items, CancellationToken cancellationToken) {
+        var unknown = items.Where(item => item.Ok && !item.TargetUid.HasValue && !string.IsNullOrWhiteSpace(item.MessageId)).ToList();
+        if (unknown.Count == 0) {
+            return;
+        }
+
+        try {
+            await EnsureFolderAccessAsync(destination, FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
+            foreach (var item in unknown) {
+                var matches = await destination.SearchByMessageIdAsync(item.MessageId!, cancellationToken).ConfigureAwait(false);
+                if (matches.Count > 0) {
+                    item.TargetUid = matches[matches.Count - 1].Id;
+                }
+            }
+        } catch {
+            // best-effort: the messages are already moved.
+        }
     }
 
     private static async Task EnsureFolderAccessAsync(IImapMoveFolder folder, FolderAccess access, CancellationToken cancellationToken) {

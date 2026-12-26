@@ -302,6 +302,55 @@ public sealed class PowerShellMessageSelectionTests {
     }
 
     [Fact]
+    public async Task ACommandWithoutAFolderUsesTheOpenedOneAndNamesIt() {
+        await using var server = new LoopbackImapMailbox(capabilities: "NAMESPACE UIDPLUS MOVE");
+        foreach (string folder in new[] { "INBOX", "Opened", "Other" }) {
+            var added = folder == "INBOX" ? server[folder] : server.AddFolder(folder);
+            for (int index = 1; index <= 4; index++) added.Add(Mail(folder + index));
+        }
+
+        PowerShellSmtpDeliveryTests.RunWithMailFiles($$"""
+            $client = Connect-IMAP -Server 127.0.0.1 -Port {{server.Port}} -Options None -UserName joe -Password test-only
+            """ + (char)10 + """
+            function Assert-Folder($Expected, [scriptblock] $Command) {
+                $text = (& $Command 4>&1 | Where-Object { $_ -is [Management.Automation.VerboseRecord] }) -join ' '
+                if ($text -notlike "*$Expected*") { throw "$Command said: $text" }
+            }
+            Assert-Folder 'UID 1 in folder INBOX' { Remove-IMAPMessage -Client $client -Uid 1 -Confirm:$false -Verbose }
+            $null = Set-IMAPFolder -Client $client -Path Opened
+            Assert-Folder 'UID 1 in folder Other' { Set-IMAPMessage -Client $client -Uid 1 -Read -Folder Other -Verbose }
+            Assert-Folder 'UID 1 in folder Opened' { Remove-IMAPMessage -Client $client -Uid 1 -Confirm:$false -Verbose }
+            $null = Get-IMAPFolder -Client $client
+            Assert-Folder 'UID 2 in folder Opened' { Set-IMAPMessage -Client $client -Uid 2 -Read -Verbose }
+            Remove-IMAPMessage -Client $client -Uid 4 -Folder Other -Confirm:$false
+            Assert-Folder 'UID 3 in folder Opened' { Move-IMAPMessage -Client $client -Uid 3 -DestinationFolder Other -Verbose }
+            Assert-Folder '"Opened"' { Get-IMAPMessage -Client $client -UidStart 4 -Delete -Confirm:$false -Verbose }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+
+        Assert.Equal(new[] { "INBOX2", "INBOX3", "INBOX4" }, server["INBOX"].Messages.Select(message => message.Subject));
+        Assert.Equal(new[] { "Opened2" }, server["Opened"].Messages.Select(message => message.Subject));
+        Assert.Equal(new[] { "Other1", "Other2", "Other3", "Opened3" }, server["Other"].Messages.Select(message => message.Subject));
+    }
+
+    [Fact]
+    public async Task AnImapMoveKeepsTheSourceOpenAndFindsTheMovedMessage() {
+        await using var server = new LoopbackImapMailbox(capabilities: "NAMESPACE UIDPLUS MOVE");
+        server["INBOX"].Add(Mail("moved", headers: "Message-ID: <moved@example.test>\r\n"));
+        server["INBOX"].Add(Mail("kept"));
+        server.AddFolder("Archive").Add(Mail("archived"));
+        using var client = await server.ConnectAsync();
+
+        var result = await ImapMoveOperations.MoveAsync(client, "INBOX", "Archive", new[] { new MailKit.UniqueId(1) });
+
+        var item = Assert.Single(result.Results);
+        Assert.True(item.Ok, item.Error);
+        Assert.Equal(2, item.TargetUid);
+        Assert.Equal(new[] { "kept" }, server["INBOX"].Messages.Select(message => message.Subject));
+        Assert.Equal(new[] { "archived", "moved" }, server["Archive"].Messages.Select(message => message.Subject));
+    }
+
+    [Fact]
     public async Task FetchRefusesToDeleteWhenAllIgnoresAFilter() {
         await using var imap = new LoopbackImapMailbox();
         imap["INBOX"].Add(Mail("kept"));
@@ -323,6 +372,17 @@ public sealed class PowerShellMessageSelectionTests {
         Assert.Equal("priority", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(pop3Client, priority: MessagePriority.High, all: true, delete: true)).ParamName);
         Assert.Equal("since", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(pop3Client, since: date, all: true, delete: true)).ParamName);
         Assert.Equal("before", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(pop3Client, before: date, all: true, delete: true)).ParamName);
+
+        // An empty filter is ignored too, also without all.
+        foreach (string empty in new[] { "", " " }) {
+            Assert.Equal("subject", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(imapClient, subject: empty, all: true, delete: true)).ParamName);
+            Assert.Equal("subject", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(imapClient, subject: empty, delete: true)).ParamName);
+            Assert.Equal("fromContains", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(imapClient, fromContains: empty, delete: true)).ParamName);
+            Assert.Equal("toContains", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(imapClient, toContains: empty, delete: true)).ParamName);
+            Assert.Equal("subject", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(pop3Client, subject: empty, delete: true)).ParamName);
+            Assert.Equal("fromContains", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(pop3Client, fromContains: empty, delete: true)).ParamName);
+            Assert.Equal("toContains", Assert.Throws<ArgumentException>(() => MessageFetcher.Fetch(pop3Client, toContains: empty, delete: true)).ParamName);
+        }
 
         // The filters that all doesn't ignore still work with it.
         await foreach (var _ in MessageFetcher.Fetch(imapClient, all: true, delete: true, priority: MessagePriority.High)) Assert.Fail("The message has normal priority.");

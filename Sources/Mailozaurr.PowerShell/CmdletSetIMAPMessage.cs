@@ -8,6 +8,14 @@ namespace Mailozaurr.PowerShell;
 /// <summary>
 /// Updates flags on an IMAP message.
 /// </summary>
+/// <example>
+///   <summary>Mark a message as read</summary>
+///   <code>Set-IMAPMessage -Client $client -Uid 10 -Read</code>
+/// </example>
+/// <example>
+///   <summary>Mark a message in a named folder as unread</summary>
+///   <code>Set-IMAPMessage -Client $client -Uid 10 -Unread -Folder 'Archive'</code>
+/// </example>
 [Cmdlet(VerbsCommon.Set, "IMAPMessage", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 public sealed class CmdletSetIMAPMessage : AsyncPSCmdlet {
     /// <summary>Active IMAP connection.</summary>
@@ -19,7 +27,7 @@ public sealed class CmdletSetIMAPMessage : AsyncPSCmdlet {
     [Parameter(Mandatory = true, Position = 1)]
     public uint Uid { get; set; }
 
-    /// <summary>Folder containing the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</summary>
+    /// <summary>Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</summary>
     [Parameter(Position = 2)]
     [NotEmpty]
     public string? Folder { get; set; }
@@ -44,9 +52,9 @@ public sealed class CmdletSetIMAPMessage : AsyncPSCmdlet {
             return;
         }
         var actionText = Read.IsPresent ? "Marking IMAP message as read" : "Marking IMAP message as unread";
-        var dryRun = !ShouldProcess(Uid.ToString(), actionText);
         var conn = Client ?? DefaultSessions.ImapSession;
         if (conn != null && conn.Data != null) {
+            var dryRun = !ShouldProcess($"UID {Uid} in folder {conn.DescribeFolder(Folder)}", actionText);
             var uid = new UniqueId(Uid);
             if (Read) {
                 await MessageFlagSetter.SetFlagsAsync(conn.Data, uid, MessageFlags.Seen, true, dryRun, Folder ?? conn.Folder?.FullName, CancelToken);

@@ -164,6 +164,13 @@ internal sealed class LoopbackImapMailbox : IAsyncDisposable {
                                     Send(stream, ")");
                                     continue;
                                 }
+                                if (command.Contains("HEADER")) {
+                                    string content = Encoding.ASCII.GetString(message.Content);
+                                    string header = content.Substring(0, content.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4);
+                                    string section = Regex.Match(command, "\\[[^\\]]*\\]").Value;
+                                    Send(stream, $"* {messages.IndexOf(message) + 1} FETCH (UID {message.Uid} BODY{section} {{{header.Length}}}\r\n{header})");
+                                    continue;
+                                }
                                 Send(stream, $"* {messages.IndexOf(message) + 1} FETCH (UID {message.Uid} RFC822.SIZE {message.Content.Length} ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL {(message.MessageId.Length == 0 ? "NIL" : $"\"{message.MessageId}\"")}))");
                             }
                             break;
