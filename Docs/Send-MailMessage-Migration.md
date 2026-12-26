@@ -64,7 +64,8 @@ Parameters keep their names, short names and positions: `Send-EmailMessage <to> 
   `Send-MailMessage` sends without encryption in that case. If an internal relay has a certificate that this computer
   doesn't trust, install the certificate of its issuer. `-SecureSocketOptions None` keeps such a connection unencrypted,
   as before.
-- **Result:** the command returns an object with `Status` and `Error`. Add `-Suppress` when the output of a script matters.
+- **Result:** the command returns an object with `Status` and `Error`. `-Suppress` hides it, which keeps the output
+  of a script clean. To check `Status`, leave `-Suppress` out and keep the result: `$result = Send-EmailMessage …`.
 - **Errors:** when the server can't be reached or refuses the message, `Status` is `$false` and a warning says why. With
   `-ErrorAction Stop` the command throws, so `try` and `catch` work as before. A script that checks `$?` or `$Error` has
   to check `Status` instead. Check `Status` too with several servers, a server given as `smtp://…` or `smtps://…`,
