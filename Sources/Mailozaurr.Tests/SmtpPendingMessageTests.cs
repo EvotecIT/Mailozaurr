@@ -20,6 +20,12 @@ public sealed class SmtpPendingMessageTests {
         }
     }
 
+    private sealed class AuthenticatedFailClient : ClientSmtp {
+        public override bool IsAuthenticated => true;
+        public override Task<MailKit.SendResult> SendAsync(MimeKit.FormatOptions options, MailKit.ISendRequest request, System.Threading.CancellationToken cancellationToken = default) =>
+            throw new Exception("fail");
+    }
+
     private sealed class SuccessClient : ClientSmtp {
         public override Task<MailKit.SendResult> SendAsync(MimeKit.FormatOptions options, MailKit.ISendRequest request, System.Threading.CancellationToken cancellationToken = default) {
             var message = request.Message;
@@ -162,6 +168,29 @@ public sealed class SmtpPendingMessageTests {
         Assert.Empty(repo.Saved);
         Assert.StartsWith("fail", result.Error);
         Assert.Contains("not queued", result.Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefusedTokenSignIn_LeavesThePasswordConnectionAsItWas(bool asynchronous) {
+        var repo = new InMemoryPendingRepository();
+        var smtp = new Smtp { PendingMessageRepository = repo, RetryCount = 0 };
+        SetClient(smtp, new AuthenticatedFailClient());
+        smtp.ConfigureAuthentication(new System.Net.NetworkCredential("a@b.com", "password"));
+        smtp.From = "a@b.com";
+        smtp.To = new object[] { "b@c.com" };
+        smtp.Subject = "test";
+        smtp.CreateMessage();
+        var token = new System.Net.NetworkCredential("other@b.com", "access-token");
+
+        var refused = asynchronous ? await smtp.AuthenticateAsync(token, isOAuth: true) : smtp.Authenticate(token, isOAuth: true);
+        var result = await smtp.SendAsync();
+
+        Assert.False(refused.Status);
+        Assert.True(result.Queued);
+        Assert.Equal("a@b.com", repo.Saved[0].UserName);
+        Assert.Equal("password", CredentialProtection.UnprotectWithFallback(repo.Saved[0].Password));
     }
 
     [Fact]

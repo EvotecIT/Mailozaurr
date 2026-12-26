@@ -54,6 +54,12 @@ internal static class MailProfileCredentialContextGuard {
                 : MailProfileSettingsKeys.Mailbox;
         }
 
+        // An app signs in with other secrets, and always with OAuth2, so this changes the sign-in like 'authMode' does.
+        if (MailProfileAppSignIn.IsServerProfile(existing) &&
+            MailProfileAppSignIn.UsesAppOnly(existing) != MailProfileAppSignIn.UsesAppOnly(candidate)) {
+            return MailProfileSettingsKeys.AuthFlow;
+        }
+
         foreach (string key in keys) {
             existing.Settings.TryGetValue(key, out string? existingValue);
             candidate.Settings.TryGetValue(key, out string? candidateValue);

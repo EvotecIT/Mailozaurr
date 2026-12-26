@@ -50,10 +50,18 @@ public sealed class ManagedIdentityProfileTests {
         }
     }
 
-    [Fact]
-    public async Task QueuedMessage_KeepsTheTokenOfAnAppWhoseCertificateCannotBeStored() {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task QueuedMessage_KeepsTheTokenOfAnAppWhoseCertificateCannotBeStored(bool withUnusedAlternatives) {
         string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var application = new GraphCredential { ClientId = "client", DirectoryId = "tenant", CertificateBytes = new byte[] { 1 } };
+        if (withUnusedAlternatives) {
+            // The thumbprint takes precedence, so delivery must not sign in with the file or the secret.
+            application.CertificateThumbprint = "00";
+            application.CertificatePath = "other.pfx";
+            application.ClientSecret = "secret";
+        }
         try {
             var repository = new FilePendingMessageRepository(new PendingMessageRepositoryOptions { DirectoryPath = directory });
             var queued = await new GraphMailSendHandler(new ApplicationSessions(application), pendingMessageRepository: repository).SendAsync(GraphProfile(), new SendMessageRequest {

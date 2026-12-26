@@ -42,6 +42,10 @@ Connect-EmailGraph -ManagedIdentity
 Get-EmailGraphMessage -UserPrincipalName 'invoices@contoso.com' -Limit 10
 ```
 
+In .NET, set `GraphCredential.UseManagedIdentity` and pass the credential to the methods of `MicrosoftGraphUtils`. When you
+get the token yourself with `ConnectO365GraphAsync`, set `resource` to `https://graph.microsoft.com`; its default is another
+API and is refused for a managed identity. `GraphAuthenticationClient` signs in app registrations only.
+
 Add `-ClientId` with the client ID of a user-assigned identity. Azure can take up to a day to apply a changed permission,
 because it caches the tokens of managed identities. On an Azure Arc-enabled server, run the script as an administrator or
 a member of `Hybrid agent extension applications` on Windows, or of the `himds` group on Linux.
@@ -87,9 +91,7 @@ $imap = Connect-IMAP -Server 'outlook.office365.com' -OAuth2 -Credential $creden
 hour. Call `Connect-OAuthO365` again before each connection in a long-running script; it returns the same token until
 shortly before that expires.
 
-In .NET, `OAuthHelpers.AcquireO365AppOnlyTokenAsync` does the same. For a managed identity, set
-`GraphCredential.UseManagedIdentity` and pass the credential to the methods of `MicrosoftGraphUtils`.
-`GraphAuthenticationClient` signs in app registrations only.
+In .NET, `OAuthHelpers.AcquireO365AppOnlyTokenAsync` does the same.
 
 ### Profiles
 
@@ -102,8 +104,9 @@ Set `authFlow` once and the profile gets a new token whenever it needs one, in P
 
 See [Configuration and Usage](Configuration-and-Usage.md#microsoft-365-profiles-without-a-user) for the commands.
 
-An existing SMTP, IMAP or POP3 profile can't change its sign-in, client ID or tenant ID. To move from a password to app
-sign-in, create a new profile and delete the old one.
+An SMTP, IMAP or POP3 profile that has stored secrets can't change `authMode`, `clientId`, `tenantId`, or switch
+`authFlow` to or from `appOnly`. To move from a password to app sign-in, create a new profile, or remove the stored
+secrets first.
 
 Failed SMTP messages can't be queued when the connection uses an access token, because the SMTP queue signs in with a
 password. Graph profiles can queue messages.

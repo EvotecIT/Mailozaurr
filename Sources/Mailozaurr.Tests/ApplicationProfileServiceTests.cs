@@ -327,6 +327,30 @@ public sealed class ApplicationProfileServiceTests {
     }
 
     [Fact]
+    public async Task SaveAsync_SwitchesAServerProfileToAppSignInOnlyWithoutStoredSecrets() {
+        var profileStore = new InMemoryMailProfileStore();
+        var secretStore = new InMemoryMailSecretStore();
+        var service = new MailProfileService(profileStore, secretStore);
+        MailProfile Profile(string? flow) {
+            var settings = CreateValidSettings(MailProfileKind.Smtp);
+            settings[MailProfileSettingsKeys.ClientId] = "client";
+            settings[MailProfileSettingsKeys.TenantId] = "tenant";
+            if (flow != null) settings[MailProfileSettingsKeys.AuthFlow] = flow;
+            return new MailProfile { Id = "smtp", DisplayName = "SMTP", Kind = MailProfileKind.Smtp, Settings = settings };
+        }
+        await service.SaveAsync(Profile(null));
+        await secretStore.SetSecretAsync("smtp", MailSecretNames.Password, "password");
+
+        OperationResult refused = await service.SaveAsync(Profile(MailProfileAuthFlowNames.AppOnly));
+        await secretStore.RemoveSecretAsync("smtp", MailSecretNames.Password);
+        OperationResult saved = await service.SaveAsync(Profile(MailProfileAuthFlowNames.AppOnly));
+
+        Assert.Equal("profile_credential_context_change_not_allowed", refused.Code);
+        Assert.Contains("authFlow", refused.Message);
+        Assert.True(saved.Succeeded, saved.Message);
+    }
+
+    [Fact]
     public async Task SaveAsyncRejectsSecondarySmtpEndpointChangeWithoutRedirectingSecrets() {
         var store = new InMemoryMailProfileStore();
         var secrets = new BasicSecretStore();

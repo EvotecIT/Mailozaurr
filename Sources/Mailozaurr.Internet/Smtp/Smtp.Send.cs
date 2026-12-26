@@ -128,10 +128,10 @@ public partial class Smtp {
     }
 
     private string GetConnectionPoolIdentity() {
-        return GetPoolUserIdentity(Credential) + "|" + GetPoolTransportPolicy();
+        return GetPoolUserIdentity(Credential, credentialAuthMode) + "|" + GetPoolTransportPolicy();
     }
 
-    private string GetPoolUserIdentity(System.Net.NetworkCredential? credential) {
+    private string GetPoolUserIdentity(System.Net.NetworkCredential? credential, ProtocolAuthMode mode) {
         var userName = credential?.UserName;
         var domain = credential?.Domain ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(domain)) {
@@ -143,7 +143,7 @@ public partial class Smtp {
             userName = $"{ConnectionPoolIdentity}|{userName}";
         }
         return credential == null ? "unauthenticated:" + userName :
-            $"authenticated:{userName}|{credentialAuthMode}|{GetCredentialFingerprint(credential)}";
+            $"authenticated:{userName}|{mode}|{GetCredentialFingerprint(credential)}";
     }
 
     private string GetPoolTransportPolicy() {

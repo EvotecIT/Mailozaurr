@@ -815,7 +815,7 @@ public partial class Smtp {
 
         try {
             var credential = new NetworkCredential(normalizedUserName, secret ?? string.Empty);
-            if (!ReuseAuthentication(credential)) {
+            if (!ReuseAuthentication(credential, authMode)) {
                 await ProtocolAuth.AuthenticateSmtpAsync(Client, normalizedUserName, secret ?? string.Empty, authMode, cancellationToken).ConfigureAwait(false);
                 Credential = credential;
                 RecordAuthenticationIdentity();
@@ -847,7 +847,7 @@ public partial class Smtp {
     /// <param name="isOAuth"></param>
     /// <returns></returns>
     public SmtpResult Authenticate(ICredentials Credentials, bool isOAuth = false) {
-        credentialAuthMode = isOAuth ? ProtocolAuthMode.OAuth2 : ProtocolAuthMode.Basic;
+        var mode = isOAuth ? ProtocolAuthMode.OAuth2 : ProtocolAuthMode.Basic;
         if (DryRun) {
             LogVerbose("Send-EmailMessage - DryRun enabled, skipping authentication.");
             return new SmtpResult(true, EmailAction.Authenticate, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, "Authentication skipped (WhatIf)");
@@ -866,19 +866,19 @@ public partial class Smtp {
             if (isOAuth && Credentials is not NetworkCredential) {
                 throw new ArgumentException("OAuth2 authentication requires a NetworkCredential containing a user name and token.", nameof(Credentials));
             }
-            if (ReuseAuthentication(Credentials as NetworkCredential)) {
+            if (ReuseAuthentication(Credentials as NetworkCredential, mode)) {
                 return new SmtpResult(true, EmailAction.Authenticate, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, Logging);
             }
             if (isOAuth) {
                 var oauthCredential = Credentials as NetworkCredential;
                 if (oauthCredential != null) {
-                    Credential = oauthCredential;
+                    UseCredential(oauthCredential, mode);
                     var (userName, token) = Helpers.ConvertFromOAuth2Credential(oauthCredential);
                     ProtocolAuth.AuthenticateOAuth2(Client, "SMTP", userName, token);
                 }
                 LogVerbose($"Send-EmailMessage - Authenticated using oAuth");
             } else {
-                Credential = Credentials as NetworkCredential;
+                UseCredential(Credentials as NetworkCredential, mode);
                 Client.Authenticate(Credentials);
             }
             RecordAuthenticationIdentity();
@@ -913,7 +913,7 @@ public partial class Smtp {
         ICredentials Credentials,
         bool isOAuth,
         CancellationToken cancellationToken) {
-        credentialAuthMode = isOAuth ? ProtocolAuthMode.OAuth2 : ProtocolAuthMode.Basic;
+        var mode = isOAuth ? ProtocolAuthMode.OAuth2 : ProtocolAuthMode.Basic;
         cancellationToken.ThrowIfCancellationRequested();
         if (DryRun) {
             LogVerbose("Send-EmailMessage - DryRun enabled, skipping authentication.");
@@ -923,19 +923,19 @@ public partial class Smtp {
             if (isOAuth && Credentials is not NetworkCredential) {
                 throw new ArgumentException("OAuth2 authentication requires a NetworkCredential containing a user name and token.", nameof(Credentials));
             }
-            if (ReuseAuthentication(Credentials as NetworkCredential)) {
+            if (ReuseAuthentication(Credentials as NetworkCredential, mode)) {
                 return new SmtpResult(true, EmailAction.Authenticate, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, Logging);
             }
             if (isOAuth) {
                 var networkCredential = Credentials as NetworkCredential;
                 if (networkCredential != null) {
-                    Credential = networkCredential;
+                    UseCredential(networkCredential, mode);
                     var (userName, token) = Helpers.ConvertFromOAuth2Credential(networkCredential);
                     await ProtocolAuth.AuthenticateOAuth2Async(Client, "SMTP", userName, token, cancellationToken).ConfigureAwait(false);
                 }
                 LogVerbose($"Send-EmailMessage - Authenticated using oAuth");
             } else {
-                Credential = Credentials as NetworkCredential;
+                UseCredential(Credentials as NetworkCredential, mode);
                 await Client.AuthenticateAsync(Credentials, cancellationToken);
             }
             RecordAuthenticationIdentity();
@@ -1015,13 +1015,12 @@ public partial class Smtp {
     /// <param name="mechanism">Authentication mechanism to use.</param>
     /// <returns>An <see cref="SmtpResult"/> representing the outcome.</returns>
     public SmtpResult Authenticate(string username, string password, bool isSecureString, AuthenticationMechanism mechanism = AuthenticationMechanism.Auto) {
-        credentialAuthMode = ProtocolAuthMode.Basic;
         if (DryRun) {
             LogVerbose("Send-EmailMessage - DryRun enabled, skipping authentication.");
             return new SmtpResult(true, EmailAction.Authenticate, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, "Authentication skipped (WhatIf)");
         }
         password = ConvertSecureStringToPlainString(password, isSecureString);
-        Credential = new NetworkCredential(username, password);
+        var credential = new NetworkCredential(username, password);
         try {
             if (!SmtpValidation.TryValidateCredentials(username, password, out var validationError)) {
                 string message = validationError ?? "Invalid SMTP credentials.";
@@ -1031,9 +1030,10 @@ public partial class Smtp {
                 }
                 return new SmtpResult(false, EmailAction.Authenticate, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, "", message);
             }
-            if (ReuseAuthentication(Credential)) {
+            if (ReuseAuthentication(credential, ProtocolAuthMode.Basic)) {
                 return new SmtpResult(true, EmailAction.Authenticate, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, Logging);
             }
+            UseCredential(credential, ProtocolAuthMode.Basic);
             switch (mechanism) {
                 case AuthenticationMechanism.CramMd5:
                     Client.Authenticate(new SaslMechanismCramMd5(username, password));

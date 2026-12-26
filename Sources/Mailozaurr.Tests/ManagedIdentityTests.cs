@@ -93,6 +93,13 @@ public sealed class ManagedIdentityTests {
     }
 
     [Fact]
+    public async Task DefaultResourceOfAnotherApi_IsRefusedBeforeAnyRequest() {
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => MicrosoftGraphUtils.ConnectO365GraphAsync(UserAssigned(), string.Empty));
+
+        Assert.Contains("https://graph.microsoft.com", error.Message);
+    }
+
+    [Fact]
     public async Task ShorterCallerTimeout_EndsTheRequest() {
         using var environment = new IdentityEnvironment();
         using var transport = new SilentTransport();

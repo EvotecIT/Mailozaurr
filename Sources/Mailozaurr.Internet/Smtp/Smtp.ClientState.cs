@@ -26,7 +26,12 @@ public partial class Smtp {
     public void ConfigureAuthentication(NetworkCredential credential, ProtocolAuthMode mode = ProtocolAuthMode.Basic) {
         if (credential == null) throw new ArgumentNullException(nameof(credential));
         if (mode != ProtocolAuthMode.Basic && mode != ProtocolAuthMode.OAuth2) throw new ArgumentOutOfRangeException(nameof(mode));
-        Credential = new NetworkCredential(credential.UserName, credential.Password, credential.Domain);
+        UseCredential(new NetworkCredential(credential.UserName, credential.Password, credential.Domain), mode);
+    }
+
+    // The queue needs to know whether the credential is a password, so both always change together.
+    private void UseCredential(NetworkCredential? credential, ProtocolAuthMode mode) {
+        Credential = credential;
         credentialAuthMode = mode;
     }
 
@@ -50,20 +55,20 @@ public partial class Smtp {
         }
     }
 
-    private bool ReuseAuthentication(NetworkCredential? credential) {
+    private bool ReuseAuthentication(NetworkCredential? credential, ProtocolAuthMode mode) {
         if (credential != null && !SmtpValidation.TryValidateCredentials(credential.UserName, credential.Password, out var error))
             throw new InvalidOperationException(error);
         if (!Client.IsAuthenticated) return false;
-        if (credential == null || !string.Equals(_poolIdentity, GetPoolUserIdentity(credential) + "|" + connectedPoolPolicy, StringComparison.Ordinal)) {
+        if (credential == null || !string.Equals(_poolIdentity, GetPoolUserIdentity(credential, mode) + "|" + connectedPoolPolicy, StringComparison.Ordinal)) {
             throw new InvalidOperationException("The SMTP connection is already authenticated for a different or unknown identity.");
         }
-        Credential = credential;
+        UseCredential(credential, mode);
         return true;
     }
 
     private void RecordAuthenticationIdentity() {
         reusableAuthentication = Credential != null;
-        if (reusableAuthentication) _poolIdentity = GetPoolUserIdentity(Credential) + "|" + connectedPoolPolicy;
+        if (reusableAuthentication) _poolIdentity = GetPoolUserIdentity(Credential, credentialAuthMode) + "|" + connectedPoolPolicy;
     }
 
     private void ReturnConnectionToPool(string server, int port, string identity) {
