@@ -171,6 +171,7 @@ public sealed class PowerShellDefaultSessionTests {
                 $arguments = @{}
                 foreach ($parameter in $set.Parameters | Where-Object IsMandatory) { $arguments[$parameter.Name] = Get-Sample $parameter.ParameterType }
                 if ($set.Name -eq 'Filter') { $arguments['Role'] = 'Owner' }
+                if ($command.Name -eq 'Set-GraphMessage') { $arguments['Read'] = $true }
                 foreach ($simulate in $false, $true) {
                     if ($simulate) { if (-not $command.Parameters.ContainsKey('WhatIf')) { continue }; $arguments['WhatIf'] = $true }
                     $failure = $null

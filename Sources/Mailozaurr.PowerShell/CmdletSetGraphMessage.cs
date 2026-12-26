@@ -7,7 +7,16 @@ using System.Threading.Tasks;
 namespace Mailozaurr.PowerShell;
 
 /// <summary>
-/// Updates properties of an existing Microsoft Graph message.
+/// <para type="synopsis">Marks a Microsoft Graph message as read or unread.</para>
+/// <para type="description">The <c>Set-GraphMessage</c> cmdlet changes the read state of one message. Give <c>-Read</c> to mark it as read or <c>-Read:$false</c> to mark it as unread.</para>
+/// <example>
+///   <summary>Mark a message as read</summary>
+///   <code>Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read</code>
+/// </example>
+/// <example>
+///   <summary>Mark a message as unread</summary>
+///   <code>Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read:$false</code>
+/// </example>
 /// </summary>
 [Cmdlet(VerbsCommon.Set, "GraphMessage", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 public class CmdletSetGraphMessage : AsyncPSCmdlet {
@@ -26,7 +35,7 @@ public class CmdletSetGraphMessage : AsyncPSCmdlet {
     public string? MessageId { get; set; }
 
     /// <summary>
-    /// Marks the message as read when set.
+    /// Marks the message as read. Use -Read:$false to mark it as unread. Without this parameter the command stops with an error and changes nothing.
     /// </summary>
     [Parameter]
     public SwitchParameter Read { get; set; }
@@ -74,6 +83,13 @@ public class CmdletSetGraphMessage : AsyncPSCmdlet {
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override Task ProcessRecordAsync() {
+        if (!MyInvocation.BoundParameters.ContainsKey(nameof(Read))) {
+            ThrowTerminatingError(new ErrorRecord(
+                new PSArgumentException("Nothing to change. Use -Read to mark the message as read or -Read:$false to mark it as unread."),
+                "NothingToChange",
+                ErrorCategory.InvalidArgument,
+                MessageId));
+        }
         switch (ParameterSetName) {
             case "Graph":
                 var conn = DefaultSessions.RequireGraph(this, Connection);
