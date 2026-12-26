@@ -22,6 +22,8 @@ internal sealed class LoopbackSmtpServer : IAsyncDisposable {
     /// <summary>Submitted content as received, with CRLF line endings and dot stuffing removed.</summary>
     internal ConcurrentQueue<byte[]> Messages { get; } = new();
     internal int ContentCode { get; set; }
+    /// <summary>Credentials received from clients as <c>user:password</c>.</summary>
+    internal ConcurrentQueue<string> Credentials { get; } = new();
     internal ConcurrentQueue<string> MailFromCommands { get; } = new();
     internal ConcurrentQueue<string> RecipientCommands { get; } = new();
     private readonly TaskCompletionSource<bool> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -106,10 +108,13 @@ internal sealed class LoopbackSmtpServer : IAsyncDisposable {
                         case "AUTH":
                             if (!authenticationCode.HasValue || !line.StartsWith("AUTH PLAIN", StringComparison.OrdinalIgnoreCase))
                                 throw new InvalidOperationException("Expected advertised AUTH PLAIN mechanism.");
-                            if (line.Split(' ').Length == 2) {
+                            var response = line.Split(' ').ElementAtOrDefault(2);
+                            if (response == null) {
                                 await writer.WriteLineAsync("334 ");
-                                if (await reader.ReadLineAsync() == null) return;
+                                response = await reader.ReadLineAsync();
+                                if (response == null) return;
                             }
+                            Credentials.Enqueue(Encoding.UTF8.GetString(Convert.FromBase64String(response)).TrimStart('\0').Replace('\0', ':'));
                             Interlocked.Increment(ref authentications);
                             authenticated = authenticationCode == 235;
                             await writer.WriteLineAsync($"{authenticationCode} authentication response");

@@ -190,7 +190,7 @@ public sealed class SmtpPendingMessageTests {
         Assert.False(refused.Status);
         Assert.True(result.Queued);
         Assert.Equal("a@b.com", repo.Saved[0].UserName);
-        Assert.Equal("password", CredentialProtection.UnprotectWithFallback(repo.Saved[0].Password));
+        Assert.Equal("password", repo.Saved[0].UnprotectPassword());
     }
 
     [Fact]
@@ -212,9 +212,8 @@ public sealed class SmtpPendingMessageTests {
 
         var record = Assert.Single(repo.Saved);
         Assert.NotEqual("secret", record.Password);
-        var bytes = Convert.FromBase64String(record.Password!);
-        var decrypted = ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser);
-        Assert.Equal("secret", Encoding.UTF8.GetString(decrypted));
+        Assert.DoesNotContain("secret", Encoding.UTF8.GetString(Convert.FromBase64String(record.Password!.Substring("bound:".Length))));
+        Assert.Equal("secret", record.UnprotectPassword());
     }
 
     [Fact]

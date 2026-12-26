@@ -6,7 +6,6 @@ namespace Mailozaurr;
 public sealed partial class GraphApiClient {
     private const int CredentialReadAttempts = 3;
     private static readonly TimeSpan CredentialReadMaxBackoff = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan CredentialReadMaxRetryAfter = TimeSpan.FromMinutes(5);
 
     /// <summary>Reads the certificates and client secrets registered on an application.</summary>
     /// <remarks>
@@ -33,15 +32,15 @@ public sealed partial class GraphApiClient {
             using (response) {
                 string body = await ReadBodyAsync(response, cancellationToken).ConfigureAwait(false);
                 int status = (int)response.StatusCode;
-                TimeSpan? retryAfter = TryGetRetryAfter(response);
+                TimeSpan? retryAfter = GraphRetryHelper.ReadRetryAfter(response);
                 if ((status == 429 || status >= 500) && attempt < CredentialReadAttempts &&
-                    (retryAfter == null || retryAfter.Value <= CredentialReadMaxRetryAfter)) {
+                    !GraphRetryHelper.AsksToWaitTooLong(retryAfter)) {
                     await Task.Delay(ReadRetryDelay(attempt, retryAfter), cancellationToken).ConfigureAwait(false);
                     continue;
                 }
                 await ThrowIfAuthErrorAsync(response, cancellationToken).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode) {
-                    throw new GraphApiException(response.StatusCode, $"Graph application read failed ({status}).", body, TryGetRetryAfter(response));
+                    throw new GraphApiException(response.StatusCode, $"Graph application read failed ({status}).", body, retryAfter);
                 }
                 return ParseApplicationCredentials(body);
             }
@@ -154,7 +153,7 @@ public sealed partial class GraphApiClient {
         // an addPassword secret or an addKey key ID is returned only in this response.
         string body = await ReadBodyAsync(response, CancellationToken.None).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) {
-            throw new GraphApiException(response.StatusCode, $"Graph {action} failed ({(int)response.StatusCode}).", body, TryGetRetryAfter(response));
+            throw new GraphApiException(response.StatusCode, $"Graph {action} failed ({(int)response.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(response));
         }
         return body;
     }

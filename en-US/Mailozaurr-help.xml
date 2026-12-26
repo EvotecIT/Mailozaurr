@@ -54,7 +54,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the permission could be added twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -66,7 +66,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -163,7 +163,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the permission could be added twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -175,7 +175,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -272,7 +272,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the permission could be added twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -284,7 +284,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -405,7 +405,7 @@
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the permission could be added twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -417,7 +417,7 @@
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -563,7 +563,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. When an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -575,7 +575,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -756,7 +756,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. When an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -768,7 +768,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -961,7 +961,7 @@
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. When an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -973,7 +973,7 @@
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -1747,7 +1747,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -1771,7 +1771,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -1852,7 +1852,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -1876,7 +1876,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -1969,7 +1969,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -1993,7 +1993,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2098,7 +2098,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2122,7 +2122,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2227,7 +2227,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2251,7 +2251,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2344,7 +2344,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2368,7 +2368,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2461,7 +2461,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2485,7 +2485,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2602,7 +2602,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2626,7 +2626,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2731,7 +2731,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2755,7 +2755,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2860,7 +2860,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2884,7 +2884,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -2989,7 +2989,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3013,7 +3013,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3118,7 +3118,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3142,7 +3142,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3259,7 +3259,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3283,7 +3283,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3400,7 +3400,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3424,7 +3424,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3541,7 +3541,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3565,7 +3565,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3694,7 +3694,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of connection retry attempts.</maml:para>
+            <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -3718,7 +3718,7 @@ or server settings.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay in milliseconds between retries.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -4027,7 +4027,7 @@ or server settings.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of connection retry attempts.</maml:para>
+          <maml:para>Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -4051,7 +4051,7 @@ or server settings.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay in milliseconds between retries.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -12270,7 +12270,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts when requests fail.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -12282,7 +12282,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -12345,7 +12345,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts when requests fail.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -12357,7 +12357,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -12432,7 +12432,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts when requests fail.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -12444,7 +12444,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -12543,7 +12543,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>When present, retrieves all messages ignoring limit.</maml:para>
+            <maml:para>Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -12579,7 +12579,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>Deletes messages after retrieval when set.</maml:para>
+            <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -12680,7 +12680,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: when an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -12692,7 +12692,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -12789,7 +12789,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>When present, retrieves all messages ignoring limit.</maml:para>
+            <maml:para>Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -12813,7 +12813,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>Deletes messages after retrieval when set.</maml:para>
+            <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -12926,7 +12926,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: when an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -12938,7 +12938,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -13035,7 +13035,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>When present, retrieves all messages ignoring limit.</maml:para>
+          <maml:para>Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -13071,7 +13071,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Delete</maml:name>
         <maml:description>
-          <maml:para>Deletes messages after retrieval when set.</maml:para>
+          <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -13184,7 +13184,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: when an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -13196,7 +13196,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -13374,7 +13374,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -13386,7 +13386,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -13473,7 +13473,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -13485,7 +13485,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -13584,7 +13584,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -13596,7 +13596,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -14357,7 +14357,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts after a temporary failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14369,7 +14369,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14420,7 +14420,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts after a temporary failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -14432,7 +14432,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -14566,7 +14566,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on transient errors.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14578,7 +14578,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14665,7 +14665,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on transient errors.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -14677,7 +14677,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -14786,7 +14786,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14798,7 +14798,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14861,7 +14861,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14873,7 +14873,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -14948,7 +14948,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -14960,7 +14960,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -15064,7 +15064,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient failures.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15076,7 +15076,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15127,7 +15127,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient failures.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15139,7 +15139,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15202,7 +15202,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retries on transient failures.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -15214,7 +15214,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -15320,7 +15320,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15332,7 +15332,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15383,7 +15383,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -15395,7 +15395,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -15667,7 +15667,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, retrieves all messages ignoring other filters.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15703,7 +15703,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15785,7 +15785,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
           <maml:name>SequenceEnd</maml:name>
           <maml:description>
-            <maml:para>Specifies the ending sequence number of messages to retrieve. If not provided, only SequenceStart is fetched.</maml:para>
+            <maml:para>Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15797,7 +15797,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>SequenceStart</maml:name>
           <maml:description>
-            <maml:para>Specifies the starting sequence number of messages to retrieve.</maml:para>
+            <maml:para>Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15870,7 +15870,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, retrieves all messages ignoring other filters.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15906,7 +15906,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -16024,7 +16024,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
           <maml:name>UidEnd</maml:name>
           <maml:description>
-            <maml:para>Specifies the ending UID of messages to retrieve. If not provided, only UidStart is fetched.</maml:para>
+            <maml:para>Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
           <dev:type>
@@ -16036,7 +16036,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>UidStart</maml:name>
           <maml:description>
-            <maml:para>Specifies the starting UID of messages to retrieve.</maml:para>
+            <maml:para>Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
           <dev:type>
@@ -16073,7 +16073,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>If set, retrieves all messages ignoring other filters.</maml:para>
+          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -16109,7 +16109,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Delete</maml:name>
         <maml:description>
-          <maml:para>If set, deletes the retrieved messages.</maml:para>
+          <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -16191,7 +16191,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
         <maml:name>SequenceEnd</maml:name>
         <maml:description>
-          <maml:para>Specifies the ending sequence number of messages to retrieve. If not provided, only SequenceStart is fetched.</maml:para>
+          <maml:para>Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -16203,7 +16203,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>SequenceStart</maml:name>
         <maml:description>
-          <maml:para>Specifies the starting sequence number of messages to retrieve.</maml:para>
+          <maml:para>Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -16251,7 +16251,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
         <maml:name>UidEnd</maml:name>
         <maml:description>
-          <maml:para>Specifies the ending UID of messages to retrieve. If not provided, only UidStart is fetched.</maml:para>
+          <maml:para>Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
         <dev:type>
@@ -16263,7 +16263,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>UidStart</maml:name>
         <maml:description>
-          <maml:para>Specifies the starting UID of messages to retrieve.</maml:para>
+          <maml:para>Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
         <dev:type>
@@ -19051,7 +19051,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, retrieves all messages from the POP3 mailbox.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -19087,7 +19087,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Count</maml:name>
           <maml:description>
-            <maml:para>Specifies the number of messages to retrieve starting from Index. Default is 1.</maml:para>
+            <maml:para>Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -19099,7 +19099,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -19135,7 +19135,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>Index</maml:name>
           <maml:description>
-            <maml:para>Specifies the index of the first message to retrieve. Default is 0 (the first message).</maml:para>
+            <maml:para>Index of the first message. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -19225,7 +19225,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>If set, retrieves all messages from the POP3 mailbox.</maml:para>
+          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -19261,7 +19261,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Count</maml:name>
         <maml:description>
-          <maml:para>Specifies the number of messages to retrieve starting from Index. Default is 1.</maml:para>
+          <maml:para>Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -19273,7 +19273,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Delete</maml:name>
         <maml:description>
-          <maml:para>If set, deletes the retrieved messages.</maml:para>
+          <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -19309,7 +19309,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>Index</maml:name>
         <maml:description>
-          <maml:para>Specifies the index of the first message to retrieve. Default is 0 (the first message).</maml:para>
+          <maml:para>Index of the first message. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -20498,7 +20498,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient errors.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the folder may have been moved already. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -20510,7 +20510,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -20619,7 +20619,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient errors.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the folder may have been moved already. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -20631,7 +20631,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -20764,7 +20764,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retries on transient errors.</maml:para>
+          <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the folder may have been moved already. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -20776,7 +20776,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -20926,7 +20926,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts when moving fails.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the message could exist twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -20938,7 +20938,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -21047,7 +21047,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts when moving fails.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the message could exist twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -21059,7 +21059,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -21180,7 +21180,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts when moving fails.</maml:para>
+          <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the message could exist twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -21192,7 +21192,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -22054,7 +22054,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the event could exist twice and attendees be invited twice. Check the mailbox then.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -22066,7 +22066,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -22151,7 +22151,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the event could exist twice and attendees be invited twice. Check the mailbox then.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -22163,7 +22163,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -22260,7 +22260,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the event could exist twice and attendees be invited twice. Check the mailbox then.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -22272,7 +22272,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -22629,7 +22629,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the rule could exist twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -22641,7 +22641,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -22870,7 +22870,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the rule could exist twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -22882,7 +22882,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -23123,7 +23123,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the rule could exist twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -23135,7 +23135,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -26057,7 +26057,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26069,7 +26069,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26154,7 +26154,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -26166,7 +26166,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -26293,7 +26293,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient errors.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because a second deletion could remove the folder from Deleted Items too. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26305,7 +26305,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26414,7 +26414,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient errors.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because a second deletion could remove the folder from Deleted Items too. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26426,7 +26426,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26547,7 +26547,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retries on transient errors.</maml:para>
+          <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because a second deletion could remove the folder from Deleted Items too. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -26559,7 +26559,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -26654,7 +26654,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26666,7 +26666,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26751,7 +26751,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26763,7 +26763,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26860,7 +26860,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -26872,7 +26872,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -27006,7 +27006,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27018,7 +27018,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27115,7 +27115,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27127,7 +27127,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27212,7 +27212,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27224,7 +27224,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27339,7 +27339,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27351,7 +27351,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27484,7 +27484,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -27496,7 +27496,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -27648,7 +27648,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27660,7 +27660,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27757,7 +27757,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27769,7 +27769,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -27878,7 +27878,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -27890,7 +27890,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -29012,7 +29012,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient errors.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -29024,7 +29024,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -29133,7 +29133,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retries on transient errors.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -29145,7 +29145,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -29266,7 +29266,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retries on transient errors.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -29278,7 +29278,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -41921,7 +41921,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts after a temporary failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -41933,7 +41933,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42100,7 +42100,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts after a temporary failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -42112,7 +42112,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -42288,7 +42288,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because attendees could be notified twice. Check the mailbox then.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42300,7 +42300,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42397,7 +42397,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because attendees could be notified twice. Check the mailbox then.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -42409,7 +42409,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -42518,7 +42518,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts when a request fails.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42530,7 +42530,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42651,7 +42651,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts when a request fails.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -42663,7 +42663,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retry attempts in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -42839,7 +42839,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42851,7 +42851,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42960,7 +42960,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
-            <maml:para>Number of retry attempts on failure.</maml:para>
+            <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -42972,7 +42972,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryDelayMilliseconds</maml:name>
           <maml:description>
-            <maml:para>Delay between retries in milliseconds.</maml:para>
+            <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -43093,7 +43093,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
-          <maml:para>Number of retry attempts on failure.</maml:para>
+          <maml:para>Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -43105,7 +43105,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryDelayMilliseconds</maml:name>
         <maml:description>
-          <maml:para>Delay between retries in milliseconds.</maml:para>
+          <maml:para>Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>

@@ -32,19 +32,19 @@ public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {
     public PopConnectionInfo? Client { get; set; }
 
     /// <summary>
-    /// <para type="description">Specifies the index of the first message to retrieve. Default is 0 (the first message).</para>
+    /// <para type="description">Index of the first message. It is currently ignored with a warning, and refused with -Delete.</para>
     /// </summary>
     [Parameter(Position = 1)]
     public int Index { get; set; }
 
     /// <summary>
-    /// <para type="description">Specifies the number of messages to retrieve starting from <c>Index</c>. Default is 1.</para>
+    /// <para type="description">Number of messages starting from <c>Index</c>. It is currently ignored with a warning, and refused with -Delete.</para>
     /// </summary>
     [Parameter(Position = 2)]
     public int Count { get; set; } = 1;
 
     /// <summary>
-    /// <para type="description">If set, retrieves all messages from the POP3 mailbox.</para>
+    /// <para type="description">If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</para>
     /// </summary>
     [Parameter()]
     public SwitchParameter All { get; set; }
@@ -92,7 +92,7 @@ public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {
     public SwitchParameter HasAttachment { get; set; }
 
     /// <summary>
-    /// <para type="description">If set, deletes the retrieved messages.</para>
+    /// <para type="description">If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</para>
     /// </summary>
     [Parameter]
     public SwitchParameter Delete { get; set; }
@@ -101,6 +101,11 @@ public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {
     /// Retrieves one or more messages from the POP3 mailbox.
     /// </summary>
     protected override async Task ProcessRecordAsync() {
+        MessageSelectionGuard.Check(this, All.IsPresent, Delete.IsPresent,
+            ignoredWithAll: new[] { nameof(Subject), nameof(FromContains), nameof(ToContains), nameof(Priority), nameof(Since), nameof(Before) },
+            otherFilters: Array.Empty<string>(),
+            unused: new[] { nameof(Index), nameof(Count) },
+            alternative: "Use Remove-POP3Message -Index to delete chosen messages.");
         var conn = Client ?? DefaultSessions.Pop3Session;
         if (conn != null && conn.Data != null) {
             if (!conn.IsConnected) {

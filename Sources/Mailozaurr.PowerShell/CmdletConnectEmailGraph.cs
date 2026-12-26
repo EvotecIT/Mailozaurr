@@ -225,13 +225,13 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
     public MicrosoftCloud Cloud { get; set; } = MicrosoftCloud.Global;
 
     /// <summary>
-    /// <para type="description">Number of connection retry attempts.</para>
+    /// <para type="description">Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay in milliseconds between retries.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;

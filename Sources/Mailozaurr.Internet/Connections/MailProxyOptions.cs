@@ -27,7 +27,7 @@ public sealed class MailProxyOptions {
     private const string HostKey = "ProxyHost";
     private const string PortKey = "ProxyPort";
     private const string UserNameKey = "ProxyUserName";
-    private const string PasswordKey = "ProxyPassword";
+    internal const string PasswordKey = "ProxyPassword";
 
     private static readonly byte[] IdentityKey = CreateIdentityKey();
     private static readonly ConditionalWeakTable<IProxyClient, string> ClientIdentities = new();
@@ -188,8 +188,9 @@ public sealed class MailProxyOptions {
         return $"{Type}|{Host.ToUpperInvariant()}|{Port}|{HashCredential(_userName, _password)}|{callback}";
     }
 
-    /// <summary>Stores the proxy with a queued message. The password is protected like the server password.</summary>
-    internal void WriteTo(Dictionary<string, string> providerData, ICredentialProtector protector) {
+    /// <summary>Stores the proxy with a queued message. Set the server, port and user name of the record first, because the password only works with them.</summary>
+    internal void WriteTo(PendingMessageRecord record, ICredentialProtector protector) {
+        var providerData = record.ProviderData;
         providerData[TypeKey] = Type.ToString();
         providerData[HostKey] = Host;
         providerData[PortKey] = Port.ToString(CultureInfo.InvariantCulture);
@@ -198,7 +199,7 @@ public sealed class MailProxyOptions {
         }
 
         if (_password.Length > 0) {
-            providerData[PasswordKey] = protector.Protect(_password);
+            providerData[PasswordKey] = PendingSmtpSecret.Protect(record, PendingSmtpSecret.Proxy, _password, protector);
         }
     }
 
@@ -206,8 +207,9 @@ public sealed class MailProxyOptions {
     /// Restores the proxy of a queued message. Incomplete proxy data is an error so that a queued
     /// message is never sent around the proxy it was queued with.
     /// </summary>
-    internal static MailProxyOptions? ReadFrom(Dictionary<string, string>? providerData, ICredentialProtector protector) {
-        if (providerData == null || !providerData.TryGetValue(TypeKey, out var typeText)) {
+    internal static MailProxyOptions? ReadFrom(PendingMessageRecord record, ICredentialProtector protector) {
+        var providerData = record.ProviderData;
+        if (!providerData.TryGetValue(TypeKey, out var typeText)) {
             return null;
         }
 
@@ -221,7 +223,7 @@ public sealed class MailProxyOptions {
         providerData.TryGetValue(UserNameKey, out var userName);
         providerData.TryGetValue(PasswordKey, out var password);
         var credential = string.IsNullOrEmpty(userName) && string.IsNullOrEmpty(password) ? null :
-            new NetworkCredential(userName ?? string.Empty, CredentialProtection.UnprotectWithFallback(protector, password));
+            new NetworkCredential(userName ?? string.Empty, PendingSmtpSecret.Unprotect(record, PendingSmtpSecret.Proxy, password, protector));
         return new MailProxyOptions(type, host, port, credential);
     }
 

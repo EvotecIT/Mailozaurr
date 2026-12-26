@@ -62,6 +62,15 @@ public static class CredentialProtection {
     internal static string UnprotectWithFallback(string? protectedData) => UnprotectWithFallback(Default, protectedData);
 
     internal static string UnprotectWithFallback(ICredentialProtector protector, string? protectedData) {
+        string text = UnprotectText(protector, protectedData);
+        // Copied from a queued SMTP message into another field, it would be sent where that field leads.
+        return PendingSmtpSecret.IsBoundText(text)
+            ? throw new CredentialProtectionException("The protected value is the password of a queued SMTP message and can't be used for anything else.")
+            : text;
+    }
+
+    /// <summary>Like <see cref="UnprotectWithFallback(ICredentialProtector, string?)"/>, but also returns the bound password of a queued SMTP message.</summary>
+    internal static string UnprotectText(ICredentialProtector protector, string? protectedData) {
         if (protector == null) {
             throw new ArgumentNullException(nameof(protector));
         }

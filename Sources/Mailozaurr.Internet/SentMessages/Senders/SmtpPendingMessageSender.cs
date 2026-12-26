@@ -68,6 +68,8 @@ public sealed class SmtpPendingMessageSender : IPendingMessageSender {
         var timeout = ResolveInt(record.ProviderData, TimeoutKey, defaultTimeout);
 
         var port = record.Port ?? 25;
+        // Before connecting, so a changed record reaches no server.
+        var password = string.IsNullOrEmpty(record.UserName) ? null : record.UnprotectPassword(credentialProtector);
         using var client = clientFactory();
         if (timeout.HasValue) {
             client.Timeout = timeout.Value;
@@ -76,15 +78,14 @@ public sealed class SmtpPendingMessageSender : IPendingMessageSender {
             client.ServerCertificateValidationCallback = (_, _, _, _) => true;
         }
         client.CheckCertificateRevocation = checkRevocation;
-        var proxy = MailProxyOptions.ReadFrom(record.ProviderData, credentialProtector);
+        var proxy = MailProxyOptions.ReadFrom(record, credentialProtector);
         if (proxy != null) {
             client.ProxyClient = proxy.CreateClient();
         }
 
         try {
             await client.ConnectAsync(record.Server!, port, secureSocketOptions, ct).ConfigureAwait(false);
-            if (!string.IsNullOrEmpty(record.UserName)) {
-                var password = DecodePassword(record.Password);
+            if (password != null) {
                 await client.AuthenticateAsync(record.UserName!, password, ct).ConfigureAwait(false);
             }
             await SmtpSubmission.SendAsync(client, message, ct, record.PostSendErrors).ConfigureAwait(false);
@@ -140,6 +141,4 @@ public sealed class SmtpPendingMessageSender : IPendingMessageSender {
         }
         return defaultValue;
     }
-
-    internal string DecodePassword(string? password) => CredentialProtection.UnprotectWithFallback(credentialProtector, password);
 }

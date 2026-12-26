@@ -11,21 +11,21 @@ public sealed class SendGridPendingMessageSender : IPendingMessageSender {
     internal const string ApiKeyKey = "ApiKey";
     internal const string ApiKeyBase64Key = "ApiKeyBase64";
     internal const string ApiKeyProtectedKey = "ApiKeyProtected";
-    internal const string EndpointKey = "Endpoint";
 
     private static readonly Uri DefaultEndpoint = new("https://api.sendgrid.com/v3/mail/send");
 
     private readonly HttpClient httpClient;
-    private readonly Uri endpoint;
+    private readonly Uri? endpoint;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SendGridPendingMessageSender"/> class.
     /// </summary>
     /// <param name="httpClient">HTTP client used to send requests.</param>
-    /// <param name="endpoint">Optional override for the SendGrid endpoint.</param>
+    /// <param name="endpoint">Optional address used instead of the SendGrid one, such as a gateway. It must use HTTPS unless it is on this computer.</param>
+    /// <remarks>A queued message can name an endpoint of its own only on a SendGrid server or on the server of <paramref name="endpoint"/>.</remarks>
     public SendGridPendingMessageSender(HttpClient? httpClient = null, Uri? endpoint = null) {
         this.httpClient = httpClient ?? Helpers.SharedHttpClient;
-        this.endpoint = endpoint ?? DefaultEndpoint;
+        this.endpoint = PendingMessageEndpoint.RequireSecure(endpoint, nameof(endpoint));
     }
 
     /// <inheritdoc />
@@ -36,8 +36,9 @@ public sealed class SendGridPendingMessageSender : IPendingMessageSender {
         if (!record.ProviderData.TryGetValue(MessageJsonKey, out var json) || string.IsNullOrWhiteSpace(json)) {
             throw new InvalidOperationException("Pending SendGrid message is missing serialized payload.");
         }
+        Uri address = PendingMessageEndpoint.Resolve(record, DefaultEndpoint, endpoint, "api.sendgrid.com", "api.eu.sendgrid.com");
         var apiKey = ResolveApiKey(record.ProviderData);
-        using var request = new HttpRequestMessage(HttpMethod.Post, ResolveEndpoint(record.ProviderData));
+        using var request = new HttpRequestMessage(HttpMethod.Post, address);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         using var response = await httpClient.SendAsync(request, ct).ConfigureAwait(false);
@@ -51,13 +52,6 @@ public sealed class SendGridPendingMessageSender : IPendingMessageSender {
                 response.StatusCode,
                 $"SendGrid returned {(int)response.StatusCode} ({response.StatusCode}): {error}");
         }
-    }
-
-    private static Uri ResolveEndpoint(Dictionary<string, string> providerData) {
-        if (providerData.TryGetValue(EndpointKey, out var value) && !string.IsNullOrWhiteSpace(value) && Uri.TryCreate(value, UriKind.Absolute, out var uri)) {
-            return uri;
-        }
-        return DefaultEndpoint;
     }
 
     private static string ResolveApiKey(Dictionary<string, string> providerData) {

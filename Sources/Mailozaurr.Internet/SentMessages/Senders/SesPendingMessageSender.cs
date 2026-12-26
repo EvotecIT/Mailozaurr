@@ -40,6 +40,9 @@ public sealed class SesPendingMessageSender : IPendingMessageSender {
         var region = record.ProviderData.TryGetValue(RegionKey, out var regionValue) && !string.IsNullOrWhiteSpace(regionValue)
             ? regionValue
             : "us-east-1";
+        if (!SesRegionName.IsValid(region)) {
+            throw new PendingMessageRefusedException($"The message was not sent, because its record names the unknown Amazon SES region '{region}'. Correct '{RegionKey}' in the record.");
+        }
 
         var body = SesRequestFactory.CreateRawEmailBody(record.MimeMessage);
         var request = SesRequestFactory.Create(accessKey, secretKey, region, body, utcNow());

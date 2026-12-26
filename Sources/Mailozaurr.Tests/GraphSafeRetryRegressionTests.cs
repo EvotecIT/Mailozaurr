@@ -92,6 +92,97 @@ public class GraphSafeRetryRegressionTests {
     }
 
     [Theory]
+    [InlineData("301", 302)]
+    [InlineData("2592000", 2592001)]
+    [InlineData("99999999999", int.MaxValue)]
+    [InlineData("date", 2592001)]
+    public async Task AWaitOverFiveMinutes_IsReportedInsteadOfMade(string retryAfter, int maximumSeconds) {
+        var requests = new List<string>();
+        if (retryAfter == "date") retryAfter = DateTimeOffset.UtcNow.AddDays(30).ToString("r", System.Globalization.CultureInfo.InvariantCulture);
+        using var handler = new Handler((request, _) => {
+            requests.Add(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(Throttled(retryAfter));
+        });
+        using var http = new StaticHttpScope(handler);
+        void AssertReported(GraphApiException failure) {
+            Assert.InRange(failure.RetryAfter!.Value, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(maximumSeconds));
+            Assert.Contains("asks to wait", failure.Message);
+        }
+
+        AssertReported(await Assert.ThrowsAsync<GraphApiException>(() => Promptly(MicrosoftGraphUtils.InvokeGraphApiAsync("GET", "https://graph.microsoft.com/v1.0/me"))));
+        AssertReported(await Assert.ThrowsAsync<GraphApiException>(() => Promptly(MicrosoftGraphUtils.ConnectO365GraphWithRetryAsync(Credential(), "tenant", 3, 0, 1))));
+        using var graph = Session(handler, false);
+        graph.RetryAlways = true;
+        graph.WithSendPolicy(new GraphSendPolicy { MaxRetries = 3, BaseDelayMs = 0, JitterMs = 0 });
+        GraphSmtpResult result = await Promptly(graph.SendMessageAsync());
+
+        Assert.True(result.DeliveryRejected);
+        Assert.Contains("asks to wait", result.Error);
+        Assert.Equal(3, requests.Count);
+    }
+
+    [Fact]
+    public async Task AWaitOfFiveMinutes_CanBeCanceled() {
+        using var cancellation = new CancellationTokenSource();
+        using var http = new StaticHttpScope(new Handler((_, _) => {
+            cancellation.CancelAfter(50);
+            return Task.FromResult(Throttled("300"));
+        }));
+
+        Task<JsonDocument> request = MicrosoftGraphUtils.InvokeGraphApiAsync("GET", "https://graph.microsoft.com/v1.0/me", cancellationToken: cancellation.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Promptly(request));
+    }
+
+    [Theory]
+    [InlineData(429, 2)]
+    [InlineData(503, 1)]
+    public async Task ARejectedSignIn_KeepsTheWaitTheServerAsksFor(int status, int expectedRequests) {
+        int requests = 0;
+        using var client = new HttpClient(new Handler((_, _) => {
+            HttpResponseMessage response = Throttled(++requests < expectedRequests ? "0" : "120");
+            response.StatusCode = (HttpStatusCode)status;
+            return Task.FromResult(response);
+        }));
+
+        var failure = await Assert.ThrowsAsync<GraphApiException>(() => MicrosoftGraphUtils.AcquireClientCredentialsAuthorizationAsync(
+            Credential(), "tenant", "https://graph.microsoft.com", client, CancellationToken.None));
+
+        Assert.Equal(TimeSpan.FromSeconds(120), failure.RetryAfter);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Fact]
+    public async Task ConnectWithRetry_ServerError_IsRetriedAfterTheRequestedWait() {
+        int calls = 0;
+        using var http = new StaticHttpScope(new Handler((_, _) => {
+            if (++calls > 1) return Task.FromResult(Token());
+            HttpResponseMessage unavailable = Throttled("1");
+            unavailable.StatusCode = HttpStatusCode.ServiceUnavailable;
+            return Task.FromResult(unavailable);
+        }));
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+
+        Assert.Equal("Bearer synthetic-token", await MicrosoftGraphUtils.ConnectO365GraphWithRetryAsync(Credential(), "tenant", 1, 0, 1));
+
+        Assert.Equal(2, calls);
+        Assert.InRange(elapsed.ElapsedMilliseconds, 900, 60_000);
+    }
+
+    /// <summary>Fails instead of waiting along when a request makes a long wait after all.</summary>
+    private static async Task<T> Promptly<T>(Task<T> request) {
+        Assert.True(await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(30))) == request, "The request still waits.");
+        return await request;
+    }
+
+    private static HttpResponseMessage Throttled(string retryAfter) {
+        var response = new HttpResponseMessage((HttpStatusCode)429) { Content = new StringContent(string.Empty) };
+        // The way HttpClient adds the headers it receives, so a number that is too large stays.
+        Assert.True(response.Headers.TryAddWithoutValidation("Retry-After", retryAfter));
+        return response;
+    }
+
+    [Theory]
     [InlineData(429, false)]
     [InlineData(401, true)]
     public async Task SendDraft_WhenReadingErrorOrRefreshingFails_PreservesRejection(int status, bool refreshFails) {

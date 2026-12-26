@@ -75,9 +75,20 @@ public sealed class PendingMessageRecord {
     public string? UserName { get; set; }
 
     /// <summary>
-    /// Protected password encoded as Base64.
+    /// Protected password. Read it with <see cref="UnprotectPassword"/>.
     /// </summary>
+    /// <remarks>
+    /// A password queued by <see cref="Smtp"/> only works with the server, port, user name, TLS, certificate and proxy settings the record had then.
+    /// One that an application protected itself with <see cref="ICredentialProtector.Protect"/> works too, but isn't protected against a change of these settings.
+    /// </remarks>
     public string? Password { get; set; }
+
+    /// <summary>Returns the password for the SMTP server, for a sender of your own.</summary>
+    /// <param name="protector">Protector the password was stored with. The default one when omitted.</param>
+    /// <returns>The password, or an empty text when the record has none.</returns>
+    /// <exception cref="InvalidOperationException">The settings of the record were changed after the password was stored. Let it pass, and the queue keeps the message.</exception>
+    public string UnprotectPassword(ICredentialProtector? protector = null) =>
+        PendingSmtpSecret.Unprotect(this, PendingSmtpSecret.Server, Password, protector ?? CredentialProtection.Default);
 
     /// <summary>
     /// Provider that should handle the queued message.

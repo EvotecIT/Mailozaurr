@@ -217,7 +217,7 @@ public sealed partial class GraphApiClient {
         var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!response.IsSuccessStatusCode) {
-            throw new GraphApiException(response.StatusCode, $"Graph {operation} failed ({(int)response.StatusCode}).", body, TryGetRetryAfter(response));
+            throw new GraphApiException(response.StatusCode, $"Graph {operation} failed ({(int)response.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(response));
         }
         return body;
     }

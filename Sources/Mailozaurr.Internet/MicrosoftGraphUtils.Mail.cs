@@ -24,8 +24,6 @@ public static partial class MicrosoftGraphUtils {
     public static async Task<List<Dictionary<string, object>>> GetMailMessagesAsync(GraphCredential credential, string userPrincipalName, IEnumerable<string>? properties = null, string? filter = null, int? limit = null, CancellationToken cancellationToken = default) {
         cancellationToken.ThrowIfCancellationRequested();
         var headers = new Dictionary<string, string>();
-        var token = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
-        headers["Authorization"] = token ?? string.Empty;
         var queryParams = new Dictionary<string, object>();
         if (!string.IsNullOrWhiteSpace(filter)) queryParams["$filter"] = filter!;
         if (properties != null && properties.Any()) queryParams["$select"] = string.Join(",", properties);
@@ -33,6 +31,8 @@ public static partial class MicrosoftGraphUtils {
         var messages = new List<Dictionary<string, object>>();
         while (!string.IsNullOrEmpty(uri)) {
             cancellationToken.ThrowIfCancellationRequested();
+            // For each page, because reading them all can take longer than one token is valid.
+            headers["Authorization"] = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
             var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri!, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var valueElement) && valueElement.ValueKind == JsonValueKind.Array) {
                 foreach (var item in valueElement.EnumerateArray()) {
@@ -64,8 +64,6 @@ public static partial class MicrosoftGraphUtils {
     public static async Task<List<Attachment>> GetMailMessageAttachmentsAsync(GraphCredential credential, string userPrincipalName, string messageId, IEnumerable<string>? properties = null, CancellationToken cancellationToken = default) {
         cancellationToken.ThrowIfCancellationRequested();
         var headers = new Dictionary<string, string>();
-        var token = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
-        headers["Authorization"] = token;
         var queryParams = new Dictionary<string, object>();
         if (properties != null && properties.Any()) queryParams["$select"] = string.Join(",", properties);
         var uri = JoinUriQuery(
@@ -75,6 +73,8 @@ public static partial class MicrosoftGraphUtils {
         var attachments = new List<Attachment>();
         while (!string.IsNullOrEmpty(uri)) {
             cancellationToken.ThrowIfCancellationRequested();
+            // For each page, because reading them all can take longer than one token is valid.
+            headers["Authorization"] = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
             var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri!, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var valueElement) && valueElement.ValueKind == JsonValueKind.Array) {
                 foreach (var item in valueElement.EnumerateArray()) {
@@ -104,12 +104,12 @@ public static partial class MicrosoftGraphUtils {
     public static async Task<List<JsonElement>> GetMailFoldersAsync(GraphCredential credential, string userPrincipalName, CancellationToken cancellationToken = default) {
         cancellationToken.ThrowIfCancellationRequested();
         var headers = new Dictionary<string, string>();
-        var token = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
-        headers["Authorization"] = token;
         var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailFolders"));
         var folders = new List<JsonElement>();
         while (!string.IsNullOrEmpty(uri)) {
             cancellationToken.ThrowIfCancellationRequested();
+            // For each page, because reading them all can take longer than one token is valid.
+            headers["Authorization"] = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
             var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri!, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var valueElement) && valueElement.ValueKind == JsonValueKind.Array) {
                 foreach (var item in valueElement.EnumerateArray()) {
@@ -420,7 +420,7 @@ public static partial class MicrosoftGraphUtils {
                     response.StatusCode,
                     $"GetMailMessageMimeBytesAsync - Error: {response.StatusCode} - {errorContent}",
                     errorContent,
-                    response.Headers.RetryAfter?.Delta);
+                    GraphRetryHelper.ReadRetryAfter(response));
             }
             if (response.Content.Headers.ContentLength is long declared && declared > maxBytes) {
                 throw new InvalidDataException($"Graph MIME message exceeded the {maxBytes} byte limit.");
@@ -476,6 +476,21 @@ public static partial class MicrosoftGraphUtils {
         if (dryRun) {
             return;
         }
+        foreach (string id in await GetJunkMailIdsAsync(credential, userPrincipalName, skipIds, skipFrom, skipTo, skipSubjectContains, skipHasAttachment, skipAttachmentExtension).ConfigureAwait(false)) {
+            await DeleteMailMessageAsync(credential, userPrincipalName, id).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Lists the junk messages that no skip criterion keeps.</summary>
+    internal static async Task<List<string>> GetJunkMailIdsAsync(
+        GraphCredential credential,
+        string userPrincipalName,
+        IEnumerable<string>? skipIds,
+        IEnumerable<string>? skipFrom,
+        IEnumerable<string>? skipTo,
+        IEnumerable<string>? skipSubjectContains,
+        bool skipHasAttachment,
+        IEnumerable<string>? skipAttachmentExtension) {
         var properties = new List<string> { "id" };
         if (skipFrom != null) properties.Add("from");
         if (skipTo != null) properties.Add("toRecipients");
@@ -493,11 +508,7 @@ public static partial class MicrosoftGraphUtils {
             skipHasAttachment,
             skipAttachmentExtension).ConfigureAwait(false);
 
-        foreach (var msg in messages) {
-            var id = msg["id"] as string;
-            if (string.IsNullOrWhiteSpace(id)) continue;
-            await DeleteMailMessageAsync(credential, userPrincipalName, id!).ConfigureAwait(false);
-        }
+        return messages.Select(message => message["id"] as string).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!).ToList();
     }
 
     /// <summary>
@@ -585,8 +596,6 @@ public static partial class MicrosoftGraphUtils {
         bool skipHasAttachment = false,
         IEnumerable<string>? skipAttachmentExtension = null) {
         var headers = new Dictionary<string, string>();
-        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
-        headers["Authorization"] = token;
         var props = properties != null ? new List<string>(properties) : new List<string>();
         HashSet<string>? skipAttachmentExtensions = null;
         if (skipAttachmentExtension != null) {
@@ -613,6 +622,7 @@ public static partial class MicrosoftGraphUtils {
             query);
         var messages = new List<Dictionary<string, object>>();
         while (!string.IsNullOrWhiteSpace(uri)) {
+            headers["Authorization"] = await ConnectGraphAsync(credential).ConfigureAwait(false);
             var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri!, headers).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var valueElement) && valueElement.ValueKind == JsonValueKind.Array) {
                 foreach (var item in valueElement.EnumerateArray()) {

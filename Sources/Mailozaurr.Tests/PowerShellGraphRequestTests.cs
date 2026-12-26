@@ -29,18 +29,32 @@ public sealed class PowerShellGraphRequestTests {
             public class RecordingHandler : HttpMessageHandler {
                 public static readonly List<string> Requests = new List<string>();
                 public static readonly List<string> Hosts = new List<string>();
-                public static int Failures, Throttled;
+                public static readonly List<string> Addresses = new List<string>();
+                public static int Failures, Throttled, Dropped, Gone, SignIns, BrokenSignIn, MorePages;
+                public static bool UnknownTenantAfterFailure;
+                public static readonly Dictionary<string, object> Pages = new Dictionary<string, object>();
+                public static string RetryAfter = "1";
                 protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
                     string body = request.Content == null ? "" : await request.Content.ReadAsStringAsync();
+                    if (request.RequestUri.Host.StartsWith("login.")) {
+                        if (++SignIns == BrokenSignIn) return new HttpResponseMessage((System.Net.HttpStatusCode)503) { Content = new StringContent("{}") };
+                        if (UnknownTenantAfterFailure && Failures <= 0) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { Content = new StringContent("{}") };
+                        // Too short to be kept.
+                        return new HttpResponseMessage { Content = new StringContent("{\"access_token\":\"t\",\"token_type\":\"Bearer\",\"expires_in\":60}") };
+                    }
                     Hosts.Add(request.RequestUri.Host);
+                    Addresses.Add(request.RequestUri.AbsoluteUri);
                     if (request.Method.Method != "GET") Requests.Add((request.Method + " " + request.RequestUri + " " + body).Trim());
                     if (Throttled-- > 0) {
                         var throttled = new HttpResponseMessage((System.Net.HttpStatusCode)429) { Content = new StringContent("") };
-                        throttled.Headers.TryAddWithoutValidation("Retry-After", "1");
+                        throttled.Headers.TryAddWithoutValidation("Retry-After", RetryAfter);
                         return throttled;
                     }
+                    if (Dropped-- > 0) throw new HttpRequestException("The connection was closed.");
                     if (Failures-- > 0) return new HttpResponseMessage((System.Net.HttpStatusCode)503) { Content = new StringContent("") };
-                    string answer = "{\"value\":[{\"id\":\"owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"roles\":[\"read\"]}]}";
+                    if (Gone-- > 0) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { Content = new StringContent("") };
+                    string answer = "{\"value\":[{\"id\":\"owner\",\"displayName\":\"Owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"displayName\":\"Reader\",\"roles\":[\"read\"]}]}";
+                    if (MorePages-- > 0) answer = "{\"value\":[],\"@odata.nextLink\":\"" + request.RequestUri.AbsoluteUri + "\"}";
                     return new HttpResponseMessage { Content = new StringContent(answer) };
                 }
             }
@@ -54,10 +68,12 @@ public sealed class PowerShellGraphRequestTests {
             $field = $invoker.GetField('_handler', $flags)
             if (-not $field) { $field = $invoker.GetField('handler', $flags) }
             $field.SetValue($client, [RecordingHandler]::new())
-            function Invoke-MgGraphRequest($Method, $Uri, $Body, $ContentType) {
+            function Invoke-MgGraphRequest {
+                [CmdletBinding()] param($Method, $Uri, $Body, $ContentType)
                 # Without a host, the address belongs to the cloud Connect-MgGraph signed in to.
                 if ($Uri -like '*://*') { throw "Invoke-MgGraphRequest got the host of one cloud: $Uri" }
                 [RecordingHandler]::Requests.Add("$Method https://graph.microsoft.com/$Uri $Body".Trim())
+                foreach ($page in [RecordingHandler]::Pages.GetEnumerator()) { if ("$Method $Uri" -like $page.Key) { return $page.Value } }
             }
             function Get-Requests([scriptblock] $Action) {
                 [RecordingHandler]::Requests.Clear()
@@ -190,6 +206,76 @@ public sealed class PowerShellGraphRequestTests {
         """);
 
     [Fact]
+    public void RetryCountRepeatsOnlyWhatCannotHappenTwice() => Run("""
+        $event = $library.GetType('Mailozaurr.GraphEvent')::new()
+        $rule = $library.GetType('Mailozaurr.GraphInboxRule')::new()
+        $reads = @{
+            'Get-EmailGraphFolder' = @{}; 'Get-EmailGraphMessage' = @{}; 'Get-EmailGraphMessageAttachment' = @{ MessageId = 'm' }; 'Get-GraphEvent' = @{}
+            'Get-GraphInboxRule' = @{}; 'Get-GraphMailboxPermission' = @{}; 'Get-GraphMailboxStatistics' = @{}; 'Clear-GraphJunk' = @{ Preview = $true }
+        }
+        $repeatable = @{
+            'Set-GraphMessage' = @{ MessageId = 'm'; Read = $true }; 'Set-GraphInboxRule' = @{ RuleId = 'r'; RuleObject = $rule }; 'Rename-GraphFolder' = @{ FolderId = 'f'; NewName = 'n' }
+        }
+        $deletions = @{
+            'Remove-GraphEvent' = @{ EventId = 'e' }; 'Remove-GraphInboxRule' = @{ RuleId = 'r' }; 'Remove-GraphMailboxPermission' = @{ PermissionId = 'p' }; 'Remove-GraphMessage' = @{ MessageId = 'm' }
+        }
+        $once = @{
+            'New-GraphEvent' = @{ Event = $event }; 'Set-GraphEvent' = @{ EventId = 'e'; Event = $event }; 'New-GraphInboxRule' = @{ RuleObject = $rule }
+            'Add-GraphMailboxPermission' = @{ Permission = @{ roles = @('read') } }; 'Move-GraphMessage' = @{ MessageId = 'm'; DestinationFolderId = 'd' }
+            'Move-GraphFolder' = @{ FolderId = 'f'; DestinationFolderId = 'd' }; 'Remove-GraphFolder' = @{ FolderId = 'f' }
+        }
+        # Every command with -RetryCount has its place here, or its own test.
+        $module = (Get-Command Connect-EmailGraph).Module
+        $known = @($reads.Keys) + $repeatable.Keys + $deletions.Keys + $once.Keys + 'Get-GraphAutomaticReply' + 'Set-GraphAutomaticReply'
+        $missing = $module.ExportedCmdlets.Values | Where-Object { $_.Parameters['Connection'].ParameterType.Name -eq 'GraphConnectionInfo' -and $_.Parameters.ContainsKey('RetryCount') -and $_.Name -notin $known }
+        if ($missing) { throw "Not covered: $missing" }
+        function Invoke-Failing($Name, $Arguments, $Failure, $Retries) {
+            [RecordingHandler]::Hosts.Clear()
+            foreach ($kind in 'Failures', 'Throttled', 'Dropped', 'Gone') { [RecordingHandler]::$kind = [int] $Failure[$kind] }
+            $arguments = $Arguments.Clone()
+            if ((Get-Command $Name).Parameters.ContainsKey('Confirm')) { $arguments.Confirm = $false }
+            $null = & $Name -UserPrincipalName joe@example.test -Connection $connection @arguments -RetryCount $Retries -ErrorAction SilentlyContinue -ErrorVariable problems 3>$null
+            @{ Requests = [RecordingHandler]::Hosts.Count; Problem = "$(@($problems)[0])" }
+        }
+        function Assert-Outcome($Name, $Arguments, $Failure, $Retries, $Requests, $Problem) {
+            $outcome = Invoke-Failing $Name $Arguments $Failure $Retries
+            if ($outcome.Requests -lt $Requests -or ($Problem -and $outcome.Requests -ne $Requests) -or $outcome.Problem -notlike $Problem) {
+                throw "$Name with $($Failure.Keys) and $Retries retries sent $($outcome.Requests) requests: $($outcome.Problem)"
+            }
+        }
+        [RecordingHandler]::RetryAfter = '0'
+        foreach ($group in $reads, $repeatable, $deletions) {
+            foreach ($command in $group.GetEnumerator()) {
+                foreach ($kind in 'Failures', 'Dropped') {
+                    Assert-Outcome $command.Key $command.Value @{ $kind = 1 } 0 1 '?*'
+                    Assert-Outcome $command.Key $command.Value @{ $kind = 2 } 2 3 ''
+                }
+            }
+        }
+        foreach ($command in $deletions.GetEnumerator()) {
+            # The first answer was lost, and the second one says that nothing is left to delete.
+            Assert-Outcome $command.Key $command.Value @{ Failures = 1; Gone = 1 } 1 2 ''
+            Assert-Outcome $command.Key $command.Value @{ Gone = 1 } 1 1 '?*'
+            Assert-Outcome $command.Key $command.Value @{ Throttled = 2; Gone = 1 } 1 3 '?*'
+        }
+        foreach ($command in $once.GetEnumerator()) {
+            Assert-Outcome $command.Key $command.Value @{ Failures = 1 } 3 1 '?*'
+            Assert-Outcome $command.Key $command.Value @{ Dropped = 1 } 3 1 '?*'
+            # A throttled request was not carried out. The request itself is repeated once, then the command repeats it.
+            Assert-Outcome $command.Key $command.Value @{ Throttled = 2 } 1 3 ''
+        }
+        # A deletion that fails doesn't list or write the messages again.
+        [RecordingHandler]::Hosts.Clear()
+        $script:seen = 0
+        Get-EmailGraphMessage -UserPrincipalName joe@example.test -Connection $connection -Delete -Confirm:$false -RetryCount 2 3>$null | ForEach-Object { if (-not $script:seen++) { [RecordingHandler]::Failures = 1 } }
+        if ($script:seen -ne 2) { throw "Wrote $script:seen messages" }
+        [RecordingHandler]::RetryAfter = '2592000'
+        foreach ($group in $reads, $repeatable, $deletions, $once) {
+            foreach ($command in $group.GetEnumerator()) { Assert-Outcome $command.Key $command.Value @{ Throttled = 9 } 3 1 '*asks to wait 43,200 minutes*' }
+        }
+        """);
+
+    [Fact]
     public void ACredentialCarriesItsCloudToTheCommandThatSignsIn() => Run("""
         $credential = ConvertTo-GraphCredential -ManagedIdentity -Cloud China
         $connection = Connect-EmailGraph -Credential $credential
@@ -270,6 +356,147 @@ public sealed class PowerShellGraphRequestTests {
             Assert-Error 'A list that contains itself' { New-GraphInboxRule @user @route -Rule @{ displayName = 'x'; conditions = $list } }
             Assert-Error 'A value JSON has no form for' { New-GraphInboxRule @user @route -Rule @{ displayName = [Threading.Thread]::CurrentThread } }
             Assert-Error 'No change' { Set-GraphInboxRule @user @route -RuleId r }
+        }
+        """);
+
+    [Fact]
+    public void AFailedSignInIsNoAnswerToTheRequest() => Run("""
+        $cache = Join-Path ([IO.Path]::GetTempPath()) "$([guid]::NewGuid()).json"
+        $env:MAILOZAURR_OAUTH_CACHE_PATH = $cache
+        try {
+            $credential = $library.GetType('Mailozaurr.GraphCredential')::new()
+            $credential.ClientId = $credential.ClientSecret = 'x'
+            $credential.DirectoryId = 'tenant'
+            $connection = $connection.GetType()::new()
+            $connection.Credential = $credential
+            $connection.IsConnected = $true
+
+            # The sign-in belongs to the command. Another one before the request would fail here.
+            [RecordingHandler]::BrokenSignIn = 2
+            $sent = Get-Requests { Move-GraphMessage @user -Connection $connection -MessageId m -DestinationFolderId d -RetryCount 1 -ErrorAction Stop }
+            if ($sent -notlike 'POST *' -or $sent -like '*|*') { throw "Move sent: $sent" }
+            # When it fails, nothing was sent yet, so even a move is safe to repeat.
+            [RecordingHandler]::SignIns = 0
+            [RecordingHandler]::BrokenSignIn = 1
+            $sent = Get-Requests { Move-GraphMessage @user -Connection $connection -MessageId m -DestinationFolderId d -RetryCount 1 -ErrorAction Stop 3>$null }
+            if ($sent -notlike 'POST *' -or $sent -like '*|*') { throw "Move after a failed sign-in sent: $sent" }
+            [RecordingHandler]::BrokenSignIn = 0
+
+            # The message may still be there: only the tenant wasn't found.
+            [RecordingHandler]::Failures = 1
+            [RecordingHandler]::UnknownTenantAfterFailure = $true
+            Remove-GraphMessage @user -Connection $connection -MessageId m -RetryCount 2 -ErrorAction SilentlyContinue -ErrorVariable problems 3>$null
+            if (-not $problems) { throw 'A failed sign-in counted as a deleted message' }
+        } finally {
+            Remove-Item -LiteralPath $cache -ErrorAction SilentlyContinue
+        }
+        """);
+
+    [Fact]
+    public void DeletingWhatWasFoundWorksWithInvokeMgGraphRequest() => Run("""
+        $messages = 'https://graph.microsoft.com/v1.0/users/joe%40example.test/messages'
+        $pages = [RecordingHandler]::Pages
+        $pages['GET *messages?*page=2*'] = [pscustomobject] @{ value = @([pscustomobject] @{ id = 'three'; subject = 'Third' }) }
+        $pages['GET *messages?*importance*'] = @{ value = @(@{ id = 'one'; subject = 'First'; from = @{ emailAddress = @{ address = 'a@example.test' } } }, @{ id = 'two' }); '@odata.nextLink' = 'https://graph.microsoft.us/v1.0/users/x/messages?page=2' }
+        $arguments = @{ UserPrincipalName = 'joe@example.test'; MgGraphRequest = $true; Delete = $true; Priority = 'High'; Property = 'subject'; Filter = 'a eq 1 or b eq 2' }
+        function Get-Deleted([scriptblock] $Action) { (Get-Requests $Action).Split('|') -like 'DELETE*' -join '|' }
+
+        $script:found = $null
+        $deleted = Get-Deleted { $script:found = @(Get-EmailGraphMessage @arguments -Confirm:$false) }
+        if ($deleted -ne "DELETE $messages/one|DELETE $messages/two|DELETE $messages/three") { throw "Deleted: $deleted" }
+        if ("$($found.Id)" -ne 'one two three' -or $found[0].From -ne 'a@example.test' -or $found[2].Subject -ne 'Third') { throw "Returned: $($found | Out-String)" }
+        $list = [uri]::UnescapeDataString([RecordingHandler]::Requests[0])
+        if ($list -notlike "*importance eq 'high' and (a eq 1 or b eq 2)*" -or $list -notlike '*subject,id*') { throw "Asked for: $list" }
+        $deleted = Get-Deleted { Get-EmailGraphMessage @arguments -Limit 1 -Confirm:$false }
+        if ($deleted -ne "DELETE $messages/one") { throw "With a limit it deleted: $deleted" }
+        $deleted = Get-Deleted { Get-EmailGraphMessage @arguments -WhatIf }
+        if ($deleted) { throw "WhatIf deleted: $deleted" }
+
+        # A page elsewhere is not followed, and nothing is deleted from a list that is incomplete.
+        $pages['GET *messages?*importance*'] = @{ value = @(@{ id = 'one' }); '@odata.nextLink' = 'https://graph.microsoft.com.example.test/v1.0/x' }
+        $deleted = Get-Deleted { try { Get-EmailGraphMessage @arguments -Confirm:$false; throw 'No error' } catch { if ("$_" -notlike '*next page*') { throw } } }
+        if ($deleted) { throw "Deleted from an incomplete list: $deleted" }
+
+        $pages.Clear()
+        $pages['GET *junkemail*'] = @{ value = @(
+            @{ id = 'kept'; from = @{ emailAddress = @{ address = 'boss@example.test' } } }
+            @{ id = 'invoice'; hasAttachments = $true }
+            @{ id = 'spam'; hasAttachments = $true }) }
+        $pages['GET *invoice/attachments*'] = @{ value = @(@{ name = 'invoice.PDF' }) }
+        $pages['GET *spam/attachments*'] = @{ value = @(@{ name = 'spam.exe' }) }
+        $skip = @{ UserPrincipalName = 'joe@example.test'; MgGraphRequest = $true; SkipFrom = 'boss@example.test'; SkipAttachmentExtension = '.pdf' }
+        $deleted = Get-Deleted { Clear-GraphJunk @skip -Confirm:$false }
+        if ($deleted -ne "DELETE $messages/spam") { throw "Junk deleted: $deleted" }
+        $preview = $null
+        $deleted = Get-Deleted { $script:preview = @(Clear-GraphJunk @skip -Preview) }
+        if ($deleted -or $script:preview.Count -ne 1 -or $script:preview[0].id -ne 'spam') { throw "Preview: $deleted $($script:preview | Out-String)" }
+
+        # An error that doesn't stop the script by itself is still an error.
+        function Invoke-MgGraphRequest { [CmdletBinding()] param($Method, $Uri, $Body, $ContentType) Write-Error 'Forbidden' }
+        try { Clear-GraphJunk @skip -Confirm:$false; throw 'No error' } catch { if ("$_" -notlike '*Forbidden*') { throw } }
+        """);
+
+    [Fact]
+    public void ImportanceFiltersOnBothRoutes() => Run("""
+        foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
+            [RecordingHandler]::Addresses.Clear()
+            $null = Get-Requests { Get-EmailGraphMessage -UserPrincipalName joe@example.test @route -Priority Low }
+            $asked = [uri]::UnescapeDataString("$([RecordingHandler]::Addresses) $([RecordingHandler]::Requests)")
+            if ($asked -notlike "*importance eq 'low'*") { throw "$($route.Keys) asked for: $asked" }
+        }
+        """);
+
+    [Fact]
+    public void ReadingSeveralPagesRenewsTheSignIn() => Run("""
+        $cache = Join-Path ([IO.Path]::GetTempPath()) "$([guid]::NewGuid()).json"
+        $env:MAILOZAURR_OAUTH_CACHE_PATH = $cache
+        try {
+            $credential = $library.GetType('Mailozaurr.GraphCredential')::new()
+            $credential.ClientId = $credential.ClientSecret = 'x'
+            $credential.DirectoryId = 'tenant'
+            $connection = $connection.GetType()::new()
+            $connection.Credential = $credential
+            $connection.IsConnected = $true
+            foreach ($command in { Get-GraphMailboxStatistics @common }, { Get-EmailGraphFolder @common }, { Get-EmailGraphMessage @common },
+                { Get-EmailGraphMessageAttachment @common -MessageId m }, { Clear-GraphJunk @common -Preview }) {
+                $common = @{ UserPrincipalName = 'joe@example.test'; Connection = $connection }
+                [RecordingHandler]::SignIns = 0
+                [RecordingHandler]::Addresses.Clear()
+                [RecordingHandler]::MorePages = 2
+                $null = & $command
+                # The test's tokens are too short-lived to be used twice.
+                $requests = [RecordingHandler]::Addresses.Count
+                if ($requests -lt 3 -or [RecordingHandler]::SignIns -lt $requests) { throw "$command signed in $([RecordingHandler]::SignIns) times for $requests requests" }
+            }
+        } finally {
+            Remove-Item -LiteralPath $cache -ErrorAction SilentlyContinue
+        }
+        """);
+
+    [Fact]
+    public void DeletingStopsWhenAFilterWouldBeIgnored() => Run("""
+        $filters = @{ Subject = 'x'; FromContains = 'x'; ToContains = 'x'; Priority = 'Low'; Since = [datetime] '2026-01-01'; Before = [datetime] '2026-01-01' }
+        foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
+            function Assert-Stopped($Arguments, $Expected) {
+                [RecordingHandler]::Hosts.Clear()
+                [RecordingHandler]::Requests.Clear()
+                $problem = $null
+                try { $null = Get-EmailGraphMessage @user @route @Arguments -Delete } catch { $problem = "$_" }
+                if ([RecordingHandler]::Hosts.Count -or [RecordingHandler]::Requests.Count) { throw "$($route.Keys) with $($Arguments.Keys) sent requests: $([RecordingHandler]::Requests)" }
+                if ($problem -notlike $Expected) { throw "$($route.Keys) with $($Arguments.Keys) said: $problem" }
+            }
+            foreach ($name in $filters.Keys) {
+                Assert-Stopped @{ All = $true; $name = $filters[$name] } "*-All ignores -$name,*Leave out -All*"
+                # Reading is not dangerous, so it still returns everything.
+                $filter = @{ $name = $filters[$name] }
+                [RecordingHandler]::Addresses.Clear()
+                $sent = Get-Requests { Get-EmailGraphMessage -UserPrincipalName joe@example.test @route @filter -All -WarningVariable script:warnings 3>$null }
+                if ("$script:warnings" -notlike "*-$name is ignored because of -All*") { throw "$name warned: $script:warnings" }
+                if ("$sent $([RecordingHandler]::Addresses)" -like '*filter=*') { throw "$name changed the result: $sent $([RecordingHandler]::Addresses)" }
+            }
+            Assert-Stopped @{ Subject = '' } '*-Subject has no value*'
+            Assert-Stopped @{ Since = $null; Filter = ' ' } '*-Since, -Filter has no value*'
+            Assert-Stopped @{ Limit = 0 } '*-Limit has to be at least 1*'
         }
         """);
 }

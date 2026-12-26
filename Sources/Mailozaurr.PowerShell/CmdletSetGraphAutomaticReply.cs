@@ -91,13 +91,13 @@ public sealed class CmdletSetGraphAutomaticReply : AsyncPSCmdlet {
     public int TimeoutSeconds { get; set; } = 100;
 
     /// <summary>
-    /// <para type="description">Number of retry attempts after a temporary failure.</para>
+    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -121,19 +121,9 @@ public sealed class CmdletSetGraphAutomaticReply : AsyncPSCmdlet {
         _ = update.ToJson();
         if (!ShouldProcess(UserPrincipalName!, "Changing automatic replies")) return;
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
-        for (int attempts = 0; ; attempts++) {
-            try {
-                WriteObject(await MicrosoftGraphUtils.SetAutomaticRepliesAsync(credential, UserPrincipalName!, update, CancelToken));
-                return;
-            } catch (Exception ex) when (ex is not (PipelineStoppedException or OperationCanceledException)) {
-                WriteWarning($"Set-GraphAutomaticReply - {ex.Message}");
-                if (!GraphRetryHelper.IsTransient(ex) || attempts >= RetryCount) {
-                    WriteError(new ErrorRecord(ex, ex is GraphApiException ? "GraphApiError" : "GraphError", ErrorCategory.InvalidOperation, UserPrincipalName));
-                    return;
-                }
-                await Task.Delay(GraphRetryHelper.GetRetryDelay(ex, RetryDelayMilliseconds), CancelToken);
-            }
-        }
+        GraphAutomaticReplies? replies = null;
+        if (!await this.TryRequestAsync(credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => replies = await MicrosoftGraphUtils.SetAutomaticRepliesAsync(signedIn, UserPrincipalName!, update, CancelToken), UserPrincipalName)) return;
+        WriteObject(replies);
     }
 
     private TimeZoneInfo FindTimeZone() {

@@ -32,7 +32,7 @@ Get-POP3Message -All
 ## PARAMETERS
 
 ### -All
-If set, retrieves all messages from the POP3 mailbox.
+If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.
 
 ```yaml
 Type: SwitchParameter
@@ -80,7 +80,7 @@ Accept wildcard characters: False
 ```
 
 ### -Count
-Specifies the number of messages to retrieve starting from Index. Default is 1.
+Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.
 
 ```yaml
 Type: Int32
@@ -96,7 +96,7 @@ Accept wildcard characters: False
 ```
 
 ### -Delete
-If set, deletes the retrieved messages.
+If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.
 
 ```yaml
 Type: SwitchParameter
@@ -144,7 +144,7 @@ Accept wildcard characters: False
 ```
 
 ### -Index
-Specifies the index of the first message to retrieve. Default is 0 (the first message).
+Index of the first message. It is currently ignored with a warning, and refused with -Delete.
 
 ```yaml
 Type: Int32

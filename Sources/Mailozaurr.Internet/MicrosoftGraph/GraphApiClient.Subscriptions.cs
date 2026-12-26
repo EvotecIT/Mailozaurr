@@ -47,7 +47,7 @@ public sealed partial class GraphApiClient {
         var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!response.IsSuccessStatusCode) {
-            throw new GraphApiException(response.StatusCode, $"Graph subscription create failed ({(int)response.StatusCode}).", body, TryGetRetryAfter(response));
+            throw new GraphApiException(response.StatusCode, $"Graph subscription create failed ({(int)response.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(response));
         }
 
         GraphSubscription? result;
@@ -92,7 +92,7 @@ public sealed partial class GraphApiClient {
         var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!response.IsSuccessStatusCode) {
-            throw new GraphApiException(response.StatusCode, $"Graph subscription renew failed ({(int)response.StatusCode}).", body, TryGetRetryAfter(response));
+            throw new GraphApiException(response.StatusCode, $"Graph subscription renew failed ({(int)response.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(response));
         }
 
         GraphSubscription? result;
@@ -129,7 +129,7 @@ public sealed partial class GraphApiClient {
         var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!response.IsSuccessStatusCode) {
-            throw new GraphApiException(response.StatusCode, $"Graph subscription delete failed ({(int)response.StatusCode}).", body, TryGetRetryAfter(response));
+            throw new GraphApiException(response.StatusCode, $"Graph subscription delete failed ({(int)response.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(response));
         }
     }
 
@@ -148,7 +148,7 @@ public sealed partial class GraphApiClient {
         var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!response.IsSuccessStatusCode) {
-            throw new GraphApiException(response.StatusCode, $"Graph subscriptions list failed ({(int)response.StatusCode}).", body, TryGetRetryAfter(response));
+            throw new GraphApiException(response.StatusCode, $"Graph subscriptions list failed ({(int)response.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(response));
         }
         GraphSubscriptionListResponse? result;
         try {

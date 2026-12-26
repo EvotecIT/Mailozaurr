@@ -35,13 +35,13 @@ public sealed class CmdletRemoveGraphEvent : AsyncPSCmdlet {
     public int TimeoutSeconds { get; set; } = 100;
 
     /// <summary>
-    /// Number of retry attempts on failure.
+    /// <para type="description">Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// Delay between retries in milliseconds.
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -62,24 +62,6 @@ public sealed class CmdletRemoveGraphEvent : AsyncPSCmdlet {
             await MicrosoftGraphUtils.RemoveEventAsync(cred, UserPrincipalName!, EventId!, dryRun: true);
             return;
         }
-        int attempts = 0;
-        Exception? last = null;
-        do {
-            try {
-                await MicrosoftGraphUtils.RemoveEventAsync(cred, UserPrincipalName!, EventId!, dryRun: false);
-                return;
-            } catch (Exception ex) {
-                last = ex;
-                WriteWarning($"Remove-GraphEvent - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
-                    if (ex is GraphApiException gex) WriteError(new ErrorRecord(gex, "GraphApiError", ErrorCategory.InvalidOperation, null));
-                    else WriteError(new ErrorRecord(ex, "GraphError", ErrorCategory.InvalidOperation, null));
-                    return;
-                }
-                if (RetryDelayMilliseconds > 0) await Task.Delay(RetryDelayMilliseconds);
-            }
-            attempts++;
-        } while (attempts <= RetryCount);
-        if (last != null) WriteError(new ErrorRecord(last, "GraphError", ErrorCategory.InvalidOperation, null));
+        await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.RemoveEventAsync(signedIn, UserPrincipalName!, EventId!, dryRun: false));
     }
 }

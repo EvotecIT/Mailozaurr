@@ -183,8 +183,6 @@ public static partial class MicrosoftGraphUtils {
         GraphCredential credential,
         string userPrincipalName) {
         var headers = new Dictionary<string, string>();
-        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
-        headers["Authorization"] = token;
 
         var folderQuery = new Dictionary<string, object> {
                 { "$select", "id,displayName,wellKnownName,totalItemCount,unreadItemCount,childFolderCount" },
@@ -195,6 +193,7 @@ public static partial class MicrosoftGraphUtils {
         int folderCount = 0;
         var foldersStats = new List<GraphMailboxFolderStatistics>();
         while (!string.IsNullOrWhiteSpace(folderUri)) {
+            headers["Authorization"] = await ConnectGraphAsync(credential).ConfigureAwait(false);
             var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", folderUri!, headers).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var folders) && folders.ValueKind == JsonValueKind.Array) {
                 foreach (var item in folders.EnumerateArray()) {
@@ -225,6 +224,7 @@ public static partial class MicrosoftGraphUtils {
             };
         var msgUri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "messages"), msgQuery);
         while (!string.IsNullOrWhiteSpace(msgUri)) {
+            headers["Authorization"] = await ConnectGraphAsync(credential).ConfigureAwait(false);
             var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", msgUri!, headers).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var msgs) && msgs.ValueKind == JsonValueKind.Array) {
                 foreach (var msg in msgs.EnumerateArray()) {

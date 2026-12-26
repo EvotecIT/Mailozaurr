@@ -130,7 +130,7 @@ public sealed class PendingMailQueueService : IMailQueueService {
             [EmailProvider.Gmail] = new GmailPendingMessageSender(),
             [EmailProvider.Graph] = new GraphPendingMessageSender()
         });
-        var processor = new PendingMessageProcessor(repository, senderFactory, observer: observer,
+        var processor = new PendingMessageProcessor(repository, senderFactory, logger: LoggingMessages.Logger, observer: observer,
             deadLetterRepository: deadLetters);
         return processor.ProcessAsync(cancellationToken);
     }

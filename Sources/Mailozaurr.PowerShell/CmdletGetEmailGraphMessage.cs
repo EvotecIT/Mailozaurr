@@ -95,13 +95,13 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     public SwitchParameter HasAttachment { get; set; }
 
     /// <summary>
-    /// When present, retrieves all messages ignoring limit.
+    /// Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.
     /// </summary>
     [Parameter]
     public SwitchParameter All { get; set; }
 
     /// <summary>
-    /// Deletes messages after retrieval when set.
+    /// Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.
     /// </summary>
     [Parameter]
     public SwitchParameter Delete { get; set; }
@@ -125,13 +125,13 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     public int MaxConcurrentRequests { get; set; } = 5;
 
     /// <summary>
-    /// Number of retry attempts on failure.
+    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: when an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// Delay between retries in milliseconds.
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -141,6 +141,12 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override Task ProcessRecordAsync() {
+        MessageSelectionGuard.Check(this, All.IsPresent, Delete.IsPresent,
+            ignoredWithAll: new[] { nameof(Subject), nameof(FromContains), nameof(ToContains), nameof(Priority), nameof(Since), nameof(Before) },
+            otherFilters: new[] { nameof(Filter), nameof(Limit) },
+            unused: Array.Empty<string>());
+        // The first message is read before the limit is checked.
+        if (Delete.IsPresent && Limit < 1) MessageSelectionGuard.Stop(this, "-Limit has to be at least 1 with -Delete. Leave it out to delete every message that matches.");
         var upn = UserPrincipalName;
 
         if (ParameterSetName == "MgGraphRequest") {
@@ -158,49 +164,15 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     private async Task ProcessGraphAsync(GraphCredential cred, string userPrincipalName) {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
-        int attempts = 0;
-        Exception? lastException = null;
-        do {
-            try {
-                var filter = BuildFilter(Filter);
-                var delete = Delete.IsPresent;
-                if (delete && !ShouldProcess(userPrincipalName, "Deleting Graph messages")) {
-                    delete = false;
-                }
-                var messages = await MicrosoftGraphUtils.GetMailMessagesAsync(
-                    cred,
-                    userPrincipalName,
-                    Property,
-                    filter,
-                    Limit);
-
-                foreach (var msg in messages) {
-                    var info = new GraphMessageInfo(msg, userPrincipalName);
-                    WriteObject(info);
-                    if (delete && msg.TryGetValue("id", out var idObj) && idObj is string id) {
-                        await MicrosoftGraphUtils.DeleteMailMessageAsync(cred, userPrincipalName, id);
-                    }
-                }
-                return;
-            } catch (Exception ex) {
-                lastException = ex;
-                WriteWarning($"Get-EmailGraphMessage - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
-                    if (ex is GraphApiException gex) {
-                        WriteError(new ErrorRecord(gex, "GraphApiError", ErrorCategory.InvalidOperation, null));
-                    } else {
-                        WriteError(new ErrorRecord(ex, "GraphError", ErrorCategory.InvalidOperation, null));
-                    }
-                    return;
-                }
-                if (RetryDelayMilliseconds > 0) {
-                    await Task.Delay(RetryDelayMilliseconds);
-                }
-            }
-            attempts++;
-        } while (attempts <= RetryCount);
-        if (lastException is not null) {
-            WriteError(new ErrorRecord(lastException, "GraphError", ErrorCategory.InvalidOperation, null));
+        var filter = BuildFilter(Filter);
+        bool delete = Delete.IsPresent && ShouldProcess(userPrincipalName, "Deleting Graph messages");
+        List<Dictionary<string, object>> messages = new();
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => messages = await MicrosoftGraphUtils.GetMailMessagesAsync(cred, userPrincipalName, Property, filter, Limit))) return;
+        foreach (var msg in messages) {
+            WriteObject(new GraphMessageInfo(msg, userPrincipalName));
+            // Each deletion is repeated on its own, so no message is written twice.
+            if (delete && msg.TryGetValue("id", out var idObj) && idObj is string id &&
+                !await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.DeleteMailMessageAsync(signedIn, userPrincipalName, id))) return;
         }
     }
 
@@ -211,12 +183,25 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
         var filter = BuildFilter(Filter);
         var query = new Dictionary<string, object>();
         if (!string.IsNullOrWhiteSpace(filter)) query["$filter"] = filter;
-        if (Property != null && Property.Length > 0) query["$select"] = string.Join(",", Property);
+        var properties = Property ?? Array.Empty<string>();
+        // Deleting needs the id.
+        if (Delete.IsPresent && properties.Length > 0 && !properties.Contains("id", StringComparer.OrdinalIgnoreCase)) properties = properties.Append("id").ToArray();
+        if (properties.Length > 0) query["$select"] = string.Join(",", properties);
         if (Limit.HasValue) query["$top"] = Limit.Value.ToString();
         var uri = MicrosoftGraphUtils.JoinUriQuery(
             GraphEndpoint.V1,
             MicrosoftGraphUtils.BuildGraphPath("users", userPrincipalName, "messages"),
             query);
+        if (Delete.IsPresent) {
+            bool delete = ShouldProcess(userPrincipalName, "Deleting Graph messages");
+            foreach (var message in GraphRequestRoute.List(this, uri, Limit)) {
+                WriteObject(new GraphMessageInfo(message, userPrincipalName));
+                if (delete && message.TryGetValue("id", out var idObj) && idObj is string id) {
+                    GraphRequestRoute.Delete(this, MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1, MicrosoftGraphUtils.BuildGraphPath("users", userPrincipalName, "messages", id)));
+                }
+            }
+            return Task.CompletedTask;
+        }
 
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         var parameters = new Hashtable { { "Method", "GET" }, { "Uri", GraphRequestRoute.ForMgGraph(uri) } };
@@ -244,6 +229,9 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
             if (!string.IsNullOrWhiteSpace(ToContains)) {
                 filters.Add($"toRecipients/any(r:contains(r/emailAddress/address,'{ToContains!.Replace("'", "''")}'))");
             }
+            if (Priority.HasValue) {
+                filters.Add($"importance eq '{Priority.Value.ToString().ToLowerInvariant()}'");
+            }
             if (Since.HasValue) {
                 filters.Add($"receivedDateTime ge {Since.Value.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}");
             }
@@ -256,7 +244,7 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
         }
         var filter = string.Join(" and ", filters);
         if (!string.IsNullOrWhiteSpace(rawFilter)) {
-            filter = string.IsNullOrWhiteSpace(filter) ? rawFilter! : $"{filter} and {rawFilter}";
+            filter = string.IsNullOrWhiteSpace(filter) ? rawFilter! : $"{filter} and ({rawFilter})";
         }
         return filter;
     }

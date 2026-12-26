@@ -87,7 +87,7 @@ public sealed partial class GraphApiClient {
                 throw new GraphApiException(resp.StatusCode, "Graph authentication failed.", body);
             }
             if (!resp.IsSuccessStatusCode) {
-                throw new GraphApiException(resp.StatusCode, $"Graph mailFolders list failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+                throw new GraphApiException(resp.StatusCode, $"Graph mailFolders list failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
             }
 
             using var doc = JsonDocument.Parse(body);
@@ -164,7 +164,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph mailFolder get failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph mailFolder get failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
         using var doc = JsonDocument.Parse(body);
@@ -237,7 +237,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph messages list failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph messages list failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
         var items = new List<GraphMailMessage>();
@@ -304,7 +304,7 @@ public sealed partial class GraphApiClient {
             var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
             if (!resp.IsSuccessStatusCode) {
-                throw new GraphApiException(resp.StatusCode, $"Graph conversation list failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+                throw new GraphApiException(resp.StatusCode, $"Graph conversation list failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
             }
 
             using var doc = JsonDocument.Parse(body);
@@ -397,7 +397,7 @@ public sealed partial class GraphApiClient {
             var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
             if (!resp.IsSuccessStatusCode) {
-                throw new GraphApiException(resp.StatusCode, $"Graph conversation list failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+                throw new GraphApiException(resp.StatusCode, $"Graph conversation list failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
             }
 
             using var doc = JsonDocument.Parse(body);
@@ -463,7 +463,7 @@ public sealed partial class GraphApiClient {
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
         if (!resp.IsSuccessStatusCode) {
-            throw new GraphApiException(resp.StatusCode, $"Graph message get failed for messageId '{messageId.Trim()}' ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph message get failed for messageId '{messageId.Trim()}' ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
         using var doc = JsonDocument.Parse(body);
@@ -503,7 +503,7 @@ public sealed partial class GraphApiClient {
 #else
             var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
-            throw new GraphApiException(resp.StatusCode, $"Graph MIME fetch failed ({(int)resp.StatusCode}).", body, TryGetRetryAfter(resp));
+            throw new GraphApiException(resp.StatusCode, $"Graph MIME fetch failed ({(int)resp.StatusCode}).", body, GraphRetryHelper.ReadRetryAfter(resp));
         }
 
 #if NET5_0_OR_GREATER

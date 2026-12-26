@@ -71,6 +71,8 @@ public sealed class CmdletClearIMAPJunk : AsyncPSCmdlet {
 
     /// <inheritdoc />
     protected override async Task ProcessRecordAsync() {
+        // An empty name stands for the inbox.
+        if (Folder != null && string.IsNullOrWhiteSpace(Folder)) MessageSelectionGuard.Stop(this, "-Folder has no name. Name the junk folder, or leave it out to clear Junk.");
         var conn = Client ?? DefaultSessions.ImapSession;
         if (conn != null && conn.Data != null) {
             var folder = Folder ?? "Junk";

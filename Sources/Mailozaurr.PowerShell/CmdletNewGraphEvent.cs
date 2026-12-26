@@ -44,13 +44,13 @@ public sealed class CmdletNewGraphEvent : AsyncPSCmdlet {
     public int TimeoutSeconds { get; set; } = 100;
 
     /// <summary>
-    /// Number of retry attempts on failure.
+    /// <para type="description">Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the event could exist twice and attendees be invited twice. Check the mailbox then.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// Delay between retries in milliseconds.
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -67,30 +67,13 @@ public sealed class CmdletNewGraphEvent : AsyncPSCmdlet {
     private async Task ProcessGraphAsync(GraphCredential cred) {
         var dryRun = !ShouldProcess(UserPrincipalName!, "Creating Graph event");
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
-        int attempts = 0;
-        Exception? last = null;
         GraphEvent toCreate = ParameterSetName == "Builder" ? EventBuilder! : Event!;
         if (dryRun) {
             await MicrosoftGraphUtils.NewEventAsync(cred, UserPrincipalName!, toCreate, dryRun: true);
             return;
         }
-        do {
-            try {
-                var result = await MicrosoftGraphUtils.NewEventAsync(cred, UserPrincipalName!, toCreate, dryRun: false);
-                WriteObject(result);
-                return;
-            } catch (Exception ex) {
-                last = ex;
-                WriteWarning($"New-GraphEvent - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
-                    if (ex is GraphApiException gex) WriteError(new ErrorRecord(gex, "GraphApiError", ErrorCategory.InvalidOperation, null));
-                    else WriteError(new ErrorRecord(ex, "GraphError", ErrorCategory.InvalidOperation, null));
-                    return;
-                }
-                if (RetryDelayMilliseconds > 0) await Task.Delay(RetryDelayMilliseconds);
-            }
-            attempts++;
-        } while (attempts <= RetryCount);
-        if (last != null) WriteError(new ErrorRecord(last, "GraphError", ErrorCategory.InvalidOperation, null));
+        GraphEvent? result = null;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.OnlyIfRefused, RetryCount, RetryDelayMilliseconds, async signedIn => result = await MicrosoftGraphUtils.NewEventAsync(signedIn, UserPrincipalName!, toCreate, dryRun: false))) return;
+        WriteObject(result);
     }
 }

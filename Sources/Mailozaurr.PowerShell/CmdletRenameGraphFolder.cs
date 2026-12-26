@@ -45,11 +45,15 @@ public class CmdletRenameGraphFolder : AsyncPSCmdlet {
     [Parameter]
     public int MaxConcurrentRequests { get; set; } = 5;
 
-    /// <summary>Number of retries on transient errors.</summary>
+    /// <summary>
+    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
+    /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
-    /// <summary>Delay between retries in milliseconds.</summary>
+    /// <summary>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
+    /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
 
@@ -78,32 +82,7 @@ public class CmdletRenameGraphFolder : AsyncPSCmdlet {
             await MicrosoftGraphUtils.RenameFolderAsync(cred, UserPrincipalName!, FolderId!, NewName!, dryRun: true);
             return;
         }
-        int attempts = 0;
-        Exception? lastException = null;
-        do {
-            try {
-                await MicrosoftGraphUtils.RenameFolderAsync(cred, UserPrincipalName!, FolderId!, NewName!, dryRun: false);
-                return;
-            } catch (Exception ex) {
-                lastException = ex;
-                WriteWarning($"Rename-GraphFolder - {ex.Message}");
-                if (!Helpers.IsTransient(ex) || attempts >= RetryCount) {
-                    if (ex is GraphApiException gex) {
-                        WriteError(new ErrorRecord(gex, "GraphApiError", ErrorCategory.InvalidOperation, null));
-                    } else {
-                        WriteError(new ErrorRecord(ex, "GraphError", ErrorCategory.InvalidOperation, null));
-                    }
-                    return;
-                }
-                if (RetryDelayMilliseconds > 0) {
-                    await Task.Delay(RetryDelayMilliseconds);
-                }
-            }
-            attempts++;
-        } while (attempts <= RetryCount);
-        if (lastException is not null) {
-            WriteError(new ErrorRecord(lastException, "GraphError", ErrorCategory.InvalidOperation, null));
-        }
+        await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.RenameFolderAsync(signedIn, UserPrincipalName!, FolderId!, NewName!, dryRun: false));
     }
 
     private void ProcessMgGraph() {

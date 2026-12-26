@@ -147,7 +147,7 @@ public partial class Graph {
                 var errorMessage = (error == null || error.Error == null)
                     ? $"Unknown error: {uploadSessionContent}"
                     : $"Error code: {error.Error.Code}, message: {error.Error.Message}";
-                var retryAfter = ParseRetryAfter(uploadSessionResponse);
+                var retryAfter = GraphRetryHelper.ReadRetryAfter(uploadSessionResponse);
                 throw new GraphApiException(uploadSessionResponse.StatusCode, errorMessage, uploadSessionContent, retryAfter);
             }
 
@@ -184,7 +184,7 @@ public partial class Graph {
             var errorMessage = error?.Error == null
                 ? $"Unknown error: {responseContent}"
                 : $"Error code: {error.Error.Code}, message: {error.Error.Message}";
-            throw new GraphApiException(response.StatusCode, errorMessage, responseContent, ParseRetryAfter(response));
+            throw new GraphApiException(response.StatusCode, errorMessage, responseContent, GraphRetryHelper.ReadRetryAfter(response));
         }
     }
 
@@ -490,7 +490,7 @@ public partial class Graph {
                 throw;
             } catch (Exception ex) {
                 var shouldRetry = (policy?.RetryOnTransient ?? true) ? GraphRetryHelper.IsTransient(ex) : RetryAlways;
-                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries) {
+                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries || GraphRetryHelper.AsksToWaitTooLong(ex)) {
                     throw;
                 }
                 await DelayWithBackoffAsync(policy, attempts, (ex as GraphApiException)?.RetryAfter, ex, cancellationToken);
@@ -533,7 +533,7 @@ public partial class Graph {
                 throw;
             } catch (Exception ex) {
                 var shouldRetry = (policy?.RetryOnTransient ?? true) ? GraphRetryHelper.IsTransient(ex) : RetryAlways;
-                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries) {
+                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries || GraphRetryHelper.AsksToWaitTooLong(ex)) {
                     throw;
                 }
                 var retryAfter = (ex as GraphApiException)?.RetryAfter;
@@ -566,7 +566,7 @@ public partial class Graph {
                 throw;
             } catch (Exception ex) {
                 var shouldRetry = (policy?.RetryOnTransient ?? true) ? GraphRetryHelper.IsTransient(ex) : RetryAlways;
-                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries) {
+                if ((!shouldRetry && !RetryAlways) || attempts >= maxRetries || GraphRetryHelper.AsksToWaitTooLong(ex)) {
                     throw;
                 }
                 var retryAfter = (ex as GraphApiException)?.RetryAfter;
@@ -602,26 +602,12 @@ public partial class Graph {
                 var errorMessage = (error == null || error.Error == null)
                     ? $"Unknown error: {responseContent}"
                     : $"Error code: {error.Error.Code}, message: {error.Error.Message}";
-                var retryAfter = ParseRetryAfter(uploadChunkResponse);
+                var retryAfter = GraphRetryHelper.ReadRetryAfter(uploadChunkResponse);
                 throw new GraphApiException(uploadChunkResponse.StatusCode, errorMessage, responseContent, retryAfter);
             }
         } finally {
             MicrosoftGraphUtils.ConcurrencySemaphore.Release();
         }
-    }
-
-    private static TimeSpan? ParseRetryAfter(HttpResponseMessage response) {
-        if (response.Headers.TryGetValues("Retry-After", out var values)) {
-            var first = values.FirstOrDefault();
-            if (int.TryParse(first, out var seconds)) {
-                return TimeSpan.FromSeconds(Math.Max(0, seconds));
-            }
-            if (DateTimeOffset.TryParse(first, out var ts)) {
-                var delta = ts - DateTimeOffset.UtcNow;
-                return delta > TimeSpan.Zero ? delta : TimeSpan.Zero;
-            }
-        }
-        return null;
     }
 
     private async Task DelayWithBackoffAsync(GraphSendPolicy? policy, int attempts, TimeSpan? retryAfter, Exception ex, CancellationToken cancellationToken) {

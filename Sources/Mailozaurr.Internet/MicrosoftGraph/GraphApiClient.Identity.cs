@@ -36,7 +36,7 @@ public sealed partial class GraphApiClient {
                 response.StatusCode,
                 $"Graph application credential probe failed ({(int)response.StatusCode}).",
                 string.Empty,
-                TryGetRetryAfter(response));
+                GraphRetryHelper.ReadRetryAfter(response));
         }
         return true;
     }
@@ -93,7 +93,7 @@ public sealed partial class GraphApiClient {
                 response.StatusCode,
                 $"Graph identity probe failed ({(int)response.StatusCode}).",
                 body,
-                TryGetRetryAfter(response));
+                GraphRetryHelper.ReadRetryAfter(response));
         }
 
         using var document = JsonDocument.Parse(body);

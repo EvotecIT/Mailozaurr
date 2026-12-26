@@ -10,7 +10,7 @@ public static partial class MicrosoftGraphUtils {
     // OAuth error name and Entra error codes; provider descriptions and response bodies are never exposed.
     internal static async Task<GraphAuthorization> AcquireClientCredentialsAuthorizationAsync(
         GraphCredential credential, string tenant, string resource, HttpClient client, CancellationToken cancellationToken) {
-        GraphApiException? rejection = null;
+        string? description = null;
         try {
             var form = new Dictionary<string, string> {
                 ["grant_type"] = "client_credentials",
@@ -25,11 +25,11 @@ public static partial class MicrosoftGraphUtils {
                 using (var content = new FormUrlEncodedContent(form)) {
                     response = await client.PostAsync(url, content, cancellationToken).ConfigureAwait(false);
                 }
-                if ((int)response.StatusCode == 429) {
-                    TimeSpan delay = GetRetryAfterDelay(response);
+                TimeSpan? delay = GraphRetryHelper.ReadRetryAfter(response);
+                if ((int)response.StatusCode == 429 && !GraphRetryHelper.AsksToWaitTooLong(delay)) {
                     response.Dispose();
                     response = null;
-                    if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                    if (delay > TimeSpan.Zero) await Task.Delay(delay.Value, cancellationToken).ConfigureAwait(false);
                     using var retryContent = new FormUrlEncodedContent(form);
                     response = await client.PostAsync(url, retryContent, cancellationToken).ConfigureAwait(false);
                 }
@@ -44,8 +44,8 @@ public static partial class MicrosoftGraphUtils {
                     } catch (Exception) when (!cancellationToken.IsCancellationRequested) {
                         // The description is optional; an unreadable body still reports the status code.
                     }
-                    rejection = new GraphApiException(response.StatusCode, GraphAuthenticationError.Describe(errorBody), string.Empty);
-                    throw rejection;
+                    description = GraphAuthenticationError.Describe(errorBody);
+                    throw new GraphApiException(response.StatusCode, description, string.Empty, GraphRetryHelper.ReadRetryAfter(response));
                 }
 #if NET5_0_OR_GREATER
                 string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -76,9 +76,8 @@ public static partial class MicrosoftGraphUtils {
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw new OperationCanceledException("Microsoft Graph authentication canceled.", cancellationToken);
         } catch (GraphApiException ex) {
-            // Only the rejection built above carries a safe description; anything else could hold provider text.
-            string message = rejection != null && ReferenceEquals(ex, rejection) ? ex.Message : AuthenticationFailure;
-            throw new GraphApiException(ex.StatusCode, message, string.Empty);
+            // Only the description built above is safe; anything else could hold provider text.
+            throw new GraphApiException(ex.StatusCode, description ?? AuthenticationFailure, string.Empty, ex.RetryAfter);
         } catch (HttpRequestException ex) {
             // Preserve HTTP retry classification without retaining provider messages or inner exceptions.
 #if NET5_0_OR_GREATER

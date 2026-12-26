@@ -60,20 +60,6 @@ namespace Mailozaurr {
         internal static Task<string> ConnectGraphAsync(GraphCredential credential, CancellationToken cancellationToken = default) =>
             ConnectO365GraphAsync(credential, credential.DirectoryId, MicrosoftCloudEndpoints.For(credential.Cloud).GraphResource, cancellationToken);
 
-        private static TimeSpan GetRetryAfterDelay(HttpResponseMessage response) {
-            if (response.Headers.TryGetValues("Retry-After", out var values)) {
-                var value = System.Linq.Enumerable.FirstOrDefault(values);
-                if (int.TryParse(value, out var seconds)) {
-                    return TimeSpan.FromSeconds(seconds);
-                }
-                if (DateTimeOffset.TryParse(value, out var date)) {
-                    var diff = date - DateTimeOffset.UtcNow;
-                    return diff > TimeSpan.Zero ? diff : TimeSpan.Zero;
-                }
-            }
-            return TimeSpan.Zero;
-        }
-
         /// <summary>
         /// Gets or sets the timeout for HTTP operations in seconds.
         /// </summary>
@@ -278,6 +264,7 @@ namespace Mailozaurr {
         /// <summary>
         /// Connects to O365 Graph with retry logic and returns the Authorization header value.
         /// </summary>
+        /// <remarks>Throttling, server errors and lost connections are retried, after the wait the server asks for when that is longer. When it asks for more than five minutes, the error is returned instead.</remarks>
         public static async Task<string> ConnectO365GraphWithRetryAsync(
             GraphCredential credential,
             string tenantDomain,
@@ -292,11 +279,11 @@ namespace Mailozaurr {
                     return await ConnectO365GraphAsync(credential, tenantDomain, resource, cancellationToken).ConfigureAwait(false);
                 } catch (Exception ex) {
                     LoggingMessages.Logger.WriteWarning($"Connect-EmailGraph - {ex.Message}");
-                    if ((!Helpers.IsTransient(ex)) || attempts >= retryCount) {
+                    if (!GraphRetryHelper.IsTransient(ex) || attempts >= retryCount || GraphRetryHelper.AsksToWaitTooLong(ex)) {
                         throw;
                     }
-                    var delay = (int)Math.Round(retryDelayMilliseconds * Math.Pow(retryDelayBackoff, attempts));
-                    if (delay > 0) {
+                    TimeSpan delay = GraphRetryHelper.GetRetryDelay(ex, (int)Math.Round(retryDelayMilliseconds * Math.Pow(retryDelayBackoff, attempts)));
+                    if (delay > TimeSpan.Zero) {
                         await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
                     }
                 }
@@ -376,10 +363,11 @@ namespace Mailozaurr {
                     }
                     response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
                     if ((int)response.StatusCode != 429 || attempt == 1) break;
-                    var delay = GetRetryAfterDelay(response);
+                    TimeSpan? delay = GraphRetryHelper.ReadRetryAfter(response);
+                    if (GraphRetryHelper.AsksToWaitTooLong(delay)) break;
                     response.Dispose();
                     response = null;
-                    if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                    if (delay > TimeSpan.Zero) await Task.Delay(delay.Value, cancellationToken).ConfigureAwait(false);
                 }
 #if NET5_0_OR_GREATER
                 var responseContent = await response!.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -387,12 +375,11 @@ namespace Mailozaurr {
                 var responseContent = await response!.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
                 if (!response.IsSuccessStatusCode) {
-                    TimeSpan retryAfter = GetRetryAfterDelay(response);
                     throw new GraphApiException(
                         response.StatusCode,
                         $"InvokeGraphApiAsync - Error: {response.StatusCode} - {responseContent}",
                         responseContent,
-                        retryAfter > TimeSpan.Zero ? retryAfter : null);
+                        GraphRetryHelper.ReadRetryAfter(response));
                 }
                 // A deletion succeeds with 204 and no content.
                 bool isEmpty = response.StatusCode == HttpStatusCode.NoContent || responseContent.Length == 0 && method.Equals("DELETE", StringComparison.OrdinalIgnoreCase);
