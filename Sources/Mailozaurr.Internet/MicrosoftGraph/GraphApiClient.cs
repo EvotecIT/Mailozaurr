@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -56,13 +57,27 @@ public sealed partial class GraphApiClient : IDisposable {
         }
     }
 
+    /// <summary>
+    /// Returns the full address of a request, and refuses one outside the configured server. A stored delta link can come
+    /// from anywhere, and an address such as <c>//host/path</c> is relative but still names another server.
+    /// </summary>
+    private Uri ResolveRequestAddress(Uri? address) {
+        Uri origin = BaseAddress;
+        if (address == null) return origin;
+        Uri? resolved = address;
+        if (!address.IsAbsoluteUri && (!IsPlainPath(address.OriginalString) || !Uri.TryCreate(origin, address, out resolved))) resolved = null;
+        if (resolved != null && IsSameOrigin(resolved, origin)) return resolved;
+        string target = resolved == null ? "the address is not valid" : $"'{resolved.Scheme}://{resolved.Authority}' is not the configured server";
+        throw new InvalidDataException($"The request was not sent, because {target}. Microsoft Graph is at '{origin}'.");
+    }
+
+    // Programs disagree about backslashes, control characters and a scheme without slashes, so none of them is accepted.
+    private static bool IsPlainPath(string path) =>
+        path.IndexOf('\\') < 0 && !path.Any(char.IsControl) && !(path.IndexOf(':') is > 0 and var colon && Uri.CheckSchemeName(path.Substring(0, colon)));
+
     private void ApplyAuthHeader(HttpRequestMessage request) {
-        if (_requestBaseAddress != null && request.RequestUri != null && !request.RequestUri.IsAbsoluteUri)
-            request.RequestUri = new Uri(_requestBaseAddress, request.RequestUri);
-        // Next and delta links are absolute, and a stored delta link can come from anywhere.
-        if (request.RequestUri is { IsAbsoluteUri: true } address && !IsSameOrigin(address, BaseAddress)) {
-            throw new InvalidDataException($"The request was not sent, because '{address.Scheme}://{address.Authority}' is not the configured Microsoft Graph address '{BaseAddress}'.");
-        }
+        // Checked in full before the token is added, because HttpClient would resolve a relative address only afterwards.
+        request.RequestUri = ResolveRequestAddress(request.RequestUri);
         request.Headers.TryAddWithoutValidation("Prefer", ImmutableIdPreference);
 
         // Avoid mutating HttpClient.DefaultRequestHeaders.Authorization (thread-safety + token refresh semantics).

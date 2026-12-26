@@ -82,6 +82,53 @@ public sealed class MicrosoftCloudTests : IDisposable {
     }
 
     [Theory]
+    [InlineData("//example.test/x")]
+    [InlineData("///example.test/x")]
+    [InlineData("\\\\example.test\\x")]
+    [InlineData("/\\example.test/x")]
+    [InlineData("\\/example.test/x")]
+    [InlineData("https:example.test/x")]
+    [InlineData("https:/example.test/x")]
+    [InlineData("  //example.test/x")]
+    [InlineData("\t//example.test/x")]
+    [InlineData("\u0001//example.test/x")]
+    [InlineData("/\t/example.test/x")]
+    [InlineData("https://graph.microsoft.com@example.test/x")]
+    [InlineData("https://user@graph.microsoft.com/x")]
+    [InlineData("https://graph.microsoft.com:444/x")]
+    [InlineData("http://graph.microsoft.com/x")]
+    [InlineData("//graph.microsoft.com:444/x")]
+    [InlineData("//user@graph.microsoft.com/x")]
+    public async Task ACursorThatNamesAnotherServerGetsNoToken(string cursor) {
+        var credential = new OAuthCredential { AccessToken = "token", ExpiresOn = DateTimeOffset.MaxValue };
+        var handler = new RecordingHandler(Json("{\"value\":[]}"), Json("{\"value\":[]}"));
+        using var owned = new GraphApiClient(credential);
+        FieldInfo inner = typeof(GraphApiClient).GetField("_client", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        HandlerField.SetValue(inner.GetValue(owned), handler);
+        using var shared = new GraphApiClient(new HttpClient(handler), credential: credential);
+
+        foreach (GraphApiClient client in new[] { owned, shared }) {
+            // .NET Framework refuses a network path before it gets that far.
+            Exception? error = await Record.ExceptionAsync(() => client.DeltaMessagesAsync("inbox", cursor));
+            Assert.True(error is InvalidDataException or ArgumentException, $"{error}");
+        }
+        Assert.Empty(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData("me/mailFolders/inbox/messages/delta?$deltatoken=a:b")]
+    [InlineData("/v1.0/me/mailFolders/inbox/messages/delta?$deltatoken=a:b")]
+    [InlineData(" https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta?$deltatoken=a:b ")]
+    public async Task ACursorOfTheConfiguredServerContinues(string cursor) {
+        var handler = new RecordingHandler(Json("{\"value\":[]}"));
+        using var client = new GraphApiClient(new HttpClient(handler), credential: new OAuthCredential { AccessToken = "token", ExpiresOn = DateTimeOffset.MaxValue });
+        await client.DeltaMessagesAsync("inbox", cursor);
+        HttpRequestMessage request = Assert.Single(handler.Requests);
+        Assert.Equal("https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta?$deltatoken=a:b", request.RequestUri!.AbsoluteUri);
+        Assert.Equal("Bearer token", request.Headers.Authorization!.ToString());
+    }
+
+    [Theory]
     [InlineData("https://example.test/upload")]
     [InlineData("https://outlook.office.com/upload")]
     public async Task AnUploadAddressOutsideTheCloudGetsNoAttachment(string address) {
