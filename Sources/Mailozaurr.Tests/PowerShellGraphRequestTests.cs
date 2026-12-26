@@ -444,4 +444,31 @@ public sealed class PowerShellGraphRequestTests {
             if ($asked -notlike "*importance eq 'low'*") { throw "$($route.Keys) asked for: $asked" }
         }
         """);
+
+    [Fact]
+    public void DeletingStopsWhenAFilterWouldBeIgnored() => Run("""
+        $filters = @{ Subject = 'x'; FromContains = 'x'; ToContains = 'x'; Priority = 'Low'; Since = [datetime] '2026-01-01'; Before = [datetime] '2026-01-01' }
+        foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
+            function Assert-Stopped($Arguments, $Expected) {
+                [RecordingHandler]::Hosts.Clear()
+                [RecordingHandler]::Requests.Clear()
+                $problem = $null
+                try { $null = Get-EmailGraphMessage @user @route @Arguments -Delete } catch { $problem = "$_" }
+                if ([RecordingHandler]::Hosts.Count -or [RecordingHandler]::Requests.Count) { throw "$($route.Keys) with $($Arguments.Keys) sent requests: $([RecordingHandler]::Requests)" }
+                if ($problem -notlike $Expected) { throw "$($route.Keys) with $($Arguments.Keys) said: $problem" }
+            }
+            foreach ($name in $filters.Keys) {
+                Assert-Stopped @{ All = $true; $name = $filters[$name] } "*-All ignores -$name,*Leave out -All*"
+                # Reading is not dangerous, so it still returns everything.
+                $filter = @{ $name = $filters[$name] }
+                [RecordingHandler]::Addresses.Clear()
+                $sent = Get-Requests { Get-EmailGraphMessage -UserPrincipalName joe@example.test @route @filter -All -WarningVariable script:warnings 3>$null }
+                if ("$script:warnings" -notlike "*-$name is ignored because of -All*") { throw "$name warned: $script:warnings" }
+                if ("$sent $([RecordingHandler]::Addresses)" -like '*filter=*') { throw "$name changed the result: $sent $([RecordingHandler]::Addresses)" }
+            }
+            Assert-Stopped @{ Subject = '' } '*-Subject has no value*'
+            Assert-Stopped @{ Since = $null; Filter = ' ' } '*-Since, -Filter has no value*'
+            Assert-Stopped @{ Limit = 0 } '*-Limit has to be at least 1*'
+        }
+        """);
 }

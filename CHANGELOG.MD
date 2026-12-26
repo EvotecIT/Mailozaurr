@@ -1,5 +1,11 @@
 ﻿#### Unreleased
 
+- **Data loss in earlier versions:** `-All -Delete` ignored the other filters. `Get-EmailGraphMessage`, `Get-IMAPMessage` and `Get-POP3Message` with, for example, `-All -Subject 'Report' -Delete` deleted every message, not only the matching ones. This now stops with an error before anything is deleted: leave out `-All` to delete the matching messages, or the filters to delete all. Check scripts that use both.
+- The same commands also stop with `-Delete` when a filter has no value, such as an empty variable for `-Subject`. The filter was ignored before, so everything else matched.
+- `Get-IMAPMessage` ignores `-UidStart`, `-UidEnd`, `-SequenceStart` and `-SequenceEnd`, and `Get-POP3Message` ignores `-Index` and `-Count`, as in earlier versions. With `-Delete` they deleted every message that matched the rest, and are now refused. Use `Remove-IMAPMessage -Uid` or `Remove-POP3Message -Index` instead.
+- Without `-Delete` all of these return the same messages as before, with a warning that names the ignored parameters.
+- `Clear-IMAPJunk` refuses an empty `-Folder`. It cleared the inbox before.
+- `Get-EmailGraphMessage -Delete -Limit 0` is refused. It deleted one message before.
 - Microsoft 365 tenants in the US Government GCC High and DoD clouds and in China (21Vianet) work with `-Cloud USGov`, `USGovDoD` or `China` on `Connect-EmailGraph`, `Connect-OAuthO365`, `ConvertTo-GraphCredential` and `ConvertTo-GraphCertificateCredential`, with the profile setting `cloud`, and with `GraphCredential.Cloud` in .NET. The connection, credential or profile carries the cloud to later commands. The default is still the worldwide cloud, and saved profiles keep working. `-MgGraphRequest` follows the environment of `Connect-MgGraph`.
 - Microsoft Graph tokens stay in their cloud. Page links, change cursors and upload addresses that lead to another host are refused, and redirects are no longer followed.
 - `Get-GraphAutomaticReply` and `Set-GraphAutomaticReply` read and set automatic replies (out of office) with their schedule, the internal and external text and the external audience. Only the settings you give are changed. They need the `MailboxSettings.Read` or `MailboxSettings.ReadWrite` permission.

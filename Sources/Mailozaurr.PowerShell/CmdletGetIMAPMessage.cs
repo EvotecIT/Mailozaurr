@@ -49,25 +49,25 @@ public sealed class CmdletGetIMAPMessage : AsyncPSCmdlet {
     public FolderAccess FolderAccess { get; set; } = FolderAccess.ReadOnly;
 
     /// <summary>
-    /// <para type="description">Specifies the starting sequence number of messages to retrieve.</para>
+    /// <para type="description">Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</para>
     /// </summary>
     [Parameter(Position = 2, ParameterSetName = SequenceParameterSet)]
     public int? SequenceStart { get; set; }
 
     /// <summary>
-    /// <para type="description">Specifies the ending sequence number of messages to retrieve. If not provided, only <c>SequenceStart</c> is fetched.</para>
+    /// <para type="description">Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</para>
     /// </summary>
     [Parameter(Position = 3, ParameterSetName = SequenceParameterSet)]
     public int? SequenceEnd { get; set; }
 
     /// <summary>
-    /// <para type="description">Specifies the starting UID of messages to retrieve.</para>
+    /// <para type="description">Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.</para>
     /// </summary>
     [Parameter(Position = 2, ParameterSetName = UidParameterSet)]
     public uint? UidStart { get; set; }
 
     /// <summary>
-    /// <para type="description">Specifies the ending UID of messages to retrieve. If not provided, only <c>UidStart</c> is fetched.</para>
+    /// <para type="description">Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.</para>
     /// </summary>
     [Parameter(Position = 3, ParameterSetName = UidParameterSet)]
     public uint? UidEnd { get; set; }
@@ -109,13 +109,13 @@ public sealed class CmdletGetIMAPMessage : AsyncPSCmdlet {
     public SwitchParameter HasAttachment { get; set; }
 
     /// <summary>
-    /// <para type="description">If set, retrieves all messages ignoring other filters.</para>
+    /// <para type="description">If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</para>
     /// </summary>
     [Parameter]
     public SwitchParameter All { get; set; }
 
     /// <summary>
-    /// <para type="description">If set, deletes the retrieved messages.</para>
+    /// <para type="description">If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</para>
     /// </summary>
     [Parameter]
     public SwitchParameter Delete { get; set; }
@@ -136,6 +136,11 @@ public sealed class CmdletGetIMAPMessage : AsyncPSCmdlet {
     /// Opens the inbox folder and retrieves messages if message parameters are specified.
     /// </summary>
     protected override async Task ProcessRecordAsync() {
+        MessageSelectionGuard.Check(this, All.IsPresent, Delete.IsPresent,
+            ignoredWithAll: new[] { nameof(Subject), nameof(FromContains), nameof(ToContains), nameof(Since), nameof(Before) },
+            otherFilters: new[] { nameof(Priority), nameof(SearchQuery) },
+            unused: new[] { nameof(SequenceStart), nameof(SequenceEnd), nameof(UidStart), nameof(UidEnd) },
+            alternative: "Use Remove-IMAPMessage -Uid to delete chosen messages.");
         var conn = Client ?? DefaultSessions.ImapSession;
         if (conn != null && conn.Data != null) {
             var folder = conn.Folder?.FullName;

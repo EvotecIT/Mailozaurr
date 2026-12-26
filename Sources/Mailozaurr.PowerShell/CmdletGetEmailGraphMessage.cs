@@ -95,13 +95,13 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     public SwitchParameter HasAttachment { get; set; }
 
     /// <summary>
-    /// When present, retrieves all messages ignoring limit.
+    /// Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.
     /// </summary>
     [Parameter]
     public SwitchParameter All { get; set; }
 
     /// <summary>
-    /// Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection.
+    /// Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.
     /// </summary>
     [Parameter]
     public SwitchParameter Delete { get; set; }
@@ -141,6 +141,12 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override Task ProcessRecordAsync() {
+        MessageSelectionGuard.Check(this, All.IsPresent, Delete.IsPresent,
+            ignoredWithAll: new[] { nameof(Subject), nameof(FromContains), nameof(ToContains), nameof(Priority), nameof(Since), nameof(Before) },
+            otherFilters: new[] { nameof(Filter), nameof(Limit) },
+            unused: Array.Empty<string>());
+        // The first message is read before the limit is checked.
+        if (Delete.IsPresent && Limit < 1) MessageSelectionGuard.Stop(this, "-Limit has to be at least 1 with -Delete. Leave it out to delete every message that matches.");
         var upn = UserPrincipalName;
 
         if (ParameterSetName == "MgGraphRequest") {
