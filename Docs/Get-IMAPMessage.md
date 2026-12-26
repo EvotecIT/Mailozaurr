@@ -37,7 +37,7 @@ Get-IMAPMessage -All
 ## PARAMETERS
 
 ### -All
-If set, retrieves all messages ignoring other filters.
+If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.
 
 ```yaml
 Type: SwitchParameter
@@ -85,7 +85,7 @@ Accept wildcard characters: False
 ```
 
 ### -Delete
-If set, deletes the retrieved messages.
+If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.
 
 ```yaml
 Type: SwitchParameter
@@ -181,7 +181,7 @@ Accept wildcard characters: False
 ```
 
 ### -SequenceEnd
-Specifies the ending sequence number of messages to retrieve. If not provided, only SequenceStart is fetched.
+Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.
 
 ```yaml
 Type: Int32
@@ -197,7 +197,7 @@ Accept wildcard characters: False
 ```
 
 ### -SequenceStart
-Specifies the starting sequence number of messages to retrieve.
+Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.
 
 ```yaml
 Type: Int32
@@ -261,7 +261,7 @@ Accept wildcard characters: False
 ```
 
 ### -UidEnd
-Specifies the ending UID of messages to retrieve. If not provided, only UidStart is fetched.
+Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.
 
 ```yaml
 Type: UInt32
@@ -277,7 +277,7 @@ Accept wildcard characters: False
 ```
 
 ### -UidStart
-Specifies the starting UID of messages to retrieve.
+Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.
 
 ```yaml
 Type: UInt32

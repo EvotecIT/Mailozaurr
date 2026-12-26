@@ -12543,7 +12543,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>When present, retrieves all messages ignoring limit.</maml:para>
+            <maml:para>Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -12579,7 +12579,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection.</maml:para>
+            <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -12789,7 +12789,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>When present, retrieves all messages ignoring limit.</maml:para>
+            <maml:para>Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -12813,7 +12813,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection.</maml:para>
+            <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -13035,7 +13035,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>When present, retrieves all messages ignoring limit.</maml:para>
+          <maml:para>Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -13071,7 +13071,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Delete</maml:name>
         <maml:description>
-          <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection.</maml:para>
+          <maml:para>Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -15667,7 +15667,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, retrieves all messages ignoring other filters.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15703,7 +15703,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15785,7 +15785,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
           <maml:name>SequenceEnd</maml:name>
           <maml:description>
-            <maml:para>Specifies the ending sequence number of messages to retrieve. If not provided, only SequenceStart is fetched.</maml:para>
+            <maml:para>Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15797,7 +15797,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>SequenceStart</maml:name>
           <maml:description>
-            <maml:para>Specifies the starting sequence number of messages to retrieve.</maml:para>
+            <maml:para>Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15870,7 +15870,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, retrieves all messages ignoring other filters.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15906,7 +15906,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -16024,7 +16024,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
           <maml:name>UidEnd</maml:name>
           <maml:description>
-            <maml:para>Specifies the ending UID of messages to retrieve. If not provided, only UidStart is fetched.</maml:para>
+            <maml:para>Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
           <dev:type>
@@ -16036,7 +16036,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>UidStart</maml:name>
           <maml:description>
-            <maml:para>Specifies the starting UID of messages to retrieve.</maml:para>
+            <maml:para>Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
           <dev:type>
@@ -16073,7 +16073,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>If set, retrieves all messages ignoring other filters.</maml:para>
+          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -16109,7 +16109,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Delete</maml:name>
         <maml:description>
-          <maml:para>If set, deletes the retrieved messages.</maml:para>
+          <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -16191,7 +16191,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
         <maml:name>SequenceEnd</maml:name>
         <maml:description>
-          <maml:para>Specifies the ending sequence number of messages to retrieve. If not provided, only SequenceStart is fetched.</maml:para>
+          <maml:para>Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -16203,7 +16203,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>SequenceStart</maml:name>
         <maml:description>
-          <maml:para>Specifies the starting sequence number of messages to retrieve.</maml:para>
+          <maml:para>Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -16251,7 +16251,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
         <maml:name>UidEnd</maml:name>
         <maml:description>
-          <maml:para>Specifies the ending UID of messages to retrieve. If not provided, only UidStart is fetched.</maml:para>
+          <maml:para>Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
         <dev:type>
@@ -16263,7 +16263,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>UidStart</maml:name>
         <maml:description>
-          <maml:para>Specifies the starting UID of messages to retrieve.</maml:para>
+          <maml:para>Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
         <dev:type>
@@ -19051,7 +19051,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, retrieves all messages from the POP3 mailbox.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -19087,7 +19087,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Count</maml:name>
           <maml:description>
-            <maml:para>Specifies the number of messages to retrieve starting from Index. Default is 1.</maml:para>
+            <maml:para>Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -19099,7 +19099,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -19135,7 +19135,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>Index</maml:name>
           <maml:description>
-            <maml:para>Specifies the index of the first message to retrieve. Default is 0 (the first message).</maml:para>
+            <maml:para>Index of the first message. It is currently ignored with a warning, and refused with -Delete.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -19225,7 +19225,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>If set, retrieves all messages from the POP3 mailbox.</maml:para>
+          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -19261,7 +19261,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Count</maml:name>
         <maml:description>
-          <maml:para>Specifies the number of messages to retrieve starting from Index. Default is 1.</maml:para>
+          <maml:para>Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -19273,7 +19273,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Delete</maml:name>
         <maml:description>
-          <maml:para>If set, deletes the retrieved messages.</maml:para>
+          <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -19309,7 +19309,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>Index</maml:name>
         <maml:description>
-          <maml:para>Specifies the index of the first message to retrieve. Default is 0 (the first message).</maml:para>
+          <maml:para>Index of the first message. It is currently ignored with a warning, and refused with -Delete.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>

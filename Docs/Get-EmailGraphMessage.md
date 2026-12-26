@@ -43,7 +43,7 @@ Get-EmailGraphMessage -UserPrincipalName 'Name' -MgGraphRequest
 ## PARAMETERS
 
 ### -All
-When present, retrieves all messages ignoring limit.
+Ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Filter, -HasAttachment and -Limit still apply.
 
 ```yaml
 Type: SwitchParameter
@@ -91,7 +91,7 @@ Accept wildcard characters: False
 ```
 
 ### -Delete
-Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection.
+Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection. The command stops before the first request when a filter has no value or would be ignored.
 
 ```yaml
 Type: SwitchParameter
