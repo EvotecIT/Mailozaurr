@@ -122,7 +122,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryCount
-Number of retry attempts after a temporary failure.
+Number of times to repeat the request after throttling, a server error (5xx) or a lost connection.
 
 ```yaml
 Type: Int32
@@ -138,7 +138,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryDelayMilliseconds
-Delay between retries in milliseconds.
+Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.
 
 ```yaml
 Type: Int32

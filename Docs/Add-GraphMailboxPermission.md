@@ -130,7 +130,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryCount
-Number of retry attempts on failure.
+Number of times to repeat the request when Microsoft Graph throttled it or could not be reached. After a server error (5xx) or a lost connection it is not repeated, because the permission could be added twice. Check the mailbox then. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.
 
 ```yaml
 Type: Int32
@@ -146,7 +146,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryDelayMilliseconds
-Delay between retries in milliseconds.
+Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.
 
 ```yaml
 Type: Int32

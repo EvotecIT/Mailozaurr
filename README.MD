@@ -897,7 +897,7 @@ Mailozaurr v2 includes a built‑in policy for Microsoft Graph sends that handle
 
 - Concurrency limiting to avoid request bursts
 - Exponential backoff with jitter and a max cap
-- Honors Retry-After header on 429
+- Honors Retry-After header on 429. When the server asks to wait more than five minutes, the send stops and reports that time
 - Optional SMTP fallback when Graph rejects the request or the message was never submitted
 
 PowerShell

@@ -91,7 +91,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryCount
-Number of retry attempts when requests fail.
+Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.
 
 ```yaml
 Type: Int32
@@ -107,7 +107,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryDelayMilliseconds
-Delay between retry attempts in milliseconds.
+Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.
 
 ```yaml
 Type: Int32
