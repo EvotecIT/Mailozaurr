@@ -8,13 +8,13 @@ namespace Mailozaurr.PowerShell;
 
 public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// <summary>
-    /// <para>Specifies SMTP servers in preference order. Entries may be bare hosts or SMTP URIs with their own port and security mode. A URI automatically enables the delivery session, including for one server. Required for SMTP scenarios.</para>
+    /// <para>Specifies SMTP servers in preference order. Entries may be bare hosts or SMTP URIs with their own port and security mode. A URI automatically enables the delivery session, including for one server. Without it, SMTP uses the server in the $PSEmailServer variable. Alias: SmtpServer, ComputerName.</para>
     /// </summary>
-    [Parameter(Mandatory = true, ParameterSetName = "SecureString")]
-    [Parameter(Mandatory = true, ParameterSetName = "oAuth")]
-    [Parameter(Mandatory = true, ParameterSetName = "Compatibility")]
-    [Parameter(Mandatory = true, ParameterSetName = "DefaultCredentials")]
-    [Alias("SmtpServer")]
+    [Parameter(Mandatory = false, Position = 3, ParameterSetName = "SecureString")]
+    [Parameter(Mandatory = false, Position = 3, ParameterSetName = "oAuth")]
+    [Parameter(Mandatory = false, Position = 3, ParameterSetName = "Compatibility")]
+    [Parameter(Mandatory = false, Position = 3, ParameterSetName = "DefaultCredentials")]
+    [Alias("SmtpServer", "ComputerName")]
     [ValidateNotNullOrEmpty]
     public string[]? Server { get; set; }
 
@@ -47,7 +47,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     public SmtpDeliverySession? DeliverySession { get; set; }
 
     /// <summary>
-    /// <para>Specifies the port to use on the SMTP server. The default is 587.</para>
+    /// <para>Specifies the port to use on the SMTP server. The default is 587, or 25 when the server comes from $PSEmailServer. Send-MailMessage always used 25, so add -Port 25 for a relay on that port.</para>
     /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
     [Parameter(Mandatory = false, ParameterSetName = "oAuth")]
@@ -70,7 +70,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     public object? From { get; set; }
 
     /// <summary>
-    /// <para>Specifies the reply-to address for the email. If not set, defaults to the From address.</para>
+    /// <para>Specifies the reply-to address for the email. SMTP and Gmail accept several. If not set, defaults to the From address.</para>
     /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
     [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
@@ -80,7 +80,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
     [Parameter(Mandatory = false, ParameterSetName = "SendGrid")]
     [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
-    public string? ReplyTo { get; set; }
+    public string[]? ReplyTo { get; set; }
 
     /// <summary>
     /// <para>Specifies the email addresses to which a carbon copy (CC) of the email message is sent.</para>
@@ -111,27 +111,28 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// <summary>
     /// <para>Specifies the recipient email addresses. Accepts a single address or an array of addresses.</para>
     /// </summary>
-    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
-    [Parameter(Mandatory = false, ParameterSetName = "oAuth")]
-    [Parameter(Mandatory = false, ParameterSetName = "Graph")]
-    [Parameter(Mandatory = false, ParameterSetName = "MgGraphRequest")]
-    [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
-    [Parameter(Mandatory = false, ParameterSetName = "SendGrid")]
-    [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "DefaultCredentials")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "SecureString")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "oAuth")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "Graph")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "MgGraphRequest")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "Compatibility")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "SendGrid")]
+    [Parameter(Mandatory = false, Position = 0, ParameterSetName = "EmailProviders")]
     public object[]? To { get; set; }
 
     /// <summary>
     /// <para>Specifies the subject of the email message.</para>
     /// </summary>
-    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
-    [Parameter(Mandatory = false, ParameterSetName = "oAuth")]
-    [Parameter(Mandatory = false, ParameterSetName = "Graph")]
-    [Parameter(Mandatory = false, ParameterSetName = "MgGraphRequest")]
-    [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
-    [Parameter(Mandatory = false, ParameterSetName = "SendGrid")]
-    [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "DefaultCredentials")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "SecureString")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "oAuth")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "Graph")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "MgGraphRequest")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "Compatibility")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "SendGrid")]
+    [Parameter(Mandatory = false, Position = 1, ParameterSetName = "EmailProviders")]
+    [Alias("sub")]
     public string? Subject { get; set; }
 
     /// <summary>
@@ -145,18 +146,21 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "Graph")]
     [Parameter(Mandatory = false, ParameterSetName = "MgGraphRequest")]
     [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
+    [NetMailEnum]
     [Alias("Importance")]
     public MessagePriority Priority { get; set; } = MessagePriority.Normal;
 
     /// <summary>
-    /// <para>Specifies the encoding for the email message. Recommended to leave as default.</para>
+    /// <para>Accepts the encodings of Send-MailMessage, as a name or a System.Text.Encoding object, so that existing scripts keep working. The value is not used: a message is always sent in ASCII or UTF-8, so no characters are lost.</para>
     /// <para>Acceptable values: ASCII, BigEndianUnicode, Default, Unicode, UTF32, UTF7, UTF8.</para>
     /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
     [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
     [Parameter(Mandatory = false, ParameterSetName = "oAuth")]
     [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
-    [ValidateSet("ASCII", "BigEndianUnicode", "Default", "Unicode", "UTF32", "UTF7", "UTF8")]
+    [Alias("BE")]
+    [MailEncoding]
+    [ArgumentCompleter(typeof(MailEncodingAttribute))]
     public string? Encoding { get; set; } = "Default";
 
     /// <summary>
@@ -166,6 +170,8 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
     [Parameter(Mandatory = false, ParameterSetName = "oAuth")]
     [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
+    [NetMailEnum]
+    [Alias("DNO")]
     public Mailozaurr.DeliveryNotification[]? DeliveryNotificationOption { get; set; }
 
     /// <summary>
@@ -180,11 +186,13 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// <summary>
     /// <para>Specifies a user account or API key/token for authentication. Used for SMTP, SendGrid, and Graph API.</para>
     /// </summary>
+    [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
     [Parameter(Mandatory = true, ParameterSetName = "Graph")]
     [Parameter(Mandatory = true, ParameterSetName = "SendGrid")]
     [Parameter(Mandatory = true, ParameterSetName = "EmailProviders")]
     [Parameter(Mandatory = true, ParameterSetName = "oAuth")]
     [ValidateNotNull]
+    [Credential]
     public PSCredential? Credential { get; set; }
 
     /// <summary>
@@ -243,7 +251,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     public SwitchParameter SkipCertificateValidation { get; set; }
 
     /// <summary>
-    /// <para>Specifies the HTML body of the email message. Use for rich content emails. Alias: Body, HtmlBody.</para>
+    /// <para>Specifies the HTML body of the email message. Use for rich content emails. Alias: HtmlBody.</para>
     /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
     [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
@@ -253,8 +261,35 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
     [Parameter(Mandatory = false, ParameterSetName = "SendGrid")]
     [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
-    [Alias("Body", "HtmlBody")]
+    [Alias("HtmlBody")]
     public string[]? HTML { get; set; }
+
+    /// <summary>
+    /// <para>Specifies the body of the message. It is HTML, as with -HTML, unless -BodyAsHtml:$false is given. Send-MailMessage sent it as plain text unless -BodyAsHtml was given; use -Text for that.</para>
+    /// </summary>
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "DefaultCredentials")]
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "SecureString")]
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "oAuth")]
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "Graph")]
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "MgGraphRequest")]
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "Compatibility")]
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "SendGrid")]
+    [Parameter(Mandatory = false, Position = 2, ParameterSetName = "EmailProviders")]
+    public string[]? Body { get; set; }
+
+    /// <summary>
+    /// <para>Tells whether -Body is HTML. This is the default, so the switch exists for scripts written for Send-MailMessage. -BodyAsHtml:$false sends -Body as plain text.</para>
+    /// </summary>
+    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
+    [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
+    [Parameter(Mandatory = false, ParameterSetName = "oAuth")]
+    [Parameter(Mandatory = false, ParameterSetName = "Graph")]
+    [Parameter(Mandatory = false, ParameterSetName = "MgGraphRequest")]
+    [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
+    [Parameter(Mandatory = false, ParameterSetName = "SendGrid")]
+    [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
+    [Alias("BAH")]
+    public SwitchParameter BodyAsHtml { get; set; }
 
     /// <summary>
     /// <para>Specifies the plain text body of the email message. Alias: TextBody.</para>
@@ -271,7 +306,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     public string[]? Text { get; set; }
 
     /// <summary>
-    /// <para>Specifies file paths to attach to the email message. Alias: Attachments.</para>
+    /// <para>Specifies file paths to attach to the email message. Files piped together with a body, such as Get-ChildItem *.csv | Send-EmailMessage -Text ..., are attached to one message. Alias: Attachments, PsPath.</para>
     /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
     [Parameter(Mandatory = false, ParameterSetName = "SecureString")]
@@ -281,7 +316,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "Compatibility")]
     [Parameter(Mandatory = false, ParameterSetName = "SendGrid")]
     [Parameter(Mandatory = false, ParameterSetName = "EmailProviders")]
-    [Alias("Attachments")]
+    [Alias("Attachments", "PsPath")]
     public object[]? Attachment { get; set; }
 
     /// <summary>

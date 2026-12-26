@@ -27,7 +27,7 @@ public sealed partial class CmdletSendEmailMessage {
 
     private void ApplyContent() {
         if (Content == null) {
-            if (IsBound(nameof(Content)) && !new[] { nameof(HTML), nameof(Text), nameof(Attachment), nameof(InlineAttachment) }.Any(IsBound)) {
+            if (IsBound(nameof(Content)) && !new[] { nameof(HTML), nameof(Body), nameof(Text), nameof(Attachment), nameof(InlineAttachment) }.Any(IsBound)) {
                 throw new MessageContentException("The content to send is null.");
             }
             return;
@@ -38,10 +38,10 @@ public sealed partial class CmdletSendEmailMessage {
         if (!MyInvocation.BoundParameters.ContainsKey(nameof(Subject))) {
             Subject = string.IsNullOrEmpty(content.Subject) ? null : content.Subject;
         }
-        if (!MyInvocation.BoundParameters.ContainsKey(nameof(HTML))) {
+        if (!IsBodyBound(html: true)) {
             HTML = string.IsNullOrEmpty(content.HtmlBody) ? null : new[] { content.HtmlBody };
         }
-        if (!MyInvocation.BoundParameters.ContainsKey(nameof(Text))) {
+        if (!IsBodyBound(html: false)) {
             Text = string.IsNullOrEmpty(content.TextBody) ? null : new[] { content.TextBody };
         }
 
@@ -65,7 +65,7 @@ public sealed partial class CmdletSendEmailMessage {
             return existing;
         }
 
-        var content = RenderedContentReader.Read(adapted, ReadContentProperty, replacesBody: IsBound(nameof(HTML)) || IsBound(nameof(Text)),
+        var content = RenderedContentReader.Read(adapted, ReadContentProperty, replacesBody: IsBodyBound(html: true) || IsBodyBound(html: false),
             addsAttachments: IsBound(nameof(Attachment)) || IsBound(nameof(InlineAttachment)), adapted.BaseObject.GetType().FullName);
         foreach (string name in new[] { "To", "Cc", "Bcc" }) {
             if (ReadContentProperty(adapted, name, out var recipients) && !IsBound(name) &&

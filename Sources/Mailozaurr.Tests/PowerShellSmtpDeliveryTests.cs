@@ -329,6 +329,102 @@ public sealed class PowerShellSmtpDeliveryTests {
         Assert.DoesNotContain("Priority: urgent", sent);
     }
 
+    [Fact]
+    public async Task Command_AcceptsEverySendMailMessageParameter() {
+        await using var smtp = new LoopbackSmtpServer(advertiseDsn: true);
+        RunCommand($$"""
+            Send-EmailMessage 'Ann <ann@example.test>', 'bob@example.test' 'Positions' '<b>body</b>' '127.0.0.1' -From 'Joe <joe@example.test>' -Port {{smtp.Port}} -Suppress
+            $mail = @{ ComputerName = '127.0.0.1'; Port = {{smtp.Port}}; From = 'joe@example.test'; To = 'ann@example.test'; Suppress = $true }
+            Send-EmailMessage @mail -Sub 'Values' -Body '<b>x</b>' -BAH -Encoding ([Text.Encoding]::UTF8) -Priority ([Net.Mail.MailPriority]::High) `
+                -DNO ([Net.Mail.DeliveryNotificationOptions] 'OnSuccess, OnFailure') -ReplyTo 'one@example.test', 'two@example.test'
+            foreach ($encoding in 'ASCII', 'utf8NoBOM', 'iso-8859-1', 65001) {
+                Send-EmailMessage @mail -Subject 'Names' -Body 'x' -BE $encoding -DeliveryNotificationOption 'OnSuccess, OnFailure'
+            }
+            try { Send-EmailMessage @mail -Subject 'Bad' -Body 'x' -Encoding 'no-such-encoding'; throw 'accepted' } catch { if ("$_" -notlike '*not a known encoding*') { throw } }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+        var messages = smtp.Messages.Select(sent => MimeKit.MimeMessage.Load(new MemoryStream(sent))).ToArray();
+
+        Assert.Equal(6, messages.Length);
+        Assert.Equal("Positions", messages[0].Subject);
+        Assert.Equal("<b>body</b>", messages[0].HtmlBody?.Trim());
+        Assert.Equal("\"Ann\" <ann@example.test>, bob@example.test", messages[0].To.ToString());
+        Assert.Equal(MimeKit.MessageImportance.High, messages[1].Importance);
+        Assert.Equal(MimeKit.XMessagePriority.Highest, messages[1].XPriority);
+        Assert.Equal(2, messages[1].ReplyTo.Count);
+        Assert.Equal(5, smtp.RecipientCommands.Count(command => command.Contains("NOTIFY=SUCCESS,FAILURE")));
+    }
+
+    [Fact]
+    public async Task Command_BodyStaysHtmlUnlessPlainTextIsAskedFor() {
+        await using var smtp = new LoopbackSmtpServer();
+        RunCommand($$"""
+            $mail = @{ Server = '127.0.0.1'; Port = {{smtp.Port}}; From = 'joe@example.test'; To = 'ann@example.test'; Suppress = $true }
+            Send-EmailMessage @mail -Body "one`ntwo" -WarningVariable joined -WarningAction SilentlyContinue
+            if ("$joined" -notlike '*-BodyAsHtml:$false*') { throw "Lost line breaks were not reported: $joined" }
+            Send-EmailMessage @mail -Body "<p>one</p>`n<p>two</p>" -WarningVariable markup
+            Send-EmailMessage @mail -Body "one`ntwo" -BodyAsHtml -WarningVariable asked
+            if ($markup -or $asked) { throw 'A body meant as HTML gave a warning' }
+            $PSDefaultParameterValues['Send-EmailMessage:BodyAsHtml'] = $false
+            Send-EmailMessage @mail -Body "one`ntwo" -WarningVariable plain
+            Send-EmailMessage @mail -HTML '<p>html</p>' -Body 'text'
+            if ($plain) { throw 'A plain text body gave a warning' }
+            try { Send-EmailMessage @mail -BodyAsHtml -HTML 'a' -Body 'b'; throw 'accepted' } catch { if ("$_" -notlike '*same part*') { throw } }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+        var messages = smtp.Messages.Select(sent => MimeKit.MimeMessage.Load(new MemoryStream(sent))).ToArray();
+
+        Assert.Equal(5, messages.Length);
+        Assert.All(messages.Take(3), message => Assert.True(message.HtmlBody != null && message.TextBody == null));
+        Assert.Null(messages[3].HtmlBody);
+        Assert.Equal(new[] { "one", "two" }, messages[3].TextBody!.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal(("<p>html</p>", "text"), (messages[4].HtmlBody?.Trim(), messages[4].TextBody?.Trim()));
+    }
+
+    [Fact]
+    public void Command_UsesPSEmailServerOnlyWhenNoServerIsGiven() => RunCommand("""
+        $mail = @{ From = 'joe@example.test'; To = 'ann@example.test'; Body = 'x'; WhatIf = $true }
+        $PSEmailServer = ''
+        try { Send-EmailMessage @mail; throw 'accepted' } catch { if ("$_" -notlike '*PSEmailServer*') { throw } }
+        $PSEmailServer = 'relay.example.test'
+        $credential = New-Object pscredential 'user', (ConvertTo-SecureString 'test-only' -AsPlainText -Force)
+        $targets = @(
+            Send-EmailMessage @mail
+            Send-EmailMessage @mail -Credential $credential
+            Send-EmailMessage @mail -Port 587
+            Send-EmailMessage @mail -SmtpServer 'other.example.test'
+        ) | ForEach-Object { '{0}:{1}' -f $_.Server, $_.Port }
+        if ("$targets" -ne 'relay.example.test:25 relay.example.test:25 relay.example.test:587 other.example.test:587') { throw "Wrong servers: $targets" }
+        Write-Output 'COMMAND_PROOF_PASSED'
+        """);
+
+    [Fact]
+    public async Task Command_AttachesPipedFilesToOneMessageWhenItHasABody() {
+        await using var smtp = new LoopbackSmtpServer();
+        RunCommand($$"""
+            $folder = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
+            $null = New-Item -ItemType Directory $folder, (Join-Path $folder 'folder')
+            try {
+                foreach ($name in 'a.csv', 'b.csv', 'c.eml') { Set-Content (Join-Path $folder $name) 'x' }
+                $mail = @{ SmtpServer = '127.0.0.1'; Port = {{smtp.Port}}; From = 'joe@example.test'; To = 'ann@example.test'; Suppress = $true; ErrorAction = 'SilentlyContinue' }
+                Get-ChildItem $folder -File | Sort-Object Name | Send-EmailMessage @mail -Subject 'Files' -Body 'x'
+                Set-Location $folder
+                '.\a.csv' | Send-EmailMessage @mail -Subject 'Paths' -Text 'x' -Attachments '.\b.csv'
+                Get-ChildItem $folder | Send-EmailMessage @mail -Subject 'With a folder' -Body 'x' -ErrorVariable failures
+                if (@($failures | Where-Object FullyQualifiedErrorId -like 'AttachmentNotFound*').Count -ne 1) { throw "Unexpected errors: $failures" }
+            } finally {
+                Set-Location ([IO.Path]::GetTempPath())
+                Remove-Item $folder -Recurse -Force
+            }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+        var messages = smtp.Messages.Select(sent => MimeKit.MimeMessage.Load(new MemoryStream(sent))).ToArray();
+
+        Assert.Equal(new[] { "Files", "Paths" }, messages.Select(message => message.Subject));
+        Assert.Equal(new[] { "a.csv", "b.csv", "c.eml" }, messages[0].Attachments.Select(part => part.ContentType.Name));
+        Assert.Equal(new[] { "b.csv", "a.csv" }, messages[1].Attachments.Select(part => part.ContentType.Name));
+    }
+
     // The development build keeps the module next to its libraries, so PowerShell 7 needs them in one load context.
     private static void RunWithMailFiles(string body) => RunCommand($$"""
         if ($PSEdition -eq 'Core') { Add-Type -Path '{{Quote(typeof(MailFileMessage).Assembly.Location)}}', '{{Quote(typeof(OfficeIMO.Email.EmailDocument).Assembly.Location)}}' }

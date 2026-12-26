@@ -157,14 +157,23 @@ public partial class ClientSmtp : SmtpClient {
         switch (Priority) {
             case MessagePriority.High:
                 message.Priority = MimeKit.MessagePriority.Urgent;
+                SetImportance(message, MessageImportance.High, XMessagePriority.Highest);
                 break;
             case MessagePriority.Low:
                 message.Priority = MimeKit.MessagePriority.NonUrgent;
+                SetImportance(message, MessageImportance.Low, XMessagePriority.Lowest);
                 break;
             default:
                 message.Priority = MimeKit.MessagePriority.Normal;
                 break;
         }
+    }
+
+    // Outlook and other clients show these and ignore Priority. A header the caller sets wins, so it isn't sent twice.
+    private void SetImportance(MimeMessage message, MessageImportance importance, XMessagePriority priority) {
+        bool HasHeader(string name) => Headers?.Keys.Any(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase)) == true;
+        if (!HasHeader("Importance")) message.Importance = importance;
+        if (!HasHeader("X-Priority")) message.XPriority = priority;
     }
 
     private async Task BuildMessageBodyAsync(MimeMessage message, CancellationToken cancellationToken) {

@@ -9,6 +9,7 @@ namespace Mailozaurr.PowerShell;
 
 public sealed partial class CmdletSendEmailMessage {
     private void ProcessSmtp(string fromEmail, string fromName) {
+        ApplyDefaultServer();
         // Create a LogCollector to capture logs from async operations
         var logCollector = new LogCollector();
 
@@ -26,7 +27,7 @@ public sealed partial class CmdletSendEmailMessage {
                 smtpClient.SentMessageRepository = new FileSentMessageRepository(SentLogPath!);
             }
             smtpClient.From = Helpers.GetFromObject(fromEmail, fromName);
-            smtpClient.ReplyTo = ReplyTo;
+            smtpClient.ReplyTo = ReplyToAddresses;
             smtpClient.Cc = Cc;
             smtpClient.Bcc = Bcc;
             smtpClient.To = To;
@@ -98,6 +99,9 @@ public sealed partial class CmdletSendEmailMessage {
             LogEmitter.EmitLogs(logCollector, this);
 
             if (!status.Status) {
+                if (!IsBound(nameof(Port)) && Port == 587) {
+                    WriteWarning("Send-EmailMessage - Port 587 is the default. Add -Port 25 if the server is a relay that Send-MailMessage reached without -Port.");
+                }
                 if (!Suppress) {
                     WriteObject(status);
                 }
