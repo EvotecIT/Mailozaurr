@@ -12,6 +12,10 @@ namespace Mailozaurr.PowerShell;
 public class ImapConnectionInfo : ConnectionInfoBase {
     /// <summary>IMAP server URI.</summary>
     public string Uri { get; set; } = string.Empty;
+    /// <summary>User name of the sign-in.</summary>
+    public string? UserName { get; set; }
+    /// <summary>Opens the same connection again after it was lost.</summary>
+    internal Func<CancellationToken, Task<ImapClient>>? Reconnect { get; set; }
     /// <summary>Authentication mechanisms supported by the server.</summary>
     public ISet<string>? AuthenticationMechanisms { get; set; }
     /// <summary>Server capabilities.</summary>
