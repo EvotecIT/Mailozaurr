@@ -8,50 +8,41 @@ schema: 2.0.0
 ## SYNOPSIS
 Creates a PSCredential containing a Microsoft Graph access token obtained using certificate authentication.
 
-The ConvertTo-GraphCertificateCredential cmdlet authenticates with Microsoft Graph using a client certificate and returns a PSCredential with the access token. Pass it to Send-EmailMessage -Graph -Credential and acquire a new credential when the token expires.
-
-For new scripts, prefer -CertificatePasswordSecureString or -SecretName rather than passing the certificate password as plain text.
-
 ## SYNTAX
 ### PlainText (Default)
 ```powershell
-ConvertTo-GraphCertificateCredential -ClientId <string> -TenantId <string> -CertificatePath <string> -CertificatePassword <string> [-Scopes <string[]>] [<CommonParameters>]
+ConvertTo-GraphCertificateCredential -ClientId <string> -TenantId <string> -CertificatePath <string> -CertificatePassword <string> [-Scopes <string[]>] [-Cloud <MicrosoftCloud>] [<CommonParameters>]
 ```
 
 ### SecureString
 ```powershell
-ConvertTo-GraphCertificateCredential -ClientId <string> -TenantId <string> -CertificatePath <string> -CertificatePasswordSecureString <securestring> [-Scopes <string[]>] [<CommonParameters>]
+ConvertTo-GraphCertificateCredential -ClientId <string> -TenantId <string> -CertificatePath <string> -CertificatePasswordSecureString <securestring> [-Scopes <string[]>] [-Cloud <MicrosoftCloud>] [<CommonParameters>]
 ```
 
 ### SecretManagement
 ```powershell
-ConvertTo-GraphCertificateCredential -ClientId <string> -TenantId <string> -CertificatePath <string> -SecretName <string> [-VaultName <string>] [-Scopes <string[]>] [<CommonParameters>]
+ConvertTo-GraphCertificateCredential -ClientId <string> -TenantId <string> -CertificatePath <string> -SecretName <string> [-VaultName <string>] [-Scopes <string[]>] [-Cloud <MicrosoftCloud>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
-Creates a PSCredential containing a Microsoft Graph access token obtained using certificate authentication.
-
-The ConvertTo-GraphCertificateCredential cmdlet authenticates with Microsoft Graph using a client certificate and returns a PSCredential with the access token. Use the resulting credential with cmdlets that accept Graph tokens.
+The ConvertTo-GraphCertificateCredential cmdlet authenticates with Microsoft Graph using a client certificate and returns a PSCredential with the access token. Pass it to Send-EmailMessage -Graph -Credential and acquire a new credential when the token expires.
 
 For new scripts, prefer -CertificatePasswordSecureString or -SecretName rather than passing the certificate password as plain text.
+
+This cmdlet simplifies obtaining an app-only token for Microsoft Graph when using certificate authentication. The vault example requires a Get-Secret implementation such as Microsoft.PowerShell.SecretManagement.
 
 ## EXAMPLES
 
 ### EXAMPLE 1
 ```powershell
-ConvertTo-GraphCertificateCredential -ClientId 'Value' -TenantId 'Value' -CertificatePath 'C:\Path' -CertificatePassword 'Value'
+$certificatePassword = Read-Host "Certificate password" -AsSecureString
+ConvertTo-GraphCertificateCredential -ClientId "id" -TenantId "tenant" -CertificatePath "cert.pfx" -CertificatePasswordSecureString $certificatePassword
 ```
 
 
 ### EXAMPLE 2
 ```powershell
-ConvertTo-GraphCertificateCredential -ClientId 'Value' -TenantId 'Value' -CertificatePath 'C:\Path' -SecretName 'Name'
-```
-
-
-### EXAMPLE 3
-```powershell
-ConvertTo-GraphCertificateCredential -ClientId 'Value' -TenantId 'Value' -CertificatePath 'C:\Path' -CertificatePasswordSecureString (Read-Host -AsSecureString)
+ConvertTo-GraphCertificateCredential -ClientId "id" -TenantId "tenant" -CertificatePath "cert.pfx" -SecretName "graph-certificate-password" -VaultName "MailSecrets"
 ```
 
 
@@ -115,6 +106,22 @@ Aliases: None
 Possible values:
 
 Required: True
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Cloud
+Microsoft 365 cloud of the tenant: Global, USGov (GCC High), USGovDoD or China (21Vianet). The names are the ones Connect-MgGraph uses. GCC tenants use Global. The credential carries it, so Send-EmailMessage needs nothing else.
+
+```yaml
+Type: MicrosoftCloud
+Parameter Sets: PlainText, SecureString, SecretManagement
+Aliases: Environment
+Possible values: Global, USGov, USGovDoD, China
+
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
