@@ -31,28 +31,28 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
     /// <summary>
     /// Hashtable representing the rule properties.
     /// </summary>
-    [Parameter(ParameterSetName = "Graph")]
+    [Parameter]
     [ValidateNotNull]
     public Hashtable? Rule { get; set; }
 
     /// <summary>
     /// Existing rule object used for update.
     /// </summary>
-    [Parameter(ParameterSetName = "Graph")]
+    [Parameter]
     [ValidateNotNull]
     public GraphInboxRule? RuleObject { get; set; }
 
     /// <summary>
     /// Graph connection context used for the update.
     /// </summary>
-    [Parameter(ParameterSetName = "Graph", ValueFromPipeline = true)]
+    [Parameter(ValueFromPipeline = true)]
     [ValidateNotNull]
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>
     /// When set, uses <c>Invoke-MgGraphRequest</c> for the update instead of the SDK.
     /// </summary>
-    [Parameter(Mandatory = true, ParameterSetName = "MgGraphRequest")]
+    [Parameter]
     public SwitchParameter MgGraphRequest { get; set; }
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
     /// Executes the cmdlet logic asynchronously.
     /// </summary>
     protected override Task ProcessRecordAsync() {
-        if (ParameterSetName == "MgGraphRequest") {
+        if (GraphRequestRoute.UsesMgGraph(MgGraphRequest, Connection)) {
             ProcessMgGraph();
             return Task.CompletedTask;
         }
@@ -96,11 +96,7 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         int attempts = 0;
         Exception? lastException = null;
-        var rulePayload = Rule ?? throw new PSArgumentNullException(nameof(Rule), "Rule has to be provided or built.");
-        var obj = RuleObject ?? JsonSerializer.Deserialize(JsonSerializer.Serialize(rulePayload, MailozaurrJsonContext.Default.Object), GraphJsonContext.Default.GraphInboxRule);
-        if (obj is null) {
-            throw new PSArgumentException("Graph inbox rule definition cannot be null.");
-        }
+        GraphInboxRule obj = GetRule();
         if (dryRun) {
             await MicrosoftGraphUtils.UpdateRuleAsync(cred, UserPrincipalName!, RuleId!, obj, dryRun: true);
             return;
@@ -130,6 +126,12 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
         }
     }
 
+    private GraphInboxRule GetRule() {
+        if (RuleObject != null) return RuleObject;
+        if (Rule == null) throw new PSArgumentException("Describe the change with -Rule or -RuleObject.");
+        return JsonSerializer.Deserialize(HashtableJson.Convert(Rule), GraphJsonContext.Default.GraphInboxRule)!;
+    }
+
     private void ProcessMgGraph() {
         if (!ShouldProcess(RuleId!, "Updating inbox rule")) {
             return;
@@ -137,15 +139,7 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
         var uri = MicrosoftGraphUtils.JoinUriQuery(
             GraphEndpoint.V1,
             MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "mailFolders", "inbox", "messageRules", RuleId!));
-        var rulePayload = Rule ?? throw new PSArgumentNullException(nameof(Rule), "Rule has to be provided or built.");
-        var bodyObj = RuleObject ?? JsonSerializer.Deserialize(JsonSerializer.Serialize(rulePayload, MailozaurrJsonContext.Default.Object), GraphJsonContext.Default.GraphInboxRule);
-        if (bodyObj is null) {
-            throw new PSArgumentException("Graph inbox rule definition cannot be null.");
-        }
-        if (bodyObj is null) {
-            throw new PSArgumentException("Graph inbox rule definition cannot be null.");
-        }
-        var body = JsonSerializer.Serialize(bodyObj, GraphJsonContext.Default.GraphInboxRule);
+        var body = JsonSerializer.Serialize(GetRule(), GraphJsonContext.Default.GraphInboxRule);
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "PATCH")

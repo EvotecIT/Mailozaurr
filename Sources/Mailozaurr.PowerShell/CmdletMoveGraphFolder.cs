@@ -29,16 +29,16 @@ public class CmdletMoveGraphFolder : AsyncPSCmdlet {
     public string? DestinationFolderId { get; set; }
 
     /// <summary>Move folder to the root.</summary>
-    [Parameter(ParameterSetName = RootParameterSet)]
+    [Parameter(Mandatory = true, ParameterSetName = RootParameterSet)]
     public SwitchParameter Root { get; set; }
 
     /// <summary>Connection information for Microsoft Graph.</summary>
-    [Parameter(ParameterSetName = "Graph")]
+    [Parameter]
     [ValidateNotNull]
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>Use <c>Invoke-MgGraphRequest</c> instead of built-in logic.</summary>
-    [Parameter(Mandatory = true, ParameterSetName = "MgGraphRequest")]
+    [Parameter]
     public SwitchParameter MgGraphRequest { get; set; }
 
     /// <summary>Request timeout in seconds.</summary>
@@ -64,21 +64,16 @@ public class CmdletMoveGraphFolder : AsyncPSCmdlet {
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override Task ProcessRecordAsync() {
-        switch (ParameterSetName) {
-            case ParentParameterSet:
-            case RootParameterSet:
-                var conn = Connection ?? DefaultSessions.GraphSession;
-                if (conn == null) {
-                    WriteWarning("Move-GraphFolder - Connection not provided and no default session available.");
-                    return Task.CompletedTask;
-                }
-                return ProcessGraphAsync(conn.Credential);
-            case "MgGraphRequest":
-                ProcessMgGraph();
-                return Task.CompletedTask;
-            default:
-                return Task.CompletedTask;
+        if (GraphRequestRoute.UsesMgGraph(MgGraphRequest, Connection)) {
+            ProcessMgGraph();
+            return Task.CompletedTask;
         }
+        var conn = Connection ?? DefaultSessions.GraphSession;
+        if (conn == null) {
+            WriteWarning("Move-GraphFolder - Connection not provided and no default session available.");
+            return Task.CompletedTask;
+        }
+        return ProcessGraphAsync(conn.Credential);
     }
 
     private async Task ProcessGraphAsync(GraphCredential cred) {

@@ -11,22 +11,12 @@ Moves a Microsoft Graph mail folder.
 ## SYNTAX
 ### Parent
 ```powershell
-Move-GraphFolder -UserPrincipalName <string> -FolderId <string> -DestinationFolderId <string> [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Move-GraphFolder -UserPrincipalName <string> -FolderId <string> -DestinationFolderId <string> [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Root
 ```powershell
-Move-GraphFolder -UserPrincipalName <string> -FolderId <string> [-Root] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-### Graph
-```powershell
-Move-GraphFolder -UserPrincipalName <string> -FolderId <string> [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-### MgGraphRequest
-```powershell
-Move-GraphFolder -UserPrincipalName <string> -FolderId <string> -MgGraphRequest [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Move-GraphFolder -UserPrincipalName <string> -FolderId <string> -Root [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -36,19 +26,19 @@ Moves a Microsoft Graph mail folder.
 
 ### EXAMPLE 1
 ```powershell
-Move-GraphFolder -UserPrincipalName 'Name' -FolderId 'Value'
+Move-GraphFolder -UserPrincipalName 'Name' -FolderId 'Value' -DestinationFolderId 'Value'
 ```
 
 
 ### EXAMPLE 2
 ```powershell
-Move-GraphFolder -UserPrincipalName 'Name' -FolderId 'Value' -MgGraphRequest
+Move-GraphFolder -UserPrincipalName 'Name' -FolderId 'Value' -Root
 ```
 
 
 ### EXAMPLE 3
 ```powershell
-Move-GraphFolder -UserPrincipalName 'Name' -FolderId 'Value' -DestinationFolderId 'Value'
+Move-GraphFolder -UserPrincipalName 'Name' -FolderId 'Value' -DestinationFolderId 'Value' -MgGraphRequest
 ```
 
 
@@ -59,7 +49,7 @@ Connection information for Microsoft Graph.
 
 ```yaml
 Type: GraphConnectionInfo
-Parameter Sets: Graph
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 
@@ -91,7 +81,7 @@ Identifier of the folder to move.
 
 ```yaml
 Type: String
-Parameter Sets: Parent, Root, Graph, MgGraphRequest
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 
@@ -107,7 +97,7 @@ Maximum number of concurrent requests during the move operation.
 
 ```yaml
 Type: Int32
-Parameter Sets: Parent, Root, Graph, MgGraphRequest
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 
@@ -123,11 +113,11 @@ Use Invoke-MgGraphRequest instead of built-in logic.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: MgGraphRequest
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -139,7 +129,7 @@ Number of retries on transient errors.
 
 ```yaml
 Type: Int32
-Parameter Sets: Parent, Root, Graph, MgGraphRequest
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 
@@ -155,7 +145,7 @@ Delay between retries in milliseconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Parent, Root, Graph, MgGraphRequest
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 
@@ -175,7 +165,7 @@ Parameter Sets: Root
 Aliases: None
 Possible values:
 
-Required: False
+Required: True
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -187,7 +177,7 @@ Request timeout in seconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Parent, Root, Graph, MgGraphRequest
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 
@@ -203,7 +193,7 @@ User principal name owning the folder.
 
 ```yaml
 Type: String
-Parameter Sets: Parent, Root, Graph, MgGraphRequest
+Parameter Sets: Parent, Root
 Aliases: None
 Possible values:
 

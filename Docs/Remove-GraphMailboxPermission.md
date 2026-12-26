@@ -11,27 +11,22 @@ Removes mailbox permissions via Microsoft Graph.
 ## SYNTAX
 ### Graph
 ```powershell
-Remove-GraphMailboxPermission -UserPrincipalName <string> [-PermissionId <string[]>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Remove-GraphMailboxPermission -UserPrincipalName <string> -PermissionId <string[]> [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Object
 ```powershell
-Remove-GraphMailboxPermission -UserPrincipalName <string> [-MailboxPermission <GraphMailboxPermission[]>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Remove-GraphMailboxPermission -UserPrincipalName <string> -MailboxPermission <GraphMailboxPermission[]> [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Filter
 ```powershell
-Remove-GraphMailboxPermission -UserPrincipalName <string> [-Role <GraphMailboxRole[]>] [-GrantedToUser <string[]>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Remove-GraphMailboxPermission -UserPrincipalName <string> [-Role <GraphMailboxRole[]>] [-GrantedToUser <string[]>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Csv
 ```powershell
-Remove-GraphMailboxPermission -UserPrincipalName <string> -CsvPath <string> [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-### MgGraphRequest
-```powershell
-Remove-GraphMailboxPermission -UserPrincipalName <string> -MgGraphRequest [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Remove-GraphMailboxPermission -UserPrincipalName <string> -CsvPath <string> [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -47,13 +42,13 @@ Remove-GraphMailboxPermission -UserPrincipalName 'Name' -CsvPath 'C:\Path'
 
 ### EXAMPLE 2
 ```powershell
-Remove-GraphMailboxPermission -UserPrincipalName 'Name'
+Remove-GraphMailboxPermission -UserPrincipalName 'Name' -PermissionId 'Value'
 ```
 
 
 ### EXAMPLE 3
 ```powershell
-Remove-GraphMailboxPermission -UserPrincipalName 'Name' -MgGraphRequest
+Remove-GraphMailboxPermission -UserPrincipalName 'Name' -PermissionId 'Value' -MgGraphRequest
 ```
 
 
@@ -64,7 +59,7 @@ Graph connection to use for the request.
 
 ```yaml
 Type: GraphConnectionInfo
-Parameter Sets: Graph, Object, Csv
+Parameter Sets: Graph, Object, Filter, Csv
 Aliases: None
 Possible values:
 
@@ -116,7 +111,7 @@ Parameter Sets: Object
 Aliases: None
 Possible values:
 
-Required: False
+Required: True
 Position: named
 Default value: None
 Accept pipeline input: True (ByValue)
@@ -128,11 +123,11 @@ Switch to use Invoke-MgGraphRequest instead of built-in logic.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: MgGraphRequest
+Parameter Sets: Graph, Object, Csv
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -148,7 +143,7 @@ Parameter Sets: Graph
 Aliases: None
 Possible values:
 
-Required: False
+Required: True
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -160,7 +155,7 @@ Number of retry attempts on failure.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Object, Filter, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Filter, Csv
 Aliases: None
 Possible values:
 
@@ -176,7 +171,7 @@ Delay between retries in milliseconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Object, Filter, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Filter, Csv
 Aliases: None
 Possible values:
 
@@ -208,7 +203,7 @@ Request timeout in seconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Object, Filter, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Filter, Csv
 Aliases: None
 Possible values:
 
@@ -224,7 +219,7 @@ Mailbox owner user principal name.
 
 ```yaml
 Type: String
-Parameter Sets: Graph, Object, Filter, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Filter, Csv
 Aliases: None
 Possible values:
 

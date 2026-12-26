@@ -11,22 +11,17 @@ Adds mailbox permissions via Microsoft Graph.
 ## SYNTAX
 ### Graph
 ```powershell
-Add-GraphMailboxPermission -UserPrincipalName <string> [-Permission <hashtable[]>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Add-GraphMailboxPermission -UserPrincipalName <string> -Permission <hashtable[]> [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Object
 ```powershell
-Add-GraphMailboxPermission -UserPrincipalName <string> [-MailboxPermission <GraphMailboxPermission[]>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Add-GraphMailboxPermission -UserPrincipalName <string> -MailboxPermission <GraphMailboxPermission[]> [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Csv
 ```powershell
-Add-GraphMailboxPermission -UserPrincipalName <string> -CsvPath <string> [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-### MgGraphRequest
-```powershell
-Add-GraphMailboxPermission -UserPrincipalName <string> -MgGraphRequest [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Add-GraphMailboxPermission -UserPrincipalName <string> -CsvPath <string> [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -42,13 +37,13 @@ Add-GraphMailboxPermission -UserPrincipalName 'Name' -CsvPath 'C:\Path'
 
 ### EXAMPLE 2
 ```powershell
-Add-GraphMailboxPermission -UserPrincipalName 'Name'
+Add-GraphMailboxPermission -UserPrincipalName 'Name' -Permission @{ roles = @('read') }
 ```
 
 
 ### EXAMPLE 3
 ```powershell
-Add-GraphMailboxPermission -UserPrincipalName 'Name' -MgGraphRequest
+Add-GraphMailboxPermission -UserPrincipalName 'Name' -CsvPath 'C:\Path' -MgGraphRequest
 ```
 
 
@@ -95,7 +90,7 @@ Parameter Sets: Object
 Aliases: None
 Possible values:
 
-Required: False
+Required: True
 Position: named
 Default value: None
 Accept pipeline input: True (ByValue)
@@ -103,15 +98,15 @@ Accept wildcard characters: False
 ```
 
 ### -MgGraphRequest
-Indicates that the raw Microsoft Graph request should be returned.
+Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: MgGraphRequest
+Parameter Sets: Graph, Object, Csv
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -127,7 +122,7 @@ Parameter Sets: Graph
 Aliases: None
 Possible values:
 
-Required: False
+Required: True
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -139,7 +134,7 @@ Number of retry attempts on failure.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Object, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Csv
 Aliases: None
 Possible values:
 
@@ -155,7 +150,7 @@ Delay between retries in milliseconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Object, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Csv
 Aliases: None
 Possible values:
 
@@ -171,7 +166,7 @@ Timeout for Graph requests in seconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Object, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Csv
 Aliases: None
 Possible values:
 
@@ -187,7 +182,7 @@ User principal name of the mailbox owner.
 
 ```yaml
 Type: String
-Parameter Sets: Graph, Object, Csv, MgGraphRequest
+Parameter Sets: Graph, Object, Csv
 Aliases: None
 Possible values:
 

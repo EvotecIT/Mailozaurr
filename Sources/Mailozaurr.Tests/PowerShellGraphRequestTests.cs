@@ -1,0 +1,147 @@
+namespace Mailozaurr.Tests;
+
+[Collection("GraphCollection")]
+public sealed class PowerShellGraphRequestTests {
+    /// <summary>Runs Graph commands with a connection and with a fake Invoke-MgGraphRequest. Both record their requests, and nothing is sent.</summary>
+    private static void Run(string body) {
+        using var endpoint = new LoopbackIdentityEndpoint();
+        string module = typeof(Mailozaurr.PowerShell.CmdletMoveGraphFolder).Assembly.Location.Replace("'", "''");
+        PowerShellSmtpDeliveryTests.RunCommand($$"""
+            if ($PSEdition -eq 'Core') {
+                # Like the packaged module: everything in one load context, with its own System.Text.Json.
+                $context = [Runtime.Loader.AssemblyLoadContext]::new('Mailozaurr')
+                Get-ChildItem "$(Split-Path '{{module}}')/*" -Include 'Mailozaurr*.dll', 'MailKit.dll', 'MimeKit*.dll', 'OfficeIMO*.dll', 'System.*.dll' -Exclude '*Tests*', 'System.Management.Automation.dll' | ForEach-Object { $null = $context.LoadFromAssemblyPath($_.FullName) }
+                Import-Module -Assembly ($context.Assemblies | Where-Object Location -EQ '{{module}}')
+            } else {
+                Import-Module '{{module}}'
+            }
+            $env:IDENTITY_ENDPOINT = '{{endpoint.Address}}'
+            $env:IDENTITY_HEADER = 'test-only'
+            $references = if ($PSEdition -eq 'Core') { @{} } else { @{ ReferencedAssemblies = 'System.Net.Http' } }
+            Add-Type @references -TypeDefinition @'
+            using System.Collections.Generic;
+            using System.Net.Http;
+            using System.Threading;
+            using System.Threading.Tasks;
+            public class RecordingHandler : HttpMessageHandler {
+                public static readonly List<string> Requests = new List<string>();
+                protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
+                    string body = request.Content == null ? "" : await request.Content.ReadAsStringAsync();
+                    if (request.Method.Method != "GET") Requests.Add((request.Method + " " + request.RequestUri + " " + body).Trim());
+                    string answer = "{\"value\":[{\"id\":\"owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"roles\":[\"read\"]}]}";
+                    return new HttpResponseMessage { Content = new StringContent(answer) };
+                }
+            }
+            '@
+            # Connecting also loads the library in Windows PowerShell.
+            $connection = Connect-EmailGraph -ManagedIdentity
+            $library = $connection.Credential.GetType().Assembly
+            $flags = [Reflection.BindingFlags] 'NonPublic, Static, Instance'
+            $client = $library.GetType('Mailozaurr.MicrosoftGraphUtils').GetField('HttpClient', $flags).GetValue($null)
+            $invoker = [Net.Http.HttpMessageInvoker]
+            $field = $invoker.GetField('_handler', $flags)
+            if (-not $field) { $field = $invoker.GetField('handler', $flags) }
+            $field.SetValue($client, [RecordingHandler]::new())
+            function Invoke-MgGraphRequest($Method, $Uri, $Body, $ContentType) { [RecordingHandler]::Requests.Add("$Method $Uri $Body".Trim()) }
+            function Get-Requests([scriptblock] $Action) {
+                [RecordingHandler]::Requests.Clear()
+                $null = & $Action
+                [RecordingHandler]::Requests -join '|'
+            }
+            function Assert-Requests($Name, [scriptblock] $Command, $Expected) {
+                foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
+                    $actual = Get-Requests { & $Command $route }
+                    # The user name is escaped in the path, which .NET Framework shows unescaped.
+                    $actual = $actual.Replace('joe@', 'joe%40')
+                    if ($actual -notlike $Expected) { throw "$Name with $($route.Keys) sent: $actual" }
+                }
+                # The connection can't be ignored without a word.
+                try { $null = & $Command @{ Connection = $connection; MgGraphRequest = $true }; throw 'No error' } catch { if ("$_" -notlike '*either -Connection or -MgGraphRequest*') { throw } }
+            }
+            function Assert-Error($Name, [scriptblock] $Command) {
+                [RecordingHandler]::Requests.Clear()
+                $failed = $false
+                try { $null = & $Command } catch { $failed = $true }
+                if (-not $failed -or [RecordingHandler]::Requests.Count) { throw "$Name should fail without a request: $([RecordingHandler]::Requests)" }
+            }
+            $user = @{ UserPrincipalName = 'joe@example.test'; Confirm = $false }
+            """ + "\n" + body + "\nWrite-Output 'COMMAND_PROOF_PASSED'", importModule: false);
+    }
+
+    [Fact]
+    public async Task TheTimeoutCanChangeBetweenRequests() {
+        // Accepts connections and never answers.
+        var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        silent.Start();
+        int original = MicrosoftGraphUtils.TimeoutSeconds;
+        try {
+            foreach (int seconds in new[] { 1, 2 }) {
+                MicrosoftGraphUtils.TimeoutSeconds = seconds;
+                Assert.Equal(seconds, MicrosoftGraphUtils.TimeoutSeconds);
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MicrosoftGraphUtils.InvokeGraphApiAsync("GET", $"http://{silent.LocalEndpoint}/", cancellationToken: TestContext.Current.CancellationToken));
+            }
+        } finally {
+            MicrosoftGraphUtils.TimeoutSeconds = original;
+            silent.Stop();
+        }
+    }
+
+    [Fact]
+    public void MoveFolderSendsItsDestinationOnBothRoutes() => Run("""
+        $folder = 'POST https://graph.microsoft.com/v1.0/users/joe%40example.test/mailFolders/f/move '
+        Assert-Requests 'A folder' { param($route) Move-GraphFolder @user @route -FolderId f -DestinationFolderId d } ($folder + '{"destinationId":"d"}')
+        Assert-Requests 'The root' { param($route) Move-GraphFolder @user @route -FolderId f -Root } ($folder + '{"destinationId":"msgfolderroot"}')
+        Assert-Error 'No destination' { Move-GraphFolder @user -FolderId f }
+        Assert-Error 'No destination with a connection' { Move-GraphFolder @user -FolderId f -Connection $connection }
+        Assert-Error 'No destination with Invoke-MgGraphRequest' { Move-GraphFolder @user -FolderId f -MgGraphRequest }
+        """);
+
+    [Fact]
+    public void PermissionCommandsSendTheirDataOnBothRoutes() => Run("""
+        $add = 'POST https://graph.microsoft.com/v1.0/users/joe%40example.test/permissions *'
+        $remove = 'DELETE https://graph.microsoft.com/v1.0/users/joe%40example.test/permissions/'
+        $permission = $library.GetType('Mailozaurr.GraphMailboxPermission')
+        $object = $permission::new()
+        $object.Id = 'one'
+        $object.Roles = 'Owner'
+        $csv = [IO.Path]::GetTempFileName()
+        try {
+            Set-Content -LiteralPath $csv -Value 'PermissionId,Role', 'one,read', 'two,read'
+            Assert-Requests 'Add a table' { param($route) Add-GraphMailboxPermission @user @route -Permission @{ roles = @('read'); grantedTo = @{ user = @{ id = 'x' } } } } "$add`"user`":{`"id`":`"x`"}*"
+            Assert-Requests 'Add an object' { param($route) $object | Add-GraphMailboxPermission @user @route } "$add`"owner`"*"
+            Assert-Requests 'Add a file' { param($route) Add-GraphMailboxPermission @user @route -CsvPath $csv } "$add`"one`"*|$add`"two`"*"
+            Assert-Requests 'Remove an id' { param($route) Remove-GraphMailboxPermission @user @route -PermissionId one, two } "${remove}one|${remove}two"
+            Assert-Requests 'Remove an object' { param($route) $object | Remove-GraphMailboxPermission @user @route } "${remove}one"
+            Assert-Requests 'Remove a file' { param($route) Remove-GraphMailboxPermission @user @route -CsvPath $csv } "${remove}one|${remove}two"
+            $filtered = (Get-Requests { Remove-GraphMailboxPermission @user -Connection $connection -Role Owner }).Replace('joe@', 'joe%40')
+            if ($filtered -ne "${remove}owner") { throw "The filter removed: $filtered" }
+            foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
+                $simulated = Get-Requests { Remove-GraphMailboxPermission @user @route -CsvPath $csv -WhatIf }
+                if ($simulated) { throw "WhatIf removed: $simulated" }
+                Assert-Error 'Nothing to add' { Add-GraphMailboxPermission @user @route }
+                Assert-Error 'Nothing to remove' { Remove-GraphMailboxPermission @user @route }
+                Assert-Error 'A permission without an id' { Remove-GraphMailboxPermission @user @route -MailboxPermission ($permission::new()) }
+            }
+            Assert-Error 'An empty filter' { Remove-GraphMailboxPermission @user -Connection $connection -Role @() }
+        } finally {
+            Remove-Item -LiteralPath $csv
+        }
+        """);
+
+    [Fact]
+    public void RuleCommandsSendTheirRuleOnBothRoutes() => Run("""
+        $rules = 'https://graph.microsoft.com/v1.0/users/joe%40example.test/mailFolders/inbox/messageRules'
+        $rule = $library.GetType('Mailozaurr.GraphInboxRule')::new()
+        $rule.DisplayName = 'x'
+        $table = @{ displayName = 'x'; sequence = 2; conditions = @{ senderContains = @('boss') } }
+        Assert-Requests 'New from a table' { param($route) New-GraphInboxRule @user @route -Rule $table } "POST $rules *`"displayName`":`"x`",`"sequence`":2*`"senderContains`":[[]`"boss`"]*"
+        Assert-Requests 'New from an object' { param($route) New-GraphInboxRule @user @route -RuleObject $rule } "POST $rules *`"displayName`":`"x`"*"
+        Assert-Requests 'New from parameters' { param($route) New-GraphInboxRule @user @route -DisplayName x } "POST $rules *`"displayName`":`"x`"*"
+        Assert-Requests 'Set from a table' { param($route) Set-GraphInboxRule @user @route -RuleId r -Rule $table } "PATCH $rules/r *`"displayName`":`"x`",`"sequence`":2*`"senderContains`":[[]`"boss`"]*"
+        Assert-Requests 'Set from an object' { param($route) Set-GraphInboxRule @user @route -RuleId r -RuleObject $rule } "PATCH $rules/r *`"displayName`":`"x`"*"
+        foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
+            Assert-Error 'No new rule' { New-GraphInboxRule @user @route }
+            Assert-Error 'No change' { Set-GraphInboxRule @user @route -RuleId r }
+        }
+        """);
+}

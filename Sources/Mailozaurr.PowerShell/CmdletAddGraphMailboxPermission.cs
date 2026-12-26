@@ -22,14 +22,14 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
     /// <summary>
     /// Permission definitions when using the Graph parameter set.
     /// </summary>
-    [Parameter(ParameterSetName = "Graph")]
+    [Parameter(Mandatory = true, ParameterSetName = "Graph")]
     [ValidateNotNullOrEmpty]
     public Hashtable[]? Permission { get; set; }
 
     /// <summary>
     /// Mailbox permission objects provided via the pipeline.
     /// </summary>
-    [Parameter(ParameterSetName = "Object", ValueFromPipeline = true)]
+    [Parameter(Mandatory = true, ParameterSetName = "Object", ValueFromPipeline = true)]
     [ValidateNotNull]
     public GraphMailboxPermission[]? MailboxPermission { get; set; }
 
@@ -50,9 +50,9 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>
-    /// Indicates that the raw Microsoft Graph request should be returned.
+    /// Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.
     /// </summary>
-    [Parameter(Mandatory = true, ParameterSetName = "MgGraphRequest")]
+    [Parameter]
     public SwitchParameter MgGraphRequest { get; set; }
 
     /// <summary>
@@ -77,7 +77,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
     /// Executes the cmdlet logic asynchronously.
     /// </summary>
     protected override async Task ProcessRecordAsync() {
-        if (ParameterSetName == "MgGraphRequest") {
+        if (GraphRequestRoute.UsesMgGraph(MgGraphRequest, Connection)) {
             ProcessMgGraph();
             return;
         }
@@ -123,7 +123,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
         int attempts = 0;
         Exception? lastException = null;
         string body = permission switch {
-            Hashtable ht => JsonSerializer.Serialize(ht.Cast<DictionaryEntry>().ToDictionary(e => (string)e.Key, e => (object?)e.Value!), MailozaurrJsonContext.Default.DictionaryStringObject),
+            Hashtable ht => HashtableJson.Convert(ht).ToJsonString(),
             GraphMailboxPermission p => JsonSerializer.Serialize(p.ToDictionary(), MailozaurrJsonContext.Default.DictionaryStringObject),
             _ => JsonSerializer.Serialize(permission, MailozaurrJsonContext.Default.Object)
         };
@@ -172,9 +172,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
             }
         } else if (Permission != null) {
             foreach (var ht in Permission) {
-                var conv = ht.Cast<DictionaryEntry>().ToDictionary(e => (string)e.Key, e => (object?)e.Value!);
-                body = JsonSerializer.Serialize(conv, MailozaurrJsonContext.Default.DictionaryStringObject);
-                InvokeMgGraph(body);
+                InvokeMgGraph(HashtableJson.Convert(ht).ToJsonString());
             }
         }
     }
