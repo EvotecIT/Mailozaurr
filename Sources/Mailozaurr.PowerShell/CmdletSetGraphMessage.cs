@@ -64,7 +64,7 @@ public class CmdletSetGraphMessage : AsyncPSCmdlet {
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -98,7 +98,7 @@ public class CmdletSetGraphMessage : AsyncPSCmdlet {
             await MicrosoftGraphUtils.SetMailMessageAsync(cred, UserPrincipalName!, MessageId!, Read.IsPresent, dryRun: true);
             return;
         }
-        await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.SetMailMessageAsync(cred, UserPrincipalName!, MessageId!, Read.IsPresent, dryRun: false));
+        await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.SetMailMessageAsync(signedIn, UserPrincipalName!, MessageId!, Read.IsPresent, dryRun: false));
     }
 
     /// <summary>

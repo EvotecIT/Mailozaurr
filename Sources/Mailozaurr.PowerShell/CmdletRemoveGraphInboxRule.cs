@@ -45,13 +45,13 @@ public sealed class CmdletRemoveGraphInboxRule : AsyncPSCmdlet {
     public int TimeoutSeconds { get; set; } = 100;
 
     /// <summary>
-    /// <para type="description">Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When it is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
+    /// <para type="description">Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -79,7 +79,7 @@ public sealed class CmdletRemoveGraphInboxRule : AsyncPSCmdlet {
             await MicrosoftGraphUtils.RemoveRuleAsync(cred, UserPrincipalName!, RuleId!, dryRun: true);
             return;
         }
-        await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.RemoveRuleAsync(cred, UserPrincipalName!, RuleId!, dryRun: false));
+        await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.RemoveRuleAsync(signedIn, UserPrincipalName!, RuleId!, dryRun: false));
     }
 
     private void ProcessMgGraph() {

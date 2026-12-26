@@ -68,7 +68,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -125,7 +125,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
             await MicrosoftGraphUtils.AddMailboxPermissionAsync(cred, UserPrincipalName!, body, dryRun: true);
             return;
         }
-        await this.TryRequestAsync(cred, GraphRepeat.OnlyIfRefused, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.AddMailboxPermissionAsync(cred, UserPrincipalName!, body, dryRun: false));
+        await this.TryRequestAsync(cred, GraphRepeat.OnlyIfRefused, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.AddMailboxPermissionAsync(signedIn, UserPrincipalName!, body, dryRun: false));
     }
 
     private void ProcessMgGraph() {

@@ -35,7 +35,7 @@ public sealed class CmdletRemoveGraphEvent : AsyncPSCmdlet {
     public int TimeoutSeconds { get; set; } = 100;
 
     /// <summary>
-    /// <para type="description">Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When it is gone by then, it counts as deleted.</para>
+    /// <para type="description">Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
@@ -62,6 +62,6 @@ public sealed class CmdletRemoveGraphEvent : AsyncPSCmdlet {
             await MicrosoftGraphUtils.RemoveEventAsync(cred, UserPrincipalName!, EventId!, dryRun: true);
             return;
         }
-        await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.RemoveEventAsync(cred, UserPrincipalName!, EventId!, dryRun: false));
+        await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.RemoveEventAsync(signedIn, UserPrincipalName!, EventId!, dryRun: false));
     }
 }

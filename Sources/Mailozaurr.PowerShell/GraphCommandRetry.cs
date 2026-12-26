@@ -19,20 +19,27 @@ internal enum GraphRepeat {
 /// <summary>Runs the requests of Graph commands with -RetryCount and -RetryDelayMilliseconds.</summary>
 internal static class GraphCommandRetry {
     /// <summary>Signs in and runs a request. Failures are written as a warning, and the last one also as an error.</summary>
+    /// <param name="command">Command that writes the outcome.</param>
+    /// <param name="credential">Credential of the connection.</param>
+    /// <param name="repeat">What a repeated request can do.</param>
+    /// <param name="retryCount">Times to repeat.</param>
+    /// <param name="retryDelayMilliseconds">Shortest wait before repeating.</param>
+    /// <param name="request">Request. It gets a credential with the token from this sign-in, so it needs no sign-in of its own.</param>
+    /// <param name="target">Object named in the error.</param>
     /// <returns>False when the request failed.</returns>
     internal static async Task<bool> TryRequestAsync(this AsyncPSCmdlet command, GraphCredential credential, GraphRepeat repeat,
-        int retryCount, int retryDelayMilliseconds, Func<Task> request, object? target = null) {
+        int retryCount, int retryDelayMilliseconds, Func<GraphCredential, Task> request, object? target = null) {
         string name = command.MyInvocation.MyCommand.Name;
         bool canBeDone = false;
         for (int attempts = 0; ; attempts++) {
             bool requested = false;
             try {
-                // A failed sign-in is always safe to repeat. The request uses the token this one keeps.
-                await MicrosoftGraphUtils.ConnectGraphAsync(credential, command.CancelToken);
+                // A failed sign-in is always safe to repeat.
+                string token = await MicrosoftGraphUtils.ConnectGraphAsync(credential, command.CancelToken);
                 requested = true;
-                await request();
+                await request(new GraphCredential { Cloud = credential.Cloud, DirectoryId = credential.DirectoryId, AccessToken = token });
                 return true;
-            } catch (GraphApiException ex) when (repeat == GraphRepeat.Deletion && canBeDone && ex.StatusCode == HttpStatusCode.NotFound) {
+            } catch (GraphApiException ex) when (requested && repeat == GraphRepeat.Deletion && canBeDone && ex.StatusCode == HttpStatusCode.NotFound) {
                 command.WriteVerbose($"{name} - It is gone, so an earlier request without an answer had deleted it.");
                 return true;
             } catch (Exception ex) when (ex is not PipelineStoppedException && !command.CancelToken.IsCancellationRequested) {

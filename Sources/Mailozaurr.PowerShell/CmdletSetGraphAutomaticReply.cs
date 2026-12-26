@@ -122,7 +122,7 @@ public sealed class CmdletSetGraphAutomaticReply : AsyncPSCmdlet {
         if (!ShouldProcess(UserPrincipalName!, "Changing automatic replies")) return;
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         GraphAutomaticReplies? replies = null;
-        if (!await this.TryRequestAsync(credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => replies = await MicrosoftGraphUtils.SetAutomaticRepliesAsync(credential, UserPrincipalName!, update, CancelToken), UserPrincipalName)) return;
+        if (!await this.TryRequestAsync(credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => replies = await MicrosoftGraphUtils.SetAutomaticRepliesAsync(signedIn, UserPrincipalName!, update, CancelToken), UserPrincipalName)) return;
         WriteObject(replies);
     }
 

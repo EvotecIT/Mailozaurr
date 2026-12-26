@@ -53,7 +53,7 @@ public sealed class CmdletGetGraphInboxRule : AsyncPSCmdlet {
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -75,7 +75,7 @@ public sealed class CmdletGetGraphInboxRule : AsyncPSCmdlet {
     private async Task ProcessGraphAsync(GraphCredential cred) {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         List<GraphInboxRule> rules = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => rules = await MicrosoftGraphUtils.GetRulesAsync(cred, UserPrincipalName!, Filter))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => rules = await MicrosoftGraphUtils.GetRulesAsync(signedIn, UserPrincipalName!, Filter))) return;
         foreach (var r in rules) WriteObject(r);
     }
 

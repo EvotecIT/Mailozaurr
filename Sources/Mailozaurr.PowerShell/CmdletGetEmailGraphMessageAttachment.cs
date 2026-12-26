@@ -68,7 +68,7 @@ public class CmdletGetEmailGraphMessageAttachment : AsyncPSCmdlet {
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -88,7 +88,7 @@ public class CmdletGetEmailGraphMessageAttachment : AsyncPSCmdlet {
             MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
             MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
             List<Attachment> attachments = new();
-            if (!await this.TryRequestAsync(conn.Credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => attachments = await MicrosoftGraphUtils.GetMailMessageAttachmentsAsync(conn.Credential, UserPrincipalName!, MessageId!, Property))) return;
+            if (!await this.TryRequestAsync(conn.Credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => attachments = await MicrosoftGraphUtils.GetMailMessageAttachmentsAsync(signedIn, UserPrincipalName!, MessageId!, Property))) return;
             foreach (var att in attachments) {
                 WriteObject(att);
             }

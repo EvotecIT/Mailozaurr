@@ -101,7 +101,7 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     public SwitchParameter All { get; set; }
 
     /// <summary>
-    /// Deletes messages after retrieval when set.
+    /// Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection.
     /// </summary>
     [Parameter]
     public SwitchParameter Delete { get; set; }
@@ -125,13 +125,13 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
     public int MaxConcurrentRequests { get; set; } = 5;
 
     /// <summary>
-    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: a message that is gone by then counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
+    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: when an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -161,12 +161,12 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
         var filter = BuildFilter(Filter);
         bool delete = Delete.IsPresent && ShouldProcess(userPrincipalName, "Deleting Graph messages");
         List<Dictionary<string, object>> messages = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => messages = await MicrosoftGraphUtils.GetMailMessagesAsync(cred, userPrincipalName, Property, filter, Limit))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => messages = await MicrosoftGraphUtils.GetMailMessagesAsync(signedIn, userPrincipalName, Property, filter, Limit))) return;
         foreach (var msg in messages) {
             WriteObject(new GraphMessageInfo(msg, userPrincipalName));
             // Each deletion is repeated on its own, so no message is written twice.
             if (delete && msg.TryGetValue("id", out var idObj) && idObj is string id &&
-                !await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.DeleteMailMessageAsync(cred, userPrincipalName, id))) return;
+                !await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.DeleteMailMessageAsync(signedIn, userPrincipalName, id))) return;
         }
     }
 
@@ -177,12 +177,25 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
         var filter = BuildFilter(Filter);
         var query = new Dictionary<string, object>();
         if (!string.IsNullOrWhiteSpace(filter)) query["$filter"] = filter;
-        if (Property != null && Property.Length > 0) query["$select"] = string.Join(",", Property);
+        var properties = Property ?? Array.Empty<string>();
+        // Deleting needs the id.
+        if (Delete.IsPresent && properties.Length > 0 && !properties.Contains("id", StringComparer.OrdinalIgnoreCase)) properties = properties.Append("id").ToArray();
+        if (properties.Length > 0) query["$select"] = string.Join(",", properties);
         if (Limit.HasValue) query["$top"] = Limit.Value.ToString();
         var uri = MicrosoftGraphUtils.JoinUriQuery(
             GraphEndpoint.V1,
             MicrosoftGraphUtils.BuildGraphPath("users", userPrincipalName, "messages"),
             query);
+        if (Delete.IsPresent) {
+            bool delete = ShouldProcess(userPrincipalName, "Deleting Graph messages");
+            foreach (var message in GraphRequestRoute.List(this, uri, Limit)) {
+                WriteObject(new GraphMessageInfo(message, userPrincipalName));
+                if (delete && message.TryGetValue("id", out var idObj) && idObj is string id) {
+                    GraphRequestRoute.Delete(this, MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1, MicrosoftGraphUtils.BuildGraphPath("users", userPrincipalName, "messages", id)));
+                }
+            }
+            return Task.CompletedTask;
+        }
 
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         var parameters = new Hashtable { { "Method", "GET" }, { "Uri", GraphRequestRoute.ForMgGraph(uri) } };
@@ -210,6 +223,9 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
             if (!string.IsNullOrWhiteSpace(ToContains)) {
                 filters.Add($"toRecipients/any(r:contains(r/emailAddress/address,'{ToContains!.Replace("'", "''")}'))");
             }
+            if (Priority.HasValue) {
+                filters.Add($"importance eq '{Priority.Value.ToString().ToLowerInvariant()}'");
+            }
             if (Since.HasValue) {
                 filters.Add($"receivedDateTime ge {Since.Value.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}");
             }
@@ -222,7 +238,7 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
         }
         var filter = string.Join(" and ", filters);
         if (!string.IsNullOrWhiteSpace(rawFilter)) {
-            filter = string.IsNullOrWhiteSpace(filter) ? rawFilter! : $"{filter} and {rawFilter}";
+            filter = string.IsNullOrWhiteSpace(filter) ? rawFilter! : $"{filter} and ({rawFilter})";
         }
         return filter;
     }

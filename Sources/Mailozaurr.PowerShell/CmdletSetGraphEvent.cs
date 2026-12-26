@@ -71,7 +71,7 @@ public sealed class CmdletSetGraphEvent : AsyncPSCmdlet {
             return;
         }
         GraphEvent? result = null;
-        if (!await this.TryRequestAsync(cred, GraphRepeat.OnlyIfRefused, RetryCount, RetryDelayMilliseconds, async () => result = await MicrosoftGraphUtils.UpdateEventAsync(cred, UserPrincipalName!, EventId!, Event!, dryRun: false))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.OnlyIfRefused, RetryCount, RetryDelayMilliseconds, async signedIn => result = await MicrosoftGraphUtils.UpdateEventAsync(signedIn, UserPrincipalName!, EventId!, Event!, dryRun: false))) return;
         WriteObject(result);
     }
 }

@@ -66,7 +66,7 @@ public class CmdletGetEmailGraphFolder : AsyncPSCmdlet {
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -88,7 +88,7 @@ public class CmdletGetEmailGraphFolder : AsyncPSCmdlet {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
         List<System.Text.Json.JsonElement> folders = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => folders = await MicrosoftGraphUtils.GetMailFoldersAsync(cred, UserPrincipalName!))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => folders = await MicrosoftGraphUtils.GetMailFoldersAsync(signedIn, UserPrincipalName!))) return;
         foreach (var folder in folders) {
             WriteObject(folder);
         }

@@ -539,7 +539,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             powerShell.AddParameters(parameters);
             powerShell.AddParameter("ErrorAction", ActionPreference.Stop);
             try {
-                InvokeMgGraphRequestChecked(powerShell);
+                GraphRequestRoute.InvokeChecked(this, powerShell);
                 if (!Suppress) {
                     WriteObject(new SmtpResult(true, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", "") {
                         DeliveryAccepted = true
@@ -574,7 +574,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
                 powerShell.AddParameters(parameters);
                 powerShell.AddParameter("ErrorAction", ActionPreference.Stop);
                 try {
-                    InvokeMgGraphRequestChecked(powerShell);
+                    GraphRequestRoute.InvokeChecked(this, powerShell);
                 } catch (RuntimeException ex) {
                     WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ex.Message) {
                         GraphError = GraphApiErrorParser.Parse(ex.Message)
@@ -606,7 +606,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             powerShell.AddParameters(parameters);
             powerShell.AddParameter("ErrorAction", ActionPreference.Stop);
             try {
-                var results = InvokeMgGraphRequestChecked(powerShell);
+                var results = GraphRequestRoute.InvokeChecked(this, powerShell);
                 if (results.Count > 0) {
                     if (TryGetPowerShellResultValue(results[0], "uploadUrl", out var uploadUrl)) {
                         TryGetPowerShellResultValue(results[0], "@odata.context", out var context);
@@ -645,7 +645,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             powerShell.AddParameters(parameters);
             powerShell.AddParameter("ErrorAction", ActionPreference.Stop);
             try {
-                var results = InvokeMgGraphRequestChecked(powerShell);
+                var results = GraphRequestRoute.InvokeChecked(this, powerShell);
                 if (results.Count > 0) {
                     if (TryGetPowerShellResultValue(results[0], "id", out var id)) {
                         return id;
@@ -677,7 +677,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         powerShell.AddParameters(parameters);
         powerShell.AddParameter("ErrorAction", ActionPreference.Stop);
         try {
-            InvokeMgGraphRequestChecked(powerShell);
+            GraphRequestRoute.InvokeChecked(this, powerShell);
             return true;
         } catch (RuntimeException ex) {
             WriteGraphFailure(new GraphSmtpResult(false, EmailAction.SendAttachment, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ex.Message) {
@@ -685,30 +685,6 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             }, ex);
             return false;
         }
-    }
-
-    private System.Collections.ObjectModel.Collection<PSObject> InvokeMgGraphRequestChecked(System.Management.Automation.PowerShell powerShell) {
-        var previousError = GetLatestPowerShellError();
-        var results = powerShell.Invoke();
-        ThrowIfMgGraphRequestFailed(powerShell, previousError);
-        return results;
-    }
-
-    private ErrorRecord? GetLatestPowerShellError() {
-        var errors = SessionState.PSVariable.GetValue("Error") as System.Collections.IList;
-        return errors != null && errors.Count > 0 ? errors[0] as ErrorRecord : null;
-    }
-
-    private void ThrowIfMgGraphRequestFailed(System.Management.Automation.PowerShell powerShell, ErrorRecord? previousError) {
-        if (!powerShell.HadErrors && powerShell.Streams.Error.Count == 0) return;
-
-        var failure = powerShell.Streams.Error.FirstOrDefault();
-        var latestError = GetLatestPowerShellError();
-        if (failure == null && !ReferenceEquals(previousError, latestError)) failure = latestError;
-        var message = failure?.ErrorDetails?.Message ?? failure?.Exception?.Message
-            ?? powerShell.InvocationStateInfo.Reason?.Message
-            ?? "Invoke-MgGraphRequest reported an error.";
-        throw new RuntimeException(message, failure?.Exception ?? new InvalidOperationException(message));
     }
 
     private static bool TryGetPowerShellResultValue(PSObject result, string propertyName, out string value) {

@@ -58,7 +58,7 @@ public sealed class CmdletGetGraphAutomaticReply : AsyncPSCmdlet {
         GraphCredential credential = DefaultSessions.RequireGraph(this, Connection).Credential;
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         GraphAutomaticReplies? replies = null;
-        if (!await this.TryRequestAsync(credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => replies = await MicrosoftGraphUtils.GetAutomaticRepliesAsync(credential, UserPrincipalName!, CancelToken), UserPrincipalName)) return;
+        if (!await this.TryRequestAsync(credential, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => replies = await MicrosoftGraphUtils.GetAutomaticRepliesAsync(signedIn, UserPrincipalName!, CancelToken), UserPrincipalName)) return;
         WriteObject(replies);
     }
 }

@@ -72,7 +72,7 @@ public sealed class CmdletGetGraphEvent : AsyncPSCmdlet {
     private async Task ProcessGraphAsync(GraphCredential cred) {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         List<Dictionary<string, object>> events = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => events = await MicrosoftGraphUtils.GetEventsAsync(cred, UserPrincipalName!, Property, Filter, Limit))) return;
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async signedIn => events = await MicrosoftGraphUtils.GetEventsAsync(signedIn, UserPrincipalName!, Property, Filter, Limit))) return;
         foreach (var ev in events) WriteObject(ev);
     }
 }

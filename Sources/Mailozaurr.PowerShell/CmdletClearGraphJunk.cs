@@ -93,13 +93,13 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
     public int MaxConcurrentRequests { get; set; } = 5;
 
     /// <summary>
-    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. A message that is gone by then counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
+    /// <para type="description">Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. When an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryCount { get; set; } = 0;
 
     /// <summary>
-    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.</para>
+    /// <para type="description">Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.</para>
     /// </summary>
     [Parameter]
     public int RetryDelayMilliseconds { get; set; } = 0;
@@ -136,10 +136,11 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
             return;
         }
         List<string> ids = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => ids = await MicrosoftGraphUtils.GetJunkMailIdsAsync(
+        // Checking attachments can take longer than one token is valid, so the listing signs in on its own.
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => ids = await MicrosoftGraphUtils.GetJunkMailIdsAsync(
             cred, UserPrincipalName!, SkipId, SkipFrom, SkipTo, SkipSubjectContains, SkipHasAttachment.IsPresent, SkipAttachmentExtension))) return;
         foreach (string id in ids) {
-            if (!await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, () => MicrosoftGraphUtils.DeleteMailMessageAsync(cred, UserPrincipalName!, id))) return;
+            if (!await this.TryRequestAsync(cred, GraphRepeat.Deletion, RetryCount, RetryDelayMilliseconds, signedIn => MicrosoftGraphUtils.DeleteMailMessageAsync(signedIn, UserPrincipalName!, id))) return;
         }
     }
 
@@ -155,7 +156,7 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
 
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         List<Dictionary<string, object>> messages = new();
-        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async () => messages = await MicrosoftGraphUtils.GetJunkMailMessagesAsync(
+        if (!await this.TryRequestAsync(cred, GraphRepeat.Safe, RetryCount, RetryDelayMilliseconds, async _ => messages = await MicrosoftGraphUtils.GetJunkMailMessagesAsync(
             cred,
             UserPrincipalName!,
             props,
@@ -173,125 +174,43 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
 
     private void ProcessMgGraph() {
         if (!ShouldProcess(UserPrincipalName!, "Clearing Graph junk")) return;
-        var select = new List<string> { "id" };
-        if (SkipSubjectContains != null) select.Add("subject");
-        if (SkipFrom != null) select.Add("from");
-        if (SkipTo != null) select.Add("toRecipients");
-        if (SkipHasAttachment.IsPresent || SkipAttachmentExtension != null) select.Add("hasAttachments");
-        var listUri = MicrosoftGraphUtils.JoinUriQuery(
-            GraphEndpoint.V1,
-            MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "mailFolders", "junkemail", "messages"),
-            new Dictionary<string, object> { ["$select"] = string.Join(",", select) });
-        var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-        ps.AddCommand("Invoke-MgGraphRequest")
-            .AddParameter("Method", "GET")
-            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(listUri));
-        var results = ps.Invoke();
-        var dict = results
-            .OfType<PSObject>()
-            .Select(o => o.Properties.ToDictionary(p => p.Name, p => p.Value))
-            .ToList();
-        var filtered = MicrosoftGraphUtils.FilterJunkMessages(dict, SkipId, SkipFrom, SkipTo, SkipSubjectContains, SkipHasAttachment.IsPresent);
-        if (SkipAttachmentExtension != null && SkipAttachmentExtension.Length > 0) {
-            var final = new List<Dictionary<string, object>>();
-            foreach (var msg in filtered) {
-                if (!msg.TryGetValue("id", out var idObj) || idObj is not string id) continue;
-                if (msg.TryGetValue("hasAttachments", out var hasObj) && hasObj is bool ha && ha) {
-                    var attPs = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-                    attPs.AddCommand("Invoke-MgGraphRequest")
-                        .AddParameter("Method", "GET")
-                        .AddParameter(
-                            "Uri",
-                            GraphRequestRoute.ForMgGraph(MicrosoftGraphUtils.JoinUriQuery(
-                                GraphEndpoint.V1,
-                                MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id, "attachments"),
-                                new Dictionary<string, object> { ["$select"] = "name" })));
-                    var attRes = attPs.Invoke();
-                    var names = attRes
-                        .OfType<PSObject>()
-                        .SelectMany<PSObject, PSObject>(o =>
-                            ((System.Collections.IEnumerable?)o.Properties["value"].Value)?.OfType<PSObject>() ?? System.Array.Empty<PSObject>())
-                        .Select(a => a.Properties["name"].Value as string)
-                        .Where(n => n != null)
-                        .ToList();
-                    if (names.Any(n => SkipAttachmentExtension.Contains(System.IO.Path.GetExtension(n!).TrimStart('.'), StringComparer.OrdinalIgnoreCase))) {
-                        continue;
-                    }
-                }
-                final.Add(msg);
+        foreach (var message in GetMgGraphJunk(new List<string>())) {
+            if (message.TryGetValue("id", out var idObj) && idObj is string id && !string.IsNullOrWhiteSpace(id)) {
+                GraphRequestRoute.Delete(this, MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1, MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id)));
             }
-            filtered = final;
-        }
-        foreach (var msg in filtered) {
-            var id = msg["id"] as string;
-            if (string.IsNullOrWhiteSpace(id)) continue;
-            var delPs = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-            delPs.AddCommand("Invoke-MgGraphRequest")
-                .AddParameter("Method", "DELETE")
-                .AddParameter(
-                    "Uri",
-                    GraphRequestRoute.ForMgGraph(MicrosoftGraphUtils.BuildGraphUri(
-                        GraphEndpoint.V1,
-                        MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id!))))
-                .AddParameter("ContentType", "application/json");
-            delPs.Invoke();
         }
     }
 
     private void ProcessPreviewMgGraph() {
-        var props = new List<string>();
-        if (Property != null && Property.Length > 0) props.AddRange(Property);
-        if (!props.Contains("id")) props.Add("id");
-        if (SkipFrom != null && !props.Contains("from")) props.Add("from");
-        if (SkipTo != null && !props.Contains("toRecipients")) props.Add("toRecipients");
-        if (SkipSubjectContains != null && !props.Contains("subject")) props.Add("subject");
-        if ((SkipHasAttachment.IsPresent || SkipAttachmentExtension != null) && !props.Contains("hasAttachments")) props.Add("hasAttachments");
-        var listUri = MicrosoftGraphUtils.JoinUriQuery(
+        var properties = new List<string>(Property ?? Array.Empty<string>());
+        if (!properties.Contains("bodyPreview")) properties.Add("bodyPreview");
+        foreach (var message in GetMgGraphJunk(properties)) WriteObject(PSObject.AsPSObject(message));
+    }
+
+    /// <summary>Lists the junk messages that no skip parameter keeps.</summary>
+    private List<Dictionary<string, object>> GetMgGraphJunk(List<string> properties) {
+        if (!properties.Contains("id")) properties.Add("id");
+        if (SkipFrom != null && !properties.Contains("from")) properties.Add("from");
+        if (SkipTo != null && !properties.Contains("toRecipients")) properties.Add("toRecipients");
+        if (SkipSubjectContains != null && !properties.Contains("subject")) properties.Add("subject");
+        if ((SkipHasAttachment.IsPresent || SkipAttachmentExtension != null) && !properties.Contains("hasAttachments")) properties.Add("hasAttachments");
+        var messages = GraphRequestRoute.List(this, MicrosoftGraphUtils.JoinUriQuery(
             GraphEndpoint.V1,
             MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "mailFolders", "junkemail", "messages"),
-            new Dictionary<string, object> { ["$select"] = string.Join(",", props) });
-        var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-        ps.AddCommand("Invoke-MgGraphRequest")
-            .AddParameter("Method", "GET")
-            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(listUri));
-        var results = ps.Invoke();
-        var dict = results
-            .OfType<PSObject>()
-            .Select(o => o.Properties.ToDictionary(p => p.Name, p => p.Value))
-            .ToList();
-        var filtered = MicrosoftGraphUtils.FilterJunkMessages(dict, SkipId, SkipFrom, SkipTo, SkipSubjectContains, SkipHasAttachment.IsPresent);
-        if (SkipAttachmentExtension != null && SkipAttachmentExtension.Length > 0) {
-            var final = new List<Dictionary<string, object>>();
-            foreach (var msg in filtered) {
-                if (!msg.TryGetValue("id", out var idObj) || idObj is not string id) continue;
-                if (msg.TryGetValue("hasAttachments", out var hasObj) && hasObj is bool ha && ha) {
-                    var attPs = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-                    attPs.AddCommand("Invoke-MgGraphRequest")
-                        .AddParameter("Method", "GET")
-                        .AddParameter(
-                            "Uri",
-                            GraphRequestRoute.ForMgGraph(MicrosoftGraphUtils.JoinUriQuery(
-                                GraphEndpoint.V1,
-                                MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id, "attachments"),
-                                new Dictionary<string, object> { ["$select"] = "name" })));
-                    var attRes = attPs.Invoke();
-                    var names = attRes
-                        .OfType<PSObject>()
-                        .SelectMany<PSObject, PSObject>(o =>
-                            ((System.Collections.IEnumerable?)o.Properties["value"].Value)?.OfType<PSObject>() ?? System.Array.Empty<PSObject>())
-                        .Select(a => a.Properties["name"].Value as string)
-                        .Where(n => n != null)
-                        .ToList();
-                    if (names.Any(n => SkipAttachmentExtension.Contains(System.IO.Path.GetExtension(n!).TrimStart('.'), StringComparer.OrdinalIgnoreCase))) {
-                        continue;
-                    }
-                }
-                final.Add(msg);
-            }
-            filtered = final;
-        }
-        foreach (var msg in filtered) {
-            WriteObject(PSObject.AsPSObject(msg));
-        }
+            new Dictionary<string, object> { ["$select"] = string.Join(",", properties) }));
+        messages = MicrosoftGraphUtils.FilterJunkMessages(messages, SkipId, SkipFrom, SkipTo, SkipSubjectContains, SkipHasAttachment.IsPresent);
+        if (SkipAttachmentExtension == null || SkipAttachmentExtension.Length == 0) return messages;
+        return messages.Where(message => !HasSkippedAttachment(message)).ToList();
+    }
+
+    private bool HasSkippedAttachment(Dictionary<string, object> message) {
+        if (!message.TryGetValue("hasAttachments", out var has) || has is not true || !message.TryGetValue("id", out var idObj) || idObj is not string id) return false;
+        return GraphRequestRoute.List(this, MicrosoftGraphUtils.JoinUriQuery(
+                GraphEndpoint.V1,
+                MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id, "attachments"),
+                new Dictionary<string, object> { ["$select"] = "name" }))
+            .Any(attachment => attachment.TryGetValue("name", out var name) && name is string text &&
+                SkipAttachmentExtension!.Any(extension => extension.Trim().TrimStart('.') is { Length: > 0 } skipped &&
+                    string.Equals(skipped, System.IO.Path.GetExtension(text).TrimStart('.'), StringComparison.OrdinalIgnoreCase)));
     }
 }
