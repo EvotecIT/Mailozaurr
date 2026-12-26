@@ -154,6 +154,7 @@ internal static partial class CliCommandModel {
         "certificate-password-env" => "Environment variable containing the certificate password.",
         "certificate-password-ref" => "Stored certificate-password reference.",
         "certificate-password-stdin" => "Read the certificate password from standard input.",
+        "cloud" => "Microsoft 365 cloud of the tenant: Global, USGov, USGovDoD or China.",
         "certificate-path" => "Certificate file path.",
         "client-id" => "OAuth client or application identifier.",
         "client-secret-env" => "Environment variable containing the client secret.",

@@ -146,6 +146,9 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
             : session.UserId;
         record.ProviderData[GraphPendingMessageSender.UserNameKey] = userName;
 
+        MicrosoftCloud cloud = session.GraphCredential?.Cloud ?? credential?.Cloud ?? MicrosoftCloud.Global;
+        if (cloud != MicrosoftCloud.Global) record.ProviderData[GraphPendingMessageSender.CloudKey] = cloud.ToString();
+
         // An app gets a new token when the message is delivered. A stored one would have expired by then.
         // The queue can hold a client secret or a certificate path; an app with any other certificate has only this token.
         // Such a certificate also takes precedence over a path or secret next to it, which the queue must not use instead.

@@ -12,6 +12,8 @@ public static partial class CliRunner {
         return 1;
     }
 
+    private static MicrosoftCloud? ParseCloud(string? name) => name == null ? null : MicrosoftCloudEndpoints.ParseCloud(name);
+
     private static string RequireOption(CliArguments parseResult, string name) {
         var value = parseResult.GetOption(name);
         if (!string.IsNullOrWhiteSpace(value)) {

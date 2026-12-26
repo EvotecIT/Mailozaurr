@@ -20,13 +20,15 @@ public partial class Graph {
     }
 
     /// <summary>Parses clientid@directoryid credentials for in-memory client-secret authentication.</summary>
-    /// <param name="Credentials">Client and tenant in the username, with the client secret as the password.</param>
+    /// <param name="Credentials">Client and tenant in the username, followed by <c>|USGov</c>, <c>|USGovDoD</c> or <c>|China</c> for those clouds, with the client secret as the password.</param>
     public void Authenticate(ICredentials Credentials) {
         if (Credentials == null) throw new ArgumentNullException(nameof(Credentials));
         if (Credentials is not NetworkCredential credential) {
             throw new ArgumentException("Credentials must be of type NetworkCredential.", nameof(Credentials));
         }
-        string[] parts = credential.UserName.Split('@');
+        string userName = credential.UserName;
+        MicrosoftCloud? cloud = GraphCredential.TakeCloud(ref userName);
+        string[] parts = userName.Split('@');
         if (parts.Length != 2 || parts.Any(string.IsNullOrWhiteSpace)) {
             throw new ArgumentException("Credential.UserName must be in the format 'clientid@directoryid'", nameof(Credentials));
         }
@@ -34,6 +36,7 @@ public partial class Graph {
             ApplicationID = parts[0];
             TenantDomain = parts[1];
             ApplicationKey = credential.Password;
+            if (cloud != null) Cloud = cloud.Value;
             _credentialVersion++;
             AccessToken = string.Empty;
             TokenType = string.Empty;
@@ -55,6 +58,7 @@ public partial class Graph {
         long version;
         lock (_authenticationLock) {
             credential = GraphCredential.FromUserNameParts(ApplicationID, TenantDomain, ApplicationKey);
+            credential.Cloud = Cloud;
             skew = _tokenRefreshSkew;
             version = _credentialVersion;
         }
@@ -62,7 +66,7 @@ public partial class Graph {
             if (!credential.UseManagedIdentity && (string.IsNullOrWhiteSpace(credential.ClientId) ||
                 string.IsNullOrWhiteSpace(credential.DirectoryId) || string.IsNullOrEmpty(credential.ClientSecret))) throw new InvalidOperationException();
             GraphAuthorization authorization = await _tokenCache.GetAsync(credential, credential.DirectoryId,
-                "https://graph.microsoft.com", _client, skew, cancellationToken).ConfigureAwait(false);
+                MicrosoftCloudEndpoints.For(credential.Cloud).GraphResource, _client, skew, cancellationToken).ConfigureAwait(false);
             lock (_authenticationLock) {
                 if (version != _credentialVersion) throw new InvalidOperationException();
                 AccessToken = authorization.AccessToken;

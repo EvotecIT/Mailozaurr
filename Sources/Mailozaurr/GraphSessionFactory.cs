@@ -32,6 +32,7 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
         var userId = ResolveUserId(profile);
         var resolvedCredential = await ResolveCredentialAsync(profile, userId, cancellationToken).ConfigureAwait(false);
         var credential = resolvedCredential.Credential;
+        credential.Cloud = MailProfileAppSignIn.GetCloud(profile);
         var graphCredential = await TryBuildGraphCredentialAsync(profile, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(credential.UserName)) {
             credential.UserName = userId;
@@ -128,6 +129,7 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
         }
 
         return new GraphCredential {
+            Cloud = MailProfileAppSignIn.GetCloud(profile),
             ClientId = clientId,
             DirectoryId = tenantId,
             ClientSecret = string.IsNullOrWhiteSpace(clientSecret) ? null : clientSecret!.Trim(),
@@ -154,6 +156,7 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
         }
 
         return new GraphCredential {
+            Cloud = MailProfileAppSignIn.GetCloud(profile),
             ClientId = clientId.Trim(),
             DirectoryId = tenantId.Trim(),
             ClientSecret = string.IsNullOrWhiteSpace(clientSecret) ? null : clientSecret!.Trim(),
@@ -166,11 +169,7 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
         MailProfile profile,
         GraphCredential graphCredential,
         CancellationToken cancellationToken) {
-        var authorization = await MicrosoftGraphUtils.ConnectO365GraphAsync(
-            graphCredential,
-            graphCredential.DirectoryId,
-            "https://graph.microsoft.com",
-            cancellationToken).ConfigureAwait(false);
+        var authorization = await MicrosoftGraphUtils.ConnectGraphAsync(graphCredential, cancellationToken).ConfigureAwait(false);
         var accessToken = NormalizeAccessToken(authorization);
         return new OAuthCredential {
             UserName = ResolveUserId(profile),
@@ -190,10 +189,11 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
             return Task.FromResult<OAuthCredential?>(null);
         }
 
+        var cloud = MailProfileAppSignIn.GetCloud(profile);
         var redirectUri = profile.Settings.TryGetValue(MailProfileSettingsKeys.RedirectUri, out var storedRedirectUri) &&
                           !string.IsNullOrWhiteSpace(storedRedirectUri)
             ? storedRedirectUri.Trim()
-            : MailProfileAuthDefaults.GraphRedirectUri;
+            : MicrosoftCloudEndpoints.For(cloud).NativeClientRedirectUri;
         var scopes = profile.Settings.TryGetValue(MailProfileSettingsKeys.OAuthScopes, out var storedScopes)
             ? storedScopes.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(scope => !string.IsNullOrWhiteSpace(scope))
@@ -203,11 +203,12 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
             : Array.Empty<string>();
         var login = ResolveLoginHint(profile);
         return OAuthHelpers.TryAcquireO365TokenSilentAsync(
+            cloud,
             login,
             clientId.Trim(),
             tenantId.Trim(),
             redirectUri,
-            scopes.Length == 0 ? MailProfileAuthDefaults.GraphScopes : scopes);
+            scopes.Length == 0 ? MailProfileAuthDefaults.GetGraphScopes(cloud) : scopes);
     }
 
     private static Task<GraphSession> DefaultConnectAsync(GraphSessionRequest request, CancellationToken cancellationToken) {

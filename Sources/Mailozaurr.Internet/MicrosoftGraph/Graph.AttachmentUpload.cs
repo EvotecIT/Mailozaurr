@@ -122,7 +122,7 @@ public partial class Graph {
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>The upload session URL.</returns>
     public async Task<string> CreateUploadSession(GraphMessage draftMessage, string attachmentItemJson, CancellationToken cancellationToken = default) {
-        var uploadSessionUrl = GraphDraftMessageUris.CreateUploadSession(SentFrom, draftMessage.Id!);
+        var uploadSessionUrl = GraphDraftMessageUris.CreateUploadSession(Cloud, SentFrom, draftMessage.Id!);
         using var request = new HttpRequestMessage(HttpMethod.Post, uploadSessionUrl) {
             Content = new StringContent(attachmentItemJson, Encoding.UTF8, "application/json")
         };
@@ -156,7 +156,7 @@ public partial class Graph {
     }
 
     private async Task AddDirectAttachmentAsync(GraphMessage draftMessage, string attachmentJson, CancellationToken cancellationToken) {
-        var attachmentUrl = GraphDraftMessageUris.Attachments(SentFrom, draftMessage.Id!);
+        var attachmentUrl = GraphDraftMessageUris.Attachments(Cloud, SentFrom, draftMessage.Id!);
         using var request = new HttpRequestMessage(HttpMethod.Post, attachmentUrl) {
             Content = new StringContent(attachmentJson, Encoding.UTF8, "application/json")
         };
@@ -506,7 +506,7 @@ public partial class Graph {
     /// <param name="byteArrayContent">The chunk to send.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     public async Task SendAttachmentChunk(string uploadUrl, StreamContent byteArrayContent, CancellationToken cancellationToken = default) {
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Put, uploadUrl) {
+        using var requestMessage = new HttpRequestMessage(HttpMethod.Put, MicrosoftCloudEndpoints.For(Cloud).RequireUpload(uploadUrl)) {
             Content = byteArrayContent
         };
         requestMessage.Headers.Add("AnchorMailbox", SentFrom);
@@ -584,7 +584,7 @@ public partial class Graph {
         using var content = new StreamContent(new MemoryStream(chunk, writable: false));
         var contentRange = $"bytes {offset}-{offset + chunk.Length - 1}/{fileSize}";
         content.Headers.Add("Content-Range", contentRange);
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Put, uploadUrl) {
+        using var requestMessage = new HttpRequestMessage(HttpMethod.Put, MicrosoftCloudEndpoints.For(Cloud).RequireUpload(uploadUrl)) {
             Content = content
         };
         requestMessage.Headers.Add("AnchorMailbox", SentFrom);

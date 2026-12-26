@@ -18,22 +18,23 @@ public sealed class GraphAuthenticationClient : IDisposable {
 
     /// <summary>Creates a client, preferring certificate instance, store, file, bytes, then PEM over a client secret.</summary>
     /// <param name="credential">Application identity and credentials. A supplied certificate is borrowed.</param>
-    /// <param name="authorityHost">The HTTPS Entra authority host; defaults to the global authority.</param>
+    /// <param name="authorityHost">The HTTPS Entra authority host; defaults to the one of <see cref="GraphCredential.Cloud"/>.</param>
     /// <param name="send">Optional HTTP pipeline. Each factory creates a fresh request for retries.</param>
-    /// <param name="scopes">Requested scopes; defaults to the Graph application scope.</param>
+    /// <param name="scopes">Requested scopes; defaults to the Graph application scope of <see cref="GraphCredential.Cloud"/>.</param>
     public GraphAuthenticationClient(GraphCredential credential, Uri? authorityHost = null,
         Func<Func<HttpRequestMessage>, CancellationToken, Task<HttpResponseMessage>>? send = null,
         IEnumerable<string>? scopes = null) {
         if (credential == null) throw new ArgumentNullException(nameof(credential));
         if (string.IsNullOrWhiteSpace(credential.ClientId)) throw new ArgumentException("A client ID is required.", nameof(credential));
         if (string.IsNullOrWhiteSpace(credential.DirectoryId)) throw new ArgumentException("A tenant ID is required.", nameof(credential));
-        authorityHost ??= new Uri("https://login.microsoftonline.com/");
+        MicrosoftCloudEndpoints endpoints = MicrosoftCloudEndpoints.For(credential.Cloud);
+        authorityHost ??= endpoints.LoginAddress;
         if (!authorityHost.IsAbsoluteUri || authorityHost.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(authorityHost.UserInfo) ||
             !string.IsNullOrEmpty(authorityHost.Query) || !string.IsNullOrEmpty(authorityHost.Fragment)) {
             throw new ArgumentException("An HTTPS authority without credentials, query or fragment is required.", nameof(authorityHost));
         }
         string[] normalizedScopes = OAuthHelpers.NormalizeScopes(scopes ?? Array.Empty<string>());
-        _scopes = normalizedScopes.Length == 0 ? new[] { "https://graph.microsoft.com/.default" } : normalizedScopes;
+        _scopes = normalizedScopes.Length == 0 ? new[] { endpoints.GraphDefaultScope } : normalizedScopes;
         try {
             var builder = ConfidentialClientApplicationBuilder.Create(credential.ClientId)
                 .WithAuthority(new Uri(authorityHost, Uri.EscapeDataString(credential.DirectoryId)).AbsoluteUri)

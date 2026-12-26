@@ -19,6 +19,9 @@ public sealed class GraphProfileLoginRequest {
     /// <summary>Optional tenant/directory identifier override.</summary>
     public string? TenantId { get; set; }
 
+    /// <summary>Optional Microsoft 365 cloud of the tenant. Defaults to the one the profile uses.</summary>
+    public MicrosoftCloud? Cloud { get; set; }
+
     /// <summary>Optional redirect URI override. Defaults to the Mailozaurr Graph native-client redirect URI.</summary>
     public string? RedirectUri { get; set; }
 

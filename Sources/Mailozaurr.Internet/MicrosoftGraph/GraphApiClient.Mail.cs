@@ -286,7 +286,7 @@ public sealed partial class GraphApiClient {
 
         string nextUrl = url.ToString();
         var expectedPath = new Uri(
-            _client.BaseAddress ?? new Uri("https://graph.microsoft.com/v1.0/"),
+            BaseAddress,
             userSegment + "/messages").AbsolutePath;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         while (pages++ < safeMaxPages) {
@@ -379,7 +379,7 @@ public sealed partial class GraphApiClient {
 
         string nextUrl = url.ToString();
         var expectedPath = new Uri(
-            _client.BaseAddress ?? new Uri("https://graph.microsoft.com/v1.0/"),
+            BaseAddress,
             userSegment + "/messages").AbsolutePath;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         while (pages++ < safeMaxPages) {

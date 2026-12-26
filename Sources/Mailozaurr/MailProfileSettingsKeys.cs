@@ -19,6 +19,11 @@ public static class MailProfileSettingsKeys {
     /// <summary>Tenant identifier or directory id.</summary>
     public const string TenantId = "tenantId";
 
+    /// <summary>
+    /// Microsoft 365 cloud of the tenant: Global, USGov, USGovDoD or China. A profile without this setting uses Global.
+    /// </summary>
+    public const string Cloud = "cloud";
+
     /// <summary>Client or application identifier.</summary>
     public const string ClientId = "clientId";
 
