@@ -618,7 +618,7 @@ Skills are a good fit on top of the MCP server, but they are not a replacement f
 
 In practice, that means Mailozaurr should own the reusable mailbox, queue, send, and action logic, while skills can teach an agent how to use those tools safely and consistently.
 
-This started with a single goal to replace `Send-MailMessage` which is deprecated/obsolete with something more modern, but since MailKit and MimeKit have lots of options why not build on that?
+This started with a single goal to replace `Send-MailMessage` which is deprecated/obsolete with something more modern, but since MailKit and MimeKit have lots of options why not build on that? To move existing scripts, see [Moving from Send-MailMessage](Docs/Send-MailMessage-Migration.md).
 
 ## Support This Project
 
@@ -1023,6 +1023,7 @@ You can also utilize Examples which should help to understand use cases. Of cour
 - [Example-ImapFilterScenarios.ps1](Examples/Example-ImapFilterScenarios.ps1) - ten filtering techniques for IMAP.
 - [Example-Pop3FilterScenarios.ps1](Examples/Example-Pop3FilterScenarios.ps1) - ten filtering techniques for POP3.
 - [ImapIdleListenerExample.cs](Sources/Mailozaurr.Examples/ImapIdleListenerExample.cs) - C# sample listening for new mail.
+- [Moving from Send-MailMessage](Docs/Send-MailMessage-Migration.md) - what to change in existing scripts, with a parameter table.
 - [PGP documentation](Docs/PGP.md) - overview of OpenPGP support.
 - [OAuth flow documentation](Docs/OAuthFlows.md) - Microsoft 365 without a user password, device code and on-behalf-of usage.
 - [Graph credential rotation](Docs/GraphCredentialRotation.md) - renewing an application's certificate or client secret.

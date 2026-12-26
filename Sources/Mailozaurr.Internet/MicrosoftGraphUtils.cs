@@ -179,6 +179,10 @@ namespace Mailozaurr {
         public static async Task<string> ConnectO365GraphAsync(GraphCredential credential, string tenantDomain, string resource = "https://manage.office.com", CancellationToken cancellationToken = default) {
             cancellationToken.ThrowIfCancellationRequested();
             if (credential.UseManagedIdentity) {
+                // The default resource is another API. Its token would only fail later, on the first Graph request.
+                if (resource.TrimEnd('/').Equals("https://manage.office.com", StringComparison.OrdinalIgnoreCase)) {
+                    throw new ArgumentException("A managed identity signs in to Microsoft Graph. Set the resource to 'https://graph.microsoft.com'.", nameof(resource));
+                }
                 // Kept by MSAL in memory only: the token belongs to this machine and needs no stored secret to renew.
                 GraphAuthorization identity = await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken, HttpClient.Timeout).ConfigureAwait(false);
                 return $"{identity.TokenType} {identity.AccessToken}";

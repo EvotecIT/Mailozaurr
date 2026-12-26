@@ -54,6 +54,8 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             }
         }
 
+        _contentIsArgument = IsBound(nameof(Content));
+        SaveGivenContent();
         if (UseConnectionPool.IsPresent) {
             SmtpConnectionPool.SetMaxPoolSize(ConnectionPoolSize);
         }
@@ -62,6 +64,12 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// Process the record.
     /// </summary>
     protected override void ProcessRecord() {
+        if (CollectPipedAttachment()) return;
+        RestoreGivenContent();
+        SendRecord();
+    }
+
+    private void SendRecord() {
         try {
             ProcessMessage();
         } catch (MessageContentException exception) {
@@ -74,6 +82,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         _prepared = ResolvePreparedMessage();
         if (_prepared == null) {
             if (From == null) throw new PSArgumentException("-From is required, unless -Content is a complete message with a From address.");
+            ApplyBody();
             ApplyContent();
         }
         ResolveFilePaths();
@@ -121,7 +130,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         if (Bcc != null) sendGrid.Bcc = Bcc.ToList();
         if (Cc != null) sendGrid.Cc = Cc.ToList();
         if (To != null) sendGrid.To = To.ToList();
-        sendGrid.ReplyTo = ReplyTo;
+        sendGrid.ReplyTo = SingleReplyTo;
         sendGrid.Subject = Subject ?? string.Empty;
         if (Text != null) sendGrid.Text = string.Join("", Text);
         if (HTML != null) sendGrid.Html = string.Join("", HTML);
@@ -160,7 +169,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         if (Bcc != null) mailgun.Bcc = Bcc.ToList();
         if (Cc != null) mailgun.Cc = Cc.ToList();
         if (To != null) mailgun.To = To.ToList();
-        mailgun.ReplyTo = ReplyTo;
+        mailgun.ReplyTo = SingleReplyTo;
         mailgun.Subject = Subject ?? string.Empty;
         if (Text != null) mailgun.Text = string.Join("", Text);
         if (HTML != null) mailgun.Html = string.Join("", HTML);
@@ -196,7 +205,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         if (Bcc != null) ses.Bcc = Bcc.ToList();
         if (Cc != null) ses.Cc = Cc.ToList();
         if (To != null) ses.To = To.ToList();
-        ses.ReplyTo = ReplyTo;
+        ses.ReplyTo = SingleReplyTo;
         ses.Subject = Subject ?? string.Empty;
         if (Text != null) ses.Text = string.Join("", Text);
         if (HTML != null) ses.Html = string.Join("", HTML);
@@ -231,7 +240,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         if (Bcc != null) smtp.Bcc = Bcc.ToList();
         if (Cc != null) smtp.Cc = Cc.ToList();
         if (To != null) smtp.To = To.ToList();
-        smtp.ReplyTo = ReplyTo;
+        smtp.ReplyTo = ReplyToAddresses;
         smtp.Subject = Subject ?? string.Empty;
         if (Text != null) smtp.TextBody = string.Join("", Text);
         if (HTML != null) smtp.HtmlBody = string.Join("", HTML);
@@ -292,7 +301,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         graph.To = To;
         graph.Cc = Cc;
         graph.Bcc = Bcc;
-        graph.ReplyTo = ReplyTo;
+        graph.ReplyTo = SingleReplyTo;
         graph.Subject = Subject ?? string.Empty;
         graph.Priority = Priority;
         graph.DoNotSaveToSentItems = DoNotSaveToSentItems;
@@ -419,7 +428,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         graph.To = To;
         graph.Cc = Cc;
         graph.Bcc = Bcc;
-        graph.ReplyTo = ReplyTo;
+        graph.ReplyTo = SingleReplyTo;
         graph.Subject = Subject ?? string.Empty;
         graph.Priority = Priority;
         graph.DoNotSaveToSentItems = DoNotSaveToSentItems;
@@ -788,6 +797,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// Cleans up logging resources after the cmdlet finishes executing.
     /// </summary>
     protected override void EndProcessing() {
+        SendPipedAttachments();
         if (_logger != null) {
             if (_onVerbose != null) _logger.OnVerboseMessage -= _onVerbose;
             if (_onWarning != null) _logger.OnWarningMessage -= _onWarning;

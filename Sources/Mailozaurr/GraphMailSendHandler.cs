@@ -148,7 +148,12 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
 
         // An app gets a new token when the message is delivered. A stored one would have expired by then.
         // The queue can hold a client secret or a certificate path; an app with any other certificate has only this token.
-        var signsInAgain = session.GraphCredential is { } app && (app.UseManagedIdentity ||
+        // Such a certificate also takes precedence over a path or secret next to it, which the queue must not use instead.
+        var otherCertificate = session.GraphCredential is { UseManagedIdentity: false } configured &&
+            (configured.Certificate != null || !string.IsNullOrWhiteSpace(configured.CertificateThumbprint) ||
+             string.IsNullOrWhiteSpace(configured.CertificatePath) &&
+             (configured.CertificateBytes != null || !string.IsNullOrWhiteSpace(configured.CertificatePemPath)));
+        var signsInAgain = !otherCertificate && session.GraphCredential is { } app && (app.UseManagedIdentity ||
             session.AuthenticationMode == GraphSessionAuthenticationMode.Application &&
             !string.IsNullOrWhiteSpace(app.ClientId) && !string.IsNullOrWhiteSpace(app.DirectoryId) &&
             (!string.IsNullOrWhiteSpace(app.ClientSecret) || !string.IsNullOrWhiteSpace(app.CertificatePath)));
@@ -172,14 +177,14 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
         if (!string.IsNullOrWhiteSpace(graphCredential?.DirectoryId)) {
             record.ProviderData[GraphPendingMessageSender.TenantIdKey] = graphCredential!.DirectoryId;
         }
-        if (!string.IsNullOrWhiteSpace(graphCredential?.ClientSecret)) {
+        if (!otherCertificate && !string.IsNullOrWhiteSpace(graphCredential?.ClientSecret)) {
             record.ProviderData[GraphPendingMessageSender.ClientSecretProtectedKey] =
                 CredentialProtection.Default.Protect(graphCredential!.ClientSecret!);
         }
-        if (!string.IsNullOrWhiteSpace(graphCredential?.CertificatePath)) {
+        if (!otherCertificate && !string.IsNullOrWhiteSpace(graphCredential?.CertificatePath)) {
             record.ProviderData[GraphPendingMessageSender.CertificatePathKey] = graphCredential!.CertificatePath!;
         }
-        if (!string.IsNullOrWhiteSpace(graphCredential?.CertificatePassword)) {
+        if (!otherCertificate && !string.IsNullOrWhiteSpace(graphCredential?.CertificatePassword)) {
             record.ProviderData[GraphPendingMessageSender.CertificatePasswordProtectedKey] =
                 CredentialProtection.Default.Protect(graphCredential!.CertificatePassword!);
         }

@@ -25,9 +25,17 @@ public sealed partial class CmdletSendEmailMessage {
     [Alias("Message", "EmailContent", "RenderResult")]
     public object? Content { get; set; }
 
+    private (string? Subject, string[]? Html, string[]? Text, object[]? Attachment, object[]? InlineAttachment, Hashtable? Headers) _given;
+
+    /// <summary>Keeps what the caller passed. Piped input isn't bound yet.</summary>
+    private void SaveGivenContent() => _given = (Subject, HTML, Text, Attachment, InlineAttachment, Headers);
+
+    /// <summary>Starts each message of a pipeline from what the caller passed, without the content of the message before it.</summary>
+    private void RestoreGivenContent() => (Subject, HTML, Text, Attachment, InlineAttachment, Headers) = _given;
+
     private void ApplyContent() {
         if (Content == null) {
-            if (IsBound(nameof(Content)) && !new[] { nameof(HTML), nameof(Text), nameof(Attachment), nameof(InlineAttachment) }.Any(IsBound)) {
+            if (IsBound(nameof(Content)) && !new[] { nameof(HTML), nameof(Body), nameof(Text), nameof(Attachment), nameof(InlineAttachment) }.Any(IsBound)) {
                 throw new MessageContentException("The content to send is null.");
             }
             return;
@@ -38,10 +46,10 @@ public sealed partial class CmdletSendEmailMessage {
         if (!MyInvocation.BoundParameters.ContainsKey(nameof(Subject))) {
             Subject = string.IsNullOrEmpty(content.Subject) ? null : content.Subject;
         }
-        if (!MyInvocation.BoundParameters.ContainsKey(nameof(HTML))) {
+        if (!IsBodyBound(html: true)) {
             HTML = string.IsNullOrEmpty(content.HtmlBody) ? null : new[] { content.HtmlBody };
         }
-        if (!MyInvocation.BoundParameters.ContainsKey(nameof(Text))) {
+        if (!IsBodyBound(html: false)) {
             Text = string.IsNullOrEmpty(content.TextBody) ? null : new[] { content.TextBody };
         }
 
@@ -65,7 +73,7 @@ public sealed partial class CmdletSendEmailMessage {
             return existing;
         }
 
-        var content = RenderedContentReader.Read(adapted, ReadContentProperty, replacesBody: IsBound(nameof(HTML)) || IsBound(nameof(Text)),
+        var content = RenderedContentReader.Read(adapted, ReadContentProperty, replacesBody: IsBodyBound(html: true) || IsBodyBound(html: false),
             addsAttachments: IsBound(nameof(Attachment)) || IsBound(nameof(InlineAttachment)), adapted.BaseObject.GetType().FullName);
         foreach (string name in new[] { "To", "Cc", "Bcc" }) {
             if (ReadContentProperty(adapted, name, out var recipients) && !IsBound(name) &&

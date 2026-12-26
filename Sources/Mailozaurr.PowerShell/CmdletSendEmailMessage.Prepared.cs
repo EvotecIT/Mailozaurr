@@ -6,7 +6,7 @@ namespace Mailozaurr.PowerShell;
 public sealed partial class CmdletSendEmailMessage {
     // A complete message has its own body, and these can't be added without changing it.
     private static readonly string[] ComposeParameters = {
-        nameof(HTML), nameof(Text), nameof(Attachment), nameof(InlineAttachment), nameof(Encoding), nameof(SeparateTo),
+        nameof(HTML), nameof(Body), nameof(Text), nameof(Attachment), nameof(InlineAttachment), nameof(Encoding), nameof(SeparateTo),
         nameof(DoNotSaveToSentItems), nameof(RequestReadReceipt), nameof(RequestDeliveryReceipt), nameof(ChunkSize),
         nameof(SignOrEncrypt), nameof(CertificatePath), nameof(CertificatePassword), nameof(CertificatePasswordAsSecureString),
         nameof(CertificateThumbprint), nameof(Certificate), nameof(PublicKeyPath), nameof(PrivateKeyPath), nameof(PrivateKeyPassword),
@@ -24,12 +24,6 @@ public sealed partial class CmdletSendEmailMessage {
             throw new PSArgumentException(
                 $"{string.Join(", ", unsupported)} can't be used with a complete message, which is sent as it is. Change the message first, or pass its content instead.");
         }
-        // Left from an earlier message in the same pipeline.
-        Subject = MyInvocation.BoundParameters.TryGetValue(nameof(Subject), out object? subject) ? subject as string : null;
-        HTML = null;
-        Text = null;
-        Attachment = null;
-        InlineAttachment = null;
         return PowerShellPreparedMessage.Resolve(SessionState, Content!);
     }
 
@@ -38,7 +32,7 @@ public sealed partial class CmdletSendEmailMessage {
         To = IsBound(nameof(To)) ? PowerShellPreparedMessage.ToMailboxes(To) : null,
         Cc = IsBound(nameof(Cc)) ? PowerShellPreparedMessage.ToMailboxes(Cc) : null,
         Bcc = IsBound(nameof(Bcc)) ? PowerShellPreparedMessage.ToMailboxes(Bcc) : null,
-        ReplyTo = IsBound(nameof(ReplyTo)) ? PowerShellPreparedMessage.ToMailboxes(string.IsNullOrWhiteSpace(ReplyTo) ? null : new object[] { ReplyTo! }) : null,
+        ReplyTo = IsBound(nameof(ReplyTo)) ? PowerShellPreparedMessage.ToMailboxes(ReplyToAddresses) : null,
         Subject = MyInvocation.BoundParameters.TryGetValue(nameof(Subject), out object? subject) ? subject as string ?? string.Empty : null,
         Priority = IsBound(nameof(Priority)) ? Priority : null,
         Headers = CloneExplicitHeaders()?.Cast<System.Collections.DictionaryEntry>()

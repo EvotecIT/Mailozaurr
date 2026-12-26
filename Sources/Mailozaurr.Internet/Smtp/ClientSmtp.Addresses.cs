@@ -26,10 +26,7 @@ public partial class ClientSmtp {
         }
 
         if (ReplyTo != null) {
-            var replyToAddresses = ConvertToMailboxAddress(ReplyTo).ToList();
-            if (replyToAddresses.Any()) {
-                message.ReplyTo.Add(replyToAddresses.First());
-            }
+            message.ReplyTo.AddRange(ConvertToMailboxAddress(ReplyTo));
         }
     }
 
