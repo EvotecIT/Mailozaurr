@@ -93,6 +93,17 @@ public sealed class ManagedIdentityTests {
     }
 
     [Fact]
+    public async Task ShorterCallerTimeout_EndsTheRequest() {
+        using var environment = new IdentityEnvironment();
+        using var transport = new SilentTransport();
+
+        var error = await Assert.ThrowsAsync<ManagedIdentityException>(() =>
+            ManagedIdentityTokenClient.GetAuthorizationAsync(UserAssigned(), Graph, timeout: TimeSpan.FromMilliseconds(50), transport: transport));
+
+        Assert.Contains("Use a longer timeout", error.Message);
+    }
+
+    [Fact]
     public async Task IdentityNotAssigned_ExplainsTheFixWithoutProviderText() {
         using var environment = new IdentityEnvironment();
         var transport = new StubTransport(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) {
@@ -180,6 +191,13 @@ public sealed class ManagedIdentityTests {
 
     // MSAL shares its token cache across the process, so each test uses its own identity.
     private static GraphCredential UserAssigned() => new() { UseManagedIdentity = true, ClientId = Guid.NewGuid().ToString() };
+
+    private sealed class SilentTransport : HttpMessageHandler {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("Never answers.");
+        }
+    }
 
     private sealed class StubTransport(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler {
         internal List<HttpRequestMessage> Requests { get; } = new();

@@ -15,7 +15,7 @@ internal sealed class GraphTokenMemoryCache {
     internal async Task<GraphAuthorization> GetAsync(GraphCredential credential, string tenant, string resource,
         HttpClient client, TimeSpan skew, CancellationToken cancellationToken) {
         if (credential.UseManagedIdentity) {
-            return await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken).ConfigureAwait(false);
+            return await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken, client.Timeout).ConfigureAwait(false);
         }
         return await GetAsync(MicrosoftGraphUtils.BuildGraphTokenCacheKey(credential, tenant, resource), skew,
             token => MicrosoftGraphUtils.AcquireClientCredentialsAuthorizationAsync(credential, tenant, resource, client, token),

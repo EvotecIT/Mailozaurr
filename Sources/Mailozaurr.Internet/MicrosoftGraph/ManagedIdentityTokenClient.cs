@@ -18,14 +18,15 @@ internal static class ManagedIdentityTokenClient {
     /// <param name="credential">Credential with <see cref="GraphCredential.UseManagedIdentity"/> set.</param>
     /// <param name="resource">Resource to call, without the <c>/.default</c> suffix.</param>
     /// <param name="cancellationToken">Cancels waiting and HTTP requests.</param>
+    /// <param name="timeout">Longest wait for one request. The limit of the environment applies when it is shorter.</param>
     /// <param name="transport">Replaces the network connection.</param>
     /// <exception cref="ManagedIdentityException">No token is available. The message says why and what to do.</exception>
     internal static async Task<GraphAuthorization> GetAuthorizationAsync(GraphCredential credential, string resource,
-        CancellationToken cancellationToken = default, HttpMessageHandler? transport = null) {
+        CancellationToken cancellationToken = default, TimeSpan? timeout = null, HttpMessageHandler? transport = null) {
         cancellationToken.ThrowIfCancellationRequested();
         ManagedIdentityId identity = GetIdentity(credential);
         ManagedIdentityEndpoint endpoint = ManagedIdentityEndpoint.Detect();
-        using var guard = new EndpointGuard(endpoint, transport ?? LocalTransport);
+        using var guard = new EndpointGuard(endpoint, transport ?? LocalTransport, timeout);
         using var client = new HttpClient(guard, disposeHandler: false);
         try {
             IManagedIdentityApplication application = ManagedIdentityApplicationBuilder.Create(identity)
@@ -63,6 +64,7 @@ internal static class ManagedIdentityTokenClient {
         if (exception is MsalServiceException { ErrorCode: MsalError.UserAssignedManagedIdentityNotSupported }) {
             return failed + "This Azure Arc agent did not confirm the user-assigned identity. Update the agent, or leave the client ID empty to use the server's own identity.";
         }
+        if (guard.CallerTimeoutPassed) return failed + $"The identity endpoint did not answer within the timeout you set. Use a longer timeout, and check that this runs on {SupportedPlaces}.";
         if (guard.LastStatusCode == null) {
             return endpoint.Kind == ManagedIdentityEndpointKind.VirtualMachine
                 ? $"No managed identity is available here. It works on {SupportedPlaces}. Anywhere else, sign in with a client ID, tenant ID and a client secret or certificate."
@@ -90,15 +92,19 @@ internal static class ManagedIdentityTokenClient {
     private sealed class EndpointGuard : HttpMessageHandler {
         private readonly ManagedIdentityEndpoint _endpoint;
         private readonly HttpMessageInvoker _transport;
+        private readonly TimeSpan _timeout;
 
-        internal EndpointGuard(ManagedIdentityEndpoint endpoint, HttpMessageHandler transport) {
+        internal EndpointGuard(ManagedIdentityEndpoint endpoint, HttpMessageHandler transport, TimeSpan? timeout) {
             _endpoint = endpoint;
+            // An infinite HttpClient timeout is negative.
+            _timeout = timeout is { } limit && limit > TimeSpan.Zero && limit < endpoint.Timeout ? limit : endpoint.Timeout;
             _transport = new HttpMessageInvoker(transport, disposeHandler: false);
         }
 
         internal int? LastStatusCode { get; private set; }
         internal bool Refused { get; private set; }
         internal bool UsedArcAgent { get; private set; }
+        internal bool CallerTimeoutPassed { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
             if (!_endpoint.Accepts(request.RequestUri)) {
@@ -108,13 +114,14 @@ internal static class ManagedIdentityTokenClient {
             // Azure Automation requires this header; the other environments ignore it.
             if (!request.Headers.Contains("Metadata")) request.Headers.TryAddWithoutValidation("Metadata", "true");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(_endpoint.Timeout);
+            timeout.CancelAfter(_timeout);
             try {
                 HttpResponseMessage response = await _transport.SendAsync(request, timeout.Token).ConfigureAwait(false);
                 LastStatusCode = (int)response.StatusCode;
                 UsedArcAgent = _endpoint.Kind != ManagedIdentityEndpointKind.AppService && request.RequestUri!.IsLoopback;
                 return response;
             } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+                CallerTimeoutPassed = _timeout < _endpoint.Timeout;
                 // MSAL repeats a timeout but not a failed connection. Outside Azure nothing will ever answer.
                 throw new HttpRequestException("The identity endpoint did not answer.");
             }

@@ -180,7 +180,7 @@ namespace Mailozaurr {
             cancellationToken.ThrowIfCancellationRequested();
             if (credential.UseManagedIdentity) {
                 // Kept by MSAL in memory only: the token belongs to this machine and needs no stored secret to renew.
-                GraphAuthorization identity = await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken).ConfigureAwait(false);
+                GraphAuthorization identity = await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken, HttpClient.Timeout).ConfigureAwait(false);
                 return $"{identity.TokenType} {identity.AccessToken}";
             }
             if (credential.Certificate != null && !credential.Certificate.HasPrivateKey) {
