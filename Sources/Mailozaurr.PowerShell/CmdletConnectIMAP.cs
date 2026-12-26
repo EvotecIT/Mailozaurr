@@ -167,8 +167,7 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
                 }
                 var username = Credential.UserName;
                 var token = new System.Net.NetworkCredential(string.Empty, Credential.Password).Password;
-                var sasl = new MailKit.Security.SaslMechanismOAuth2(username, token);
-                await c.AuthenticateAsync(sasl, ct);
+                await ProtocolAuth.AuthenticateImapAsync(c, username, token, ProtocolAuthMode.OAuth2, ct);
             } else if (ParameterSetName == "ClearText" && !string.IsNullOrWhiteSpace(UserName) && !string.IsNullOrWhiteSpace(Password)) {
                 await c.AuthenticateAsync(UserName, Password, ct);
             } else if (Credential != null) {

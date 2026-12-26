@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 namespace Mailozaurr.PowerShell;
 
 /// <summary>
-/// <para type="synopsis">Connects to Microsoft Graph using application credentials, certificates, device code, or on-behalf-of authentication.</para>
-/// <para type="description">The <c>Connect-EmailGraph</c> cmdlet creates a Microsoft Graph connection for Mailozaurr cmdlets. It supports client secret, certificate, device code, and on-behalf-of flows, and can authenticate directly or from a prebuilt <see cref="PSCredential"/>.</para>
+/// <para type="synopsis">Connects to Microsoft Graph using a managed identity, application credentials, certificates, device code, or on-behalf-of authentication.</para>
+/// <para type="description">The <c>Connect-EmailGraph</c> cmdlet creates a Microsoft Graph connection for Mailozaurr cmdlets. It supports managed identity, client secret, certificate, device code, and on-behalf-of flows, and can authenticate directly or from a prebuilt <see cref="PSCredential"/>.</para>
 /// <para type="description">For new scripts, prefer the <c>SecureString</c> or <c>SecretManagement</c> parameter sets instead of passing secrets and tokens in plain text.</para>
 /// <example>
 ///   <summary>Connect to Microsoft Graph using a vault-backed client secret</summary>
@@ -18,7 +18,12 @@ namespace Mailozaurr.PowerShell;
 ///   <code>$certificatePassword = Read-Host "Certificate password" -AsSecureString
 /// Connect-EmailGraph -ClientId "id" -DirectoryId "tenant" -CertificatePath "cert.pfx" -CertificatePasswordSecureString $certificatePassword</code>
 /// </example>
+/// <example>
+///   <summary>Connect with the managed identity of the Azure resource the script runs on</summary>
+///   <code>Connect-EmailGraph -ManagedIdentity</code>
+/// </example>
 /// <remarks>
+/// A managed identity needs no secret. It works on Azure virtual machines, App Service, Functions, Container Apps, Automation accounts and Azure Arc-enabled servers, and the identity needs Microsoft Graph application permissions such as Mail.Send.
 /// The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.
 /// </remarks>
 /// </summary>
@@ -33,8 +38,15 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
     public PSCredential? Credential { get; set; }
 
     /// <summary>
-    /// Client (application) identifier.
+    /// Signs in with the managed identity of the Azure resource the script runs on. Add <see cref="ClientId"/> to use a user-assigned identity.
     /// </summary>
+    [Parameter(Mandatory = true, ParameterSetName = "ManagedIdentity")]
+    public SwitchParameter ManagedIdentity { get; set; }
+
+    /// <summary>
+    /// Client (application) identifier. With <see cref="ManagedIdentity"/>, the client ID of a user-assigned identity.
+    /// </summary>
+    [Parameter(Mandatory = false, ParameterSetName = "ManagedIdentity")]
     [Parameter(Mandatory = true, ParameterSetName = "Plain")]
     [Parameter(Mandatory = true, ParameterSetName = "Certificate")]
     [Parameter(Mandatory = true, ParameterSetName = "CertificateBytes")]
@@ -251,6 +263,9 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
             cred = MicrosoftGraphUtils.ConvertFromGraphCredential(
                 Credential!.UserName,
                 Credential.GetNetworkCredential().Password);
+        } else if (ParameterSetName == "ManagedIdentity") {
+            if (!ManagedIdentity) throw new PSArgumentException("Use -ManagedIdentity without a value, or leave it out.", nameof(ManagedIdentity));
+            cred = new GraphCredential { UseManagedIdentity = true, ClientId = ClientId?.Trim() ?? string.Empty };
         } else if (ParameterSetName == "Certificate") {
             cred = new GraphCredential {
                 ClientId = ClientId!,

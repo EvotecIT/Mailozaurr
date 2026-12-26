@@ -146,12 +146,17 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
             : session.UserId;
         record.ProviderData[GraphPendingMessageSender.UserNameKey] = userName;
 
-        if (!string.IsNullOrWhiteSpace(credential?.AccessToken)) {
+        // An app gets a new token when the message is delivered. A stored one would have expired by then.
+        var signsInAgain = session.GraphCredential != null && session.AuthenticationMode == GraphSessionAuthenticationMode.Application;
+        if (session.GraphCredential?.UseManagedIdentity == true) {
+            record.ProviderData[GraphPendingMessageSender.ManagedIdentityKey] = bool.TrueString;
+        }
+        if (!signsInAgain && !string.IsNullOrWhiteSpace(credential?.AccessToken)) {
             record.ProviderData[GraphPendingMessageSender.AccessTokenProtectedKey] =
                 CredentialProtection.Default.Protect(credential!.AccessToken);
         }
 
-        if (credential != null) {
+        if (!signsInAgain && credential != null) {
             record.ProviderData[GraphPendingMessageSender.ExpiresOnKey] =
                 (credential.ExpiresOn == default ? DateTimeOffset.MaxValue : credential.ExpiresOn).ToString("o", CultureInfo.InvariantCulture);
         }

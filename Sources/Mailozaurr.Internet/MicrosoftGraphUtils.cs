@@ -170,11 +170,7 @@ namespace Mailozaurr {
                 throw new ArgumentException("Invalid credential format. Expected 'clientid@directoryid'.");
             }
 
-            return new GraphCredential {
-                ClientId = parts[0],
-                DirectoryId = parts[1],
-                ClientSecret = password
-            };
+            return GraphCredential.FromUserNameParts(parts[0], parts[1], password);
         }
 
         /// <summary>
@@ -182,6 +178,11 @@ namespace Mailozaurr {
         /// </summary>
         public static async Task<string> ConnectO365GraphAsync(GraphCredential credential, string tenantDomain, string resource = "https://manage.office.com", CancellationToken cancellationToken = default) {
             cancellationToken.ThrowIfCancellationRequested();
+            if (credential.UseManagedIdentity) {
+                // Kept by MSAL in memory only: the token belongs to this machine and needs no stored secret to renew.
+                GraphAuthorization identity = await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken).ConfigureAwait(false);
+                return $"{identity.TokenType} {identity.AccessToken}";
+            }
             if (credential.Certificate != null && !credential.Certificate.HasPrivateKey) {
                 throw new InvalidOperationException(AuthenticationFailure);
             }

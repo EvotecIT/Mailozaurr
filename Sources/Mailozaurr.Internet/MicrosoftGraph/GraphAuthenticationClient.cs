@@ -13,6 +13,9 @@ public sealed class GraphAuthenticationClient : IDisposable {
     private readonly string[] _scopes;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <summary>Describes a failed sign-in without provider text. Without it, every failure reads the same.</summary>
+    internal Func<Exception, string>? DescribeFailure { get; set; }
+
     /// <summary>Creates a client, preferring certificate instance, store, file, bytes, then PEM over a client secret.</summary>
     /// <param name="credential">Application identity and credentials. A supplied certificate is borrowed.</param>
     /// <param name="authorityHost">The HTTPS Entra authority host; defaults to the global authority.</param>
@@ -68,8 +71,8 @@ public sealed class GraphAuthenticationClient : IDisposable {
             return new GraphAuthorization { AccessToken = result.AccessToken, TokenType = "Bearer", ExpiresOn = result.ExpiresOn };
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw new OperationCanceledException("Microsoft Graph authentication canceled.", cancellationToken);
-        } catch (Exception) {
-            throw new InvalidOperationException(MicrosoftGraphUtils.AuthenticationFailure);
+        } catch (Exception exception) {
+            throw new InvalidOperationException(DescribeFailure?.Invoke(exception) ?? MicrosoftGraphUtils.AuthenticationFailure);
         } finally {
             _gate.Release();
         }

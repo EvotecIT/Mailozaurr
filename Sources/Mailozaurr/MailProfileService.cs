@@ -217,6 +217,14 @@ public sealed class MailProfileService : IMailProfileService, IMailProfileCreati
         }
 
         switch (profile.Kind) {
+            case MailProfileKind.Graph when MailProfileAppSignIn.UsesManagedIdentity(profile):
+                break;
+            case MailProfileKind.Smtp or MailProfileKind.Imap or MailProfileKind.Pop3 or MailProfileKind.Graph when MailProfileAppSignIn.UsesAppOnly(profile):
+                if (!HasSetting(profile, MailProfileSettingsKeys.CertificatePath) &&
+                    !await HasSecretAsync(profile.Id, MailSecretNames.ClientSecret, cancellationToken).ConfigureAwait(false)) {
+                    result.Errors.Add("A profile that signs in as an app needs a client secret or a certificate path.");
+                }
+                break;
             case MailProfileKind.Graph:
                 var hasGraphAccessToken = await HasSecretAsync(profile.Id, MailSecretNames.AccessToken, cancellationToken).ConfigureAwait(false);
                 var hasGraphClientSecret = await HasSecretAsync(profile.Id, MailSecretNames.ClientSecret, cancellationToken).ConfigureAwait(false);

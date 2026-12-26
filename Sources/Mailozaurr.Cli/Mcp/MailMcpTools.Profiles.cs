@@ -161,6 +161,7 @@ public sealed partial class MailMcpTools {
         [Description("Optional certificate path for certificate-based auth.")] string? certificatePath = null,
         [Description("Optional secret reference in the form '<profile-id>:<secret-name>' or '<secret-name>' for the certificate password.")] string? certificatePasswordReference = null,
         [Description("Compatibility parameter. Cross-profile secret references are rejected until typed audience policy is available.")] bool allowCrossProfileSecretReferences = false,
+        [Description("When true, signs in with the managed identity of the Azure resource this server runs on and stores no secret. Set clientId only for a user-assigned identity.")] bool useManagedIdentity = false,
         CancellationToken cancellationToken = default) {
         var result = await _application.ProfileBootstrap.SaveGraphProfileAsync(new GraphProfileBootstrapRequest {
             ProfileId = profileId,
@@ -169,6 +170,7 @@ public sealed partial class MailMcpTools {
             Mailbox = mailbox,
             DefaultSender = defaultSender,
             IsDefault = isDefault,
+            UseManagedIdentity = useManagedIdentity,
             ClientId = clientId,
             TenantId = tenantId,
             ClientSecretReference = clientSecretReference,

@@ -99,6 +99,7 @@ public sealed class SmtpPoolAuthenticationTests {
     }
 
     private sealed class AuthenticatedClient : ClientSmtp {
+        public override bool IsSecure => connected;
         private bool connected;
         private bool authenticated;
         internal int Connects;

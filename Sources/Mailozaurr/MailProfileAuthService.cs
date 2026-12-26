@@ -261,6 +261,14 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
             return Failure("profile_not_found", "Profile was not found.", profileId, MailProfileKind.Unknown);
         }
 
+        if (MailProfileAppSignIn.UsesManagedIdentity(profile) || MailProfileAppSignIn.UsesAppOnly(profile)) {
+            return Failure(
+                "refresh_not_needed",
+                "This profile signs in without a user and gets a new token whenever it needs one. There is nothing to refresh.",
+                profile.Id,
+                profile.Kind);
+        }
+
         switch (profile.Kind) {
             case MailProfileKind.Gmail:
                 return await LoginGmailAsync(new GmailProfileLoginRequest {
@@ -397,6 +405,9 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
             return "manualToken";
         }
 
+        if (MailProfileAppSignIn.UsesManagedIdentity(profile)) return "managedIdentity";
+        if (MailProfileAppSignIn.UsesAppOnly(profile)) return "appOnly";
+
         return profile.Kind switch {
             MailProfileKind.Graph when hasClientSecret || hasCertificatePath => "appOnly",
             MailProfileKind.Graph when hasAccessToken => "manualToken",
@@ -445,6 +456,9 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
         bool isTokenExpired,
         bool canRefresh) {
         var mailboxSegment = string.IsNullOrWhiteSpace(mailbox) ? "mailbox not set" : $"mailbox={mailbox}";
+        if (MailProfileAppSignIn.UsesManagedIdentity(profile) || MailProfileAppSignIn.UsesAppOnly(profile)) {
+            return $"{profile.Id} [{profile.Kind}] auth={mode}, {mailboxSegment}, token requested when needed.";
+        }
         var tokenSegment = !hasAccessToken
             ? "token missing"
             : tokenExpiresOn == null

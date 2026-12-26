@@ -134,7 +134,7 @@ internal static partial class CliCommandModel {
     private static bool IsFlag(string name) => name is
         "access-token-stdin" or "allow-cross-profile-secret-ref" or "can-read" or "can-send" or "certificate-password-stdin" or
         "client-secret-stdin" or "compact" or "default-only" or "desc" or "has-attachments" or
-        "include-raw" or "is-default" or "json" or "overwrite" or "queue-on-failure" or
+        "include-raw" or "is-default" or "json" or "managed-identity" or "overwrite" or "queue-on-failure" or
         "ready-only" or "refresh-token-stdin" or "root-only" or "stop-on-error" or "summary" or
         "strict" or "unflag" or "unread" or "value-stdin";
 
@@ -187,6 +187,7 @@ internal static partial class CliCommandModel {
         "ids-file" => "Text file containing one selected provider message ID per line.",
         "index" => "Zero-based action-plan index; repeat when supported.",
         "is-default" => "Make the profile the default.",
+        "managed-identity" => "Sign in with the managed identity of this Azure resource and store no secret. Add --client-id for a user-assigned identity.",
         "kind" => "Mail provider kind.",
         "limit" => "Maximum result count.",
         "position" => "Zero-based JMAP query position; negative values address results from the end.",

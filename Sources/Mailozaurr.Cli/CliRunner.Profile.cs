@@ -49,6 +49,7 @@ public static partial class CliRunner {
                     Mailbox = RequireOption(parseResult, "mailbox"),
                     DefaultSender = parseResult.GetOption("default-sender"),
                     IsDefault = parseResult.HasFlag("is-default"),
+                    UseManagedIdentity = parseResult.HasFlag("managed-identity"),
                     ClientId = parseResult.GetOption("client-id"),
                     TenantId = parseResult.GetOption("tenant-id"),
                     ClientSecret = await ResolveSensitiveOptionAsync(parseResult, "client-secret", input).ConfigureAwait(false),

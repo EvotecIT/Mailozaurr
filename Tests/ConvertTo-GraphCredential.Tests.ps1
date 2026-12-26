@@ -49,4 +49,11 @@ Describe 'ConvertTo-GraphCredential cmdlet' {
             Remove-Variable LastVaultName -Scope Script -ErrorAction SilentlyContinue
         }
     }
+
+    It 'creates a managed identity credential that needs no secret' {
+        (ConvertTo-GraphCredential -ManagedIdentity).UserName | Should -Be 'system-assigned@managed-identity'
+
+        $id = [guid]::NewGuid().ToString()
+        (ConvertTo-GraphCredential -ManagedIdentity -ClientId $id).UserName | Should -Be "$id@managed-identity"
+    }
 }

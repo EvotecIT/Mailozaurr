@@ -216,11 +216,7 @@ public partial class Graph {
             LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping Graph batch send.");
             return new GraphSmtpResult(false, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, operationStopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
         }
-        var credential = new GraphCredential {
-            ClientId = ApplicationID,
-            ClientSecret = ApplicationKey,
-            DirectoryId = TenantDomain
-        };
+        GraphCredential credential = GraphCredential.FromUserNameParts(ApplicationID, TenantDomain, ApplicationKey);
         var request = CreateBatchSendRequest();
         if (GetBatchPayloadSize(request) > GraphPayloadLimitBytes) {
             TryRouteConvertedFileAttachmentsThroughUploadSession();

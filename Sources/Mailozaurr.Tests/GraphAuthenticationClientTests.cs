@@ -344,13 +344,15 @@ public class GraphAuthenticationClientTests {
         return Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='));
     }
 
-    private sealed class TokenTransport {
+    internal sealed class TokenTransport {
         private readonly Uri _authority;
+        private readonly string _tenant;
         private int _requestCount;
 
-        internal TokenTransport(Uri? authority = null) {
+        internal TokenTransport(Uri? authority = null, string tenant = TenantId) {
+            _tenant = tenant;
             _authority = authority ?? new Uri("https://login.microsoftonline.com/");
-            TokenEndpoint = new Uri(_authority, TenantId + "/oauth2/v2.0/token");
+            TokenEndpoint = new Uri(_authority, _tenant + "/oauth2/v2.0/token");
         }
 
         internal Uri TokenEndpoint { get; }
@@ -366,10 +368,10 @@ public class GraphAuthenticationClientTests {
             if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/.well-known/openid-configuration", StringComparison.Ordinal)) {
                 return new HttpResponseMessage(HttpStatusCode.OK) {
                     Content = new StringContent(JsonSerializer.Serialize(new {
-                        authorization_endpoint = new Uri(_authority, TenantId + "/oauth2/v2.0/authorize").AbsoluteUri,
+                        authorization_endpoint = new Uri(_authority, _tenant + "/oauth2/v2.0/authorize").AbsoluteUri,
                         token_endpoint = TokenEndpoint.AbsoluteUri,
-                        issuer = new Uri(_authority, TenantId + "/v2.0").AbsoluteUri,
-                        jwks_uri = new Uri(_authority, TenantId + "/discovery/v2.0/keys").AbsoluteUri
+                        issuer = new Uri(_authority, _tenant + "/v2.0").AbsoluteUri,
+                        jwks_uri = new Uri(_authority, _tenant + "/discovery/v2.0/keys").AbsoluteUri
                     }), Encoding.UTF8, "application/json")
                 };
             }

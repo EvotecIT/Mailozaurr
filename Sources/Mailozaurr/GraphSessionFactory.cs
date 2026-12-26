@@ -49,6 +49,11 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
     }
 
     private async Task<ResolvedGraphCredential> ResolveCredentialAsync(MailProfile profile, string userId, CancellationToken cancellationToken) {
+        // An app gets its own token, so a token left over from another sign-in is not used.
+        if (MailProfileAppSignIn.UsesManagedIdentity(profile) || MailProfileAppSignIn.UsesAppOnly(profile)) {
+            return await AcquireApplicationCredentialAsync(profile, cancellationToken).ConfigureAwait(false);
+        }
+
         var accessToken = await _secretStore.GetSecretAsync(profile.Id, MailSecretNames.AccessToken, cancellationToken).ConfigureAwait(false);
         var tokenExpiresOn = TryResolveTokenExpiration(profile);
         if (!string.IsNullOrWhiteSpace(accessToken)) {
@@ -76,6 +81,10 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
                 ResolveStoredTokenMode(profile));
         }
 
+        return await AcquireApplicationCredentialAsync(profile, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ResolvedGraphCredential> AcquireApplicationCredentialAsync(MailProfile profile, CancellationToken cancellationToken) {
         var graphCredential = await BuildGraphCredentialAsync(profile, cancellationToken).ConfigureAwait(false);
         var credential = await _acquireCredentialAsync(profile, graphCredential, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(credential.AccessToken)) {
@@ -106,6 +115,7 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
             : GraphSessionAuthenticationMode.Unknown;
 
     private async Task<GraphCredential> BuildGraphCredentialAsync(MailProfile profile, CancellationToken cancellationToken) {
+        if (MailProfileAppSignIn.UsesManagedIdentity(profile)) return MailProfileAppSignIn.CreateManagedIdentityCredential(profile);
         var clientId = GetRequiredSetting(profile, MailProfileSettingsKeys.ClientId);
         var tenantId = GetRequiredSetting(profile, MailProfileSettingsKeys.TenantId);
         var clientSecret = await _secretStore.GetSecretAsync(profile.Id, MailSecretNames.ClientSecret, cancellationToken).ConfigureAwait(false);
@@ -127,6 +137,7 @@ public sealed class GraphSessionFactory : IGraphSessionFactory {
     }
 
     private async Task<GraphCredential?> TryBuildGraphCredentialAsync(MailProfile profile, CancellationToken cancellationToken) {
+        if (MailProfileAppSignIn.UsesManagedIdentity(profile)) return MailProfileAppSignIn.CreateManagedIdentityCredential(profile);
         if (!profile.Settings.TryGetValue(MailProfileSettingsKeys.ClientId, out var clientId) ||
             string.IsNullOrWhiteSpace(clientId) ||
             !profile.Settings.TryGetValue(MailProfileSettingsKeys.TenantId, out var tenantId) ||

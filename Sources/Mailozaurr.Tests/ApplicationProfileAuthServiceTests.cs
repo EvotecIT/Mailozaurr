@@ -282,6 +282,34 @@ public sealed class ApplicationProfileAuthServiceTests {
     }
 
     [Fact]
+    public async Task RefreshAsync_AppOnlyGraphProfile_DoesNotTurnItIntoAUserLogin() {
+        var profileStore = new InMemoryProfileStore(new[] {
+            new MailProfile {
+                Id = "graph-app",
+                DisplayName = "Graph App",
+                Kind = MailProfileKind.Graph,
+                DefaultMailbox = "alerts@example.com",
+                Settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                    [MailProfileSettingsKeys.AuthFlow] = MailProfileAuthFlowNames.AppOnly,
+                    [MailProfileSettingsKeys.ClientId] = "client-id",
+                    [MailProfileSettingsKeys.TenantId] = "tenant-id"
+                }
+            }
+        });
+        var secretStore = new InMemorySecretStore();
+        var service = new MailProfileAuthService(
+            new MailProfileService(profileStore, secretStore),
+            new MailProfileSecretService(profileStore, secretStore),
+            secretStore,
+            loginGraphAsync: (_, _) => throw new InvalidOperationException("A browser would have opened."));
+
+        var result = await service.RefreshAsync("graph-app");
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("refresh_not_needed", result.Code);
+    }
+
+    [Fact]
     public async Task RefreshAsyncReturnsUnsupportedForNonOauthProfiles() {
         var profileStore = new InMemoryProfileStore(new[] {
             new MailProfile {

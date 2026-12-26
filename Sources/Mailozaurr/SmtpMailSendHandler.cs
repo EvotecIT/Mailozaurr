@@ -51,6 +51,10 @@ public sealed class SmtpMailSendHandler : IMailSendHandler {
             throw new NotSupportedException("Scheduled SMTP sends are not yet supported by the application send handler.");
         }
 
+        if (request.QueueOnFailure && _pendingMessageRepository != null && MailProfileAppSignIn.UsesAppOnly(profile)) {
+            throw new NotSupportedException("The SMTP queue signs in with a password, so it can't deliver for a profile that signs in as an app. Send without queueing, or use a Graph profile.");
+        }
+
         if (profile.SmtpDelivery != null) {
             return await SendWithDeliveryPolicyAsync(profile, request, cancellationToken).ConfigureAwait(false);
         }

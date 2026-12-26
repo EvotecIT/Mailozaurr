@@ -46,7 +46,7 @@ public sealed class Pop3SessionFactory : IPop3SessionFactory {
     private async Task<Pop3SessionRequest> CreateRequestAsync(MailProfile profile, CancellationToken cancellationToken) {
         var authMode = GetAuthMode(profile);
         var userName = ResolveUserName(profile);
-        var secret = await ResolveSecretAsync(profile, authMode, cancellationToken).ConfigureAwait(false);
+        var secret = await MailProfileAppSignIn.ResolveServerSecretAsync(profile, userName, _secretStore, cancellationToken).ConfigureAwait(false);
 
         return new Pop3SessionRequest {
             Connection = new Pop3ConnectionRequest(
@@ -63,30 +63,6 @@ public sealed class Pop3SessionFactory : IPop3SessionFactory {
             Secret = secret,
             AuthMode = authMode
         };
-    }
-
-    private async Task<string> ResolveSecretAsync(
-        MailProfile profile,
-        ProtocolAuthMode authMode,
-        CancellationToken cancellationToken) {
-        var primarySecretName = authMode == ProtocolAuthMode.OAuth2
-            ? MailSecretNames.AccessToken
-            : MailSecretNames.Password;
-        var fallbackSecretName = authMode == ProtocolAuthMode.OAuth2
-            ? MailSecretNames.Password
-            : null;
-
-        var secret = _secretStore == null
-            ? null
-            : await _secretStore.GetSecretAsync(profile.Id, primarySecretName, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(secret) && fallbackSecretName != null && _secretStore != null) {
-            secret = await _secretStore.GetSecretAsync(profile.Id, fallbackSecretName, cancellationToken).ConfigureAwait(false);
-        }
-        if (string.IsNullOrWhiteSpace(secret)) {
-            throw new InvalidOperationException($"Secret '{primarySecretName}' is required for profile '{profile.Id}'.");
-        }
-
-        return secret!;
     }
 
     private static string ResolveUserName(MailProfile profile) {
@@ -111,10 +87,7 @@ public sealed class Pop3SessionFactory : IPop3SessionFactory {
         throw new InvalidOperationException($"Profile '{profile.Id}' requires setting '{key}'.");
     }
 
-    private static ProtocolAuthMode GetAuthMode(MailProfile profile) {
-        profile.Settings.TryGetValue(MailProfileSettingsKeys.AuthMode, out var rawMode);
-        return ProtocolAuth.ParseMode(rawMode, ProtocolAuthMode.Basic);
-    }
+    private static ProtocolAuthMode GetAuthMode(MailProfile profile) => MailProfileAppSignIn.GetAuthMode(profile);
 
     private static SecureSocketOptions GetSecureSocketOptions(MailProfile profile) {
         if (!profile.Settings.TryGetValue(MailProfileSettingsKeys.SecureSocketOptions, out var raw) || string.IsNullOrWhiteSpace(raw)) {

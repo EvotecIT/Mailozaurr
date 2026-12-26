@@ -14,7 +14,7 @@ internal static partial class CliCommandModel {
         Leaf("graph-bootstrap", "Create a Microsoft Graph profile using secret-safe inputs.",
             required: ["profile", "name", "mailbox"],
             optional: [
-                "description", "default-sender", "is-default", "client-id", "tenant-id",
+                "description", "default-sender", "is-default", "managed-identity", "client-id", "tenant-id",
                 "client-secret-env", "client-secret-stdin", "client-secret-ref",
                 "access-token-env", "access-token-stdin", "access-token-ref",
                 "certificate-path", "certificate-password-env", "certificate-password-stdin",

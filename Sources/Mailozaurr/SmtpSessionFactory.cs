@@ -47,7 +47,7 @@ public sealed class SmtpSessionFactory : ISmtpSessionFactory {
         var authMode = GetAuthMode(profile);
         var userName = authenticationEnabled ? ResolveUserName(profile) : string.Empty;
         var secret = authenticationEnabled
-            ? await ResolveSecretAsync(profile, authMode, cancellationToken).ConfigureAwait(false)
+            ? await MailProfileAppSignIn.ResolveServerSecretAsync(profile, userName, _secretStore, cancellationToken).ConfigureAwait(false)
             : string.Empty;
 
         return CreateTransportRequest(profile, server, forDeliverySession ? port : endpoint?.Port ?? port,
@@ -92,28 +92,6 @@ public sealed class SmtpSessionFactory : ISmtpSessionFactory {
         profile.SmtpDelivery!.ResolveEndpoints(GetSecureSocketOptions(profile).ResolveEffective(
             GetBoolSetting(profile, MailProfileSettingsKeys.UseSsl) ?? false));
 
-    private async Task<string> ResolveSecretAsync(MailProfile profile, ProtocolAuthMode authMode, CancellationToken cancellationToken) {
-        var primarySecretName = authMode == ProtocolAuthMode.OAuth2
-            ? MailSecretNames.AccessToken
-            : MailSecretNames.Password;
-        var fallbackSecretName = authMode == ProtocolAuthMode.OAuth2
-            ? MailSecretNames.Password
-            : null;
-
-        var secret = _secretStore == null
-            ? null
-            : await _secretStore.GetSecretAsync(profile.Id, primarySecretName, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(secret) && fallbackSecretName != null && _secretStore != null) {
-            secret = await _secretStore.GetSecretAsync(profile.Id, fallbackSecretName, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (string.IsNullOrWhiteSpace(secret)) {
-            throw new InvalidOperationException($"Secret '{primarySecretName}' is required for profile '{profile.Id}'.");
-        }
-
-        return secret!;
-    }
-
     internal static async Task<Smtp> DefaultConnectAsync(SmtpSessionRequest request, CancellationToken cancellationToken) {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -156,10 +134,7 @@ public sealed class SmtpSessionFactory : ISmtpSessionFactory {
         throw new InvalidOperationException($"Profile '{profile.Id}' requires setting '{key}'.");
     }
 
-    internal static ProtocolAuthMode GetAuthMode(MailProfile profile) {
-        profile.Settings.TryGetValue(MailProfileSettingsKeys.AuthMode, out var rawMode);
-        return ProtocolAuth.ParseMode(rawMode, ProtocolAuthMode.Basic);
-    }
+    internal static ProtocolAuthMode GetAuthMode(MailProfile profile) => MailProfileAppSignIn.GetAuthMode(profile);
 
     private static SecureSocketOptions GetSecureSocketOptions(MailProfile profile) {
         if (!profile.Settings.TryGetValue(MailProfileSettingsKeys.SecureSocketOptions, out var raw) || string.IsNullOrWhiteSpace(raw)) {

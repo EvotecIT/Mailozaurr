@@ -196,6 +196,24 @@ public sealed partial class CliRunnerTests {
     }
 
     [Fact]
+    public async Task ProfileGraphBootstrap_ManagedIdentity_SavesAReadyProfileWithoutSecrets() {
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var fixture = CreateFixture();
+        string[] arguments = { "profile", "graph-bootstrap", "--profile", "graph-azure", "--name", "Azure", "--mailbox", "alerts@example.com", "--managed-identity" };
+
+        Assert.Equal(0, await CliRunner.RunAsync(arguments, stdout, stderr, _ => fixture.CreateBuilder()));
+
+        var profile = await fixture.ProfileStore.GetByIdAsync("graph-azure");
+        Assert.Equal(MailProfileAuthFlowNames.ManagedIdentity, profile!.Settings[MailProfileSettingsKeys.AuthFlow]);
+        Assert.False(profile.Settings.ContainsKey(MailProfileSettingsKeys.ClientId));
+
+        // A secret beside a managed identity would never be used, so it is refused rather than stored.
+        Assert.Equal(1, await CliRunner.RunAsync(arguments.Append("--client-secret-stdin").ToArray(), stdout, stderr, _ => fixture.CreateBuilder(), new StringReader("unused")));
+        Assert.Null(await fixture.SecretStore.GetSecretAsync("graph-azure", MailSecretNames.ClientSecret));
+    }
+
+    [Fact]
     public async Task ProfileGraphBootstrapRejectsMultipleStdinSecretSources() {
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();

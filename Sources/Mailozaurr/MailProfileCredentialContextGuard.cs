@@ -7,6 +7,8 @@ internal static class MailProfileCredentialContextGuard {
         MailProfileSettingsKeys.SecureSocketOptions,
         MailProfileSettingsKeys.UseSsl,
         MailProfileSettingsKeys.AuthMode,
+        MailProfileSettingsKeys.ClientId,
+        MailProfileSettingsKeys.TenantId,
         MailProfileSettingsKeys.AuthenticationEnabled,
         MailProfileSettingsKeys.SkipCertificateRevocation,
         MailProfileSettingsKeys.SkipCertificateValidation

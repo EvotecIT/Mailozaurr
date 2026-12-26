@@ -874,8 +874,7 @@ public partial class Smtp {
                 if (oauthCredential != null) {
                     Credential = oauthCredential;
                     var (userName, token) = Helpers.ConvertFromOAuth2Credential(oauthCredential);
-                    var oauth2 = new SaslMechanismOAuth2(userName, token);
-                    Client.Authenticate(oauth2);
+                    ProtocolAuth.AuthenticateOAuth2(Client, "SMTP", userName, token);
                 }
                 LogVerbose($"Send-EmailMessage - Authenticated using oAuth");
             } else {
@@ -932,8 +931,7 @@ public partial class Smtp {
                 if (networkCredential != null) {
                     Credential = networkCredential;
                     var (userName, token) = Helpers.ConvertFromOAuth2Credential(networkCredential);
-                    var oauth2 = new SaslMechanismOAuth2(userName, token);
-                    await Client.AuthenticateAsync(oauth2, cancellationToken);
+                    await ProtocolAuth.AuthenticateOAuth2Async(Client, "SMTP", userName, token, cancellationToken).ConfigureAwait(false);
                 }
                 LogVerbose($"Send-EmailMessage - Authenticated using oAuth");
             } else {

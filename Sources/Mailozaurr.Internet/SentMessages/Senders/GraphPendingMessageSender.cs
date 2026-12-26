@@ -45,6 +45,9 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
     /// <summary>Provider-data key storing the protected Graph certificate password.</summary>
     public const string CertificatePasswordProtectedKey = "CertificatePasswordProtected";
 
+    /// <summary>Provider-data key set when the machine that delivers the message signs in with its managed identity.</summary>
+    internal const string ManagedIdentityKey = "ManagedIdentity";
+
     private readonly Func<OAuthCredential, GraphApiClient> clientFactory;
     private readonly Func<GraphCredential, CancellationToken, Task<string>> acquireAccessTokenAsync;
 
@@ -85,6 +88,14 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
         var accessToken = ResolveAccessToken(providerData);
         var expiresOn = ResolveExpiration(providerData);
         var graphCredential = BuildGraphCredential(providerData);
+
+        if (graphCredential?.UseManagedIdentity == true) {
+            return new OAuthCredential {
+                UserName = userId,
+                AccessToken = await acquireAccessTokenAsync(graphCredential, cancellationToken).ConfigureAwait(false),
+                ExpiresOn = DateTimeOffset.MaxValue
+            };
+        }
 
         if ((string.IsNullOrEmpty(accessToken) || ShouldRefreshToken(expiresOn)) && graphCredential != null) {
             accessToken = await acquireAccessTokenAsync(graphCredential, cancellationToken).ConfigureAwait(false);
@@ -152,6 +163,13 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
     }
 
     private static GraphCredential? BuildGraphCredential(Dictionary<string, string> providerData) {
+        if (providerData.ContainsKey(ManagedIdentityKey)) {
+            return new GraphCredential {
+                UseManagedIdentity = true,
+                ClientId = providerData.TryGetValue(ClientIdKey, out var identityId) ? identityId.Trim() : string.Empty
+            };
+        }
+
         if (!providerData.TryGetValue(ClientIdKey, out var clientId) || string.IsNullOrWhiteSpace(clientId) ||
             !providerData.TryGetValue(TenantIdKey, out var tenantId) || string.IsNullOrWhiteSpace(tenantId)) {
             return null;
