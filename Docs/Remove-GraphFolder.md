@@ -135,7 +135,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryDelayMilliseconds
-Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.
+Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.
 
 ```yaml
 Type: Int32

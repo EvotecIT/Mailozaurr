@@ -479,7 +479,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryCount
-Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection.
+Number of times to repeat the sign-in after throttling, a server error (5xx) or a lost connection. It is not used with -DeviceCode and on-behalf-of sign-ins.
 
 ```yaml
 Type: Int32
@@ -511,7 +511,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryDelayMilliseconds
-Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.
+Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. It is not used with -DeviceCode and on-behalf-of sign-ins.
 
 ```yaml
 Type: Int32

@@ -91,7 +91,7 @@ Accept wildcard characters: False
 ```
 
 ### -Delete
-Deletes messages after retrieval when set.
+Deletes every message that is returned. With -MgGraphRequest too, where the messages are then returned the same way as with a connection.
 
 ```yaml
 Type: SwitchParameter
@@ -235,7 +235,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryCount
-Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: a message that is gone by then counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.
+Number of times to repeat the request after throttling, a server error (5xx) or a lost connection. It applies to -Delete too: when an earlier deletion got no clear answer and the message is gone by then, it counts as deleted. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.
 
 ```yaml
 Type: Int32
@@ -251,7 +251,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryDelayMilliseconds
-Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead.
+Delay between retries in milliseconds. A longer wait that the server asks for is kept, up to five minutes. When it asks for more, the command reports the error instead. With -MgGraphRequest, Invoke-MgGraphRequest decides about retries.
 
 ```yaml
 Type: Int32

@@ -60,7 +60,7 @@ Accept wildcard characters: False
 ```
 
 ### -RetryCount
-Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When it is gone by then, it counts as deleted.
+Number of times to repeat the deletion after throttling, a server error (5xx) or a lost connection. When an earlier request got no clear answer and the item is gone by then, it counts as deleted.
 
 ```yaml
 Type: Int32
