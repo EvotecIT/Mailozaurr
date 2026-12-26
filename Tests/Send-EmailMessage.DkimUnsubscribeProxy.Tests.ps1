@@ -1,4 +1,6 @@
 BeforeAll {
+    $script:Peers = [System.Collections.Generic.List[object]]::new()
+
     # One-connection loopback peer on its own runspace. It answers each line with the script block's replies
     # and returns everything the client sent, so no test can reach a real server.
     function Start-LoopbackPeer {
@@ -11,6 +13,7 @@ BeforeAll {
                 param($Listener, $Greeting, $ResponderText)
                 $respond = [scriptblock]::Create($ResponderText)
                 $client = $Listener.AcceptTcpClient()
+                $client.ReceiveTimeout = 15000
                 try {
                     $stream = $client.GetStream()
                     $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::ASCII)
@@ -28,12 +31,14 @@ BeforeAll {
                     $client.Dispose()
                 }
             }).AddArgument($listener).AddArgument($Greeting).AddArgument($Responder.ToString())
-        [pscustomobject]@{
+        $peer = [pscustomobject]@{
             Port     = $listener.LocalEndpoint.Port
             Listener = $listener
             Shell    = $shell
             Pending  = $shell.BeginInvoke()
         }
+        $script:Peers.Add($peer)
+        $peer
     }
 
     function Stop-LoopbackPeer {
@@ -52,6 +57,14 @@ BeforeAll {
 
     function Get-RefusingProxy {
         Start-LoopbackPeer -Responder { param($line) if ($line -eq '') { 'HTTP/1.1 403 Forbidden'; 'Content-Length: 0'; '' } }
+    }
+}
+
+AfterAll {
+    # A peer still waiting after a failed test would keep PowerShell from ending.
+    foreach ($peer in $script:Peers) {
+        $peer.Listener.Stop()
+        $peer.Shell.Dispose()
     }
 }
 
@@ -75,6 +88,10 @@ Describe 'Send-EmailMessage DKIM and unsubscribe headers' {
         }
         $integers = foreach ($value in [byte[]] 0, $key.Modulus, $key.Exponent, $key.D, $key.P, $key.Q, $key.DP, $key.DQ, $key.InverseQ) {
             $bytes = [byte[]] $value
+            # About one key in a hundred has a value that starts with a zero, which DER doesn't allow here.
+            $first = 0
+            while ($first -lt $bytes.Length - 1 -and $bytes[$first] -eq 0) { $first++ }
+            $bytes = [byte[]] $bytes[$first..($bytes.Length - 1)]
             if ($bytes[0] -ge 0x80) { $bytes = [byte[]] (@(0) + $bytes) }
             ConvertTo-DerElement -Tag 2 -Content $bytes
         }
