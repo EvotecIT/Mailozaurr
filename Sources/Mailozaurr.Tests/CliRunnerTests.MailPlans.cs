@@ -494,6 +494,26 @@ public sealed partial class CliRunnerTests {
         Assert.Equal("Projects/Archive", fixture.MessageActionPlanRegistryService.LastTransformRequest.DestinationFolderId);
     }
 
+    [Theory]
+    [InlineData("mail delete --profile work-imap --message-id 5 --folder", "--folder")]
+    [InlineData("mail move --profile work-imap --message-id 5 --target-folder Old --mailbox", "--mailbox")]
+    [InlineData("mail preview-delete --profile work-imap --message-id 5 --folder", "--folder")]
+    [InlineData("mail create-common-plan-batch --batch b --name n --profile work-imap --message-id 5 --action", "--action")]
+    [InlineData("mail transform-plan-batch --source-batch cleanup --target-batch t --name n --plan-name", "--plan-name")]
+    [InlineData("mail transform-plan-batch --source-batch cleanup --target-batch t --name n --index", "--index")]
+    [InlineData("provider gmail-thread-delete --profile work --thread-id t --mailbox", "--mailbox")]
+    public async Task ActionsRefuseAnEmptySelectionOption(string command, string option) {
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var fixture = CreateFixture();
+
+        var exitCode = await CliRunner.RunAsync(command.Split(' ').Append(string.Empty).ToArray(), stdout, stderr, _ => fixture.CreateBuilder());
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains($"Option '{option}' is empty.", stderr.ToString());
+        Assert.Null(fixture.MessageActionPlanRegistryService.LastTransformRequest);
+    }
+
     [Fact]
     public async Task MailPreviewTransformPlanBatchUsesSharedRegistryService() {
         using var stdout = new StringWriter();

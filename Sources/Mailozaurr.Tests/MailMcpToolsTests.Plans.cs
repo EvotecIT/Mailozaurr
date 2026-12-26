@@ -473,6 +473,20 @@ public sealed partial class MailMcpToolsTests {
     }
 
     [Fact]
+    public async Task BlankPlanNamesAndActionsDoNotSelectEverything() {
+        using var fixture = new TestFixture();
+
+        await fixture.Tools.mail_action_batch_store_transform_clone(sourceBatchId: "cleanup", targetBatchId: "t", name: "n", planNames: new[] { "" });
+        await fixture.Tools.mail_action_batch_store_transform_preview(sourceBatchId: "cleanup", planNames: new[] { "" });
+        await fixture.Tools.mail_action_batch_store_create_common(batchId: "b", name: "n", profileId: "work-gmail", messageIds: new[] { "1" }, actions: new[] { "" });
+
+        // An empty list stands for everything, so the shared service has to see the blank name to refuse it.
+        Assert.Single(fixture.PlanRegistryService.LastCreatedCommonActions!);
+        Assert.Single(fixture.PlanRegistryService.LastTransformRequest!.PlanNames);
+        Assert.Single(fixture.PlanRegistryService.LastPreviewedTransformRequest!.PlanNames);
+    }
+
+    [Fact]
     public async Task MailActionBatchStoreTransformPreviewUsesSharedRegistryService() {
         using var fixture = new TestFixture();
 

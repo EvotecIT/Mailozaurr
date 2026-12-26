@@ -111,6 +111,54 @@ public class ProviderAdaptersTests {
         Assert.Contains("\"position\":4", body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task CliMessageActions_ChangeTheRequestedGraphMailbox() {
+        var store = await CreateStoreAsync(MailProfileKind.Graph);
+        const string mailbox = "shared@example.test";
+        var ids = new[] { "m1" };
+        async Task<string> RunAsync(string[] arguments, string token, params string[] answers) {
+            var handler = new RecordingHandler(answers.Select(answer => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer) }).ToArray());
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var exitCode = await CliRunner.RunAsync(
+                new[] { "mail" }.Concat(arguments).Concat(new[] { "--profile", "profile", "--mailbox", mailbox, "--message-id", "m1", "--confirm-token", token }).ToArray(),
+                output, error, _ => CreateBuilder(store, new GraphFactory(handler), new GmailFactory(new RecordingHandler())));
+            Assert.True(exitCode == 0, error.ToString() + output);
+            var sent = new List<string>();
+            foreach (var request in handler.Requests) sent.Add(request.RequestUri + " " + (request.Content == null ? string.Empty : await request.Content.ReadAsStringAsync()));
+            return string.Join("\n", sent);
+        }
+        const string done = "{\"responses\":[{\"id\":\"1\",\"status\":200,\"body\":{\"id\":\"m1\"}}]}";
+        var requests = new[] {
+            await RunAsync(new[] { "delete" }, MessageActionConfirmationTokens.CreateDeleteToken("profile", mailbox, null, ids), done),
+            await RunAsync(new[] { "mark-read" }, MessageActionConfirmationTokens.CreateReadStateToken("profile", mailbox, null, ids, true), done),
+            await RunAsync(new[] { "flag" }, MessageActionConfirmationTokens.CreateFlaggedStateToken("profile", mailbox, null, ids, true), done),
+            await RunAsync(new[] { "move", "--target-folder", "folder-1" }, MessageActionConfirmationTokens.CreateMoveToken("profile", mailbox, null, ids, "folder-1"), "{\"id\":\"folder-1\"}", done)
+        };
+
+        Assert.All(requests, request => {
+            Assert.Contains("users/shared%40example.test/messages/m1", request);
+            Assert.DoesNotContain("me/", request);
+        });
+        Assert.Contains("users/shared%40example.test/mailFolders/folder-1", requests[3]);
+    }
+
+    [Fact]
+    public async Task CliMessageActions_ChangeTheRequestedGmailMailbox() {
+        var store = await CreateStoreAsync(MailProfileKind.Gmail);
+        const string mailbox = "shared@example.test";
+        var handler = new RecordingHandler(new HttpResponseMessage(HttpStatusCode.NoContent) { Content = new StringContent(string.Empty) });
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        await CliRunner.RunAsync(
+            new[] { "mail", "delete", "--profile", "profile", "--mailbox", mailbox, "--message-id", "m1", "--confirm-token", MessageActionConfirmationTokens.CreateDeleteToken("profile", mailbox, null, new[] { "m1" }) },
+            output, error, _ => CreateBuilder(store, new GraphFactory(new RecordingHandler()), new GmailFactory(handler)));
+
+        Assert.All(handler.Requests, request => Assert.Contains("/users/shared@example.test/", request.RequestUri!.ToString().Replace("%40", "@")));
+        Assert.NotEmpty(handler.Requests);
+    }
+
     private static MailApplicationBuilder CreateBuilder(
         InMemoryMailProfileStore store,
         IGraphSessionFactory graph,

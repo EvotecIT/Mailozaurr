@@ -75,6 +75,24 @@ internal static partial class CliCommandModel {
         return command;
     }
 
+    /// <summary>A command that prepares or runs a change. An empty option, such as an unset variable, would select other messages.</summary>
+    private static Command ActionLeaf(
+        string name,
+        string description,
+        string[]? required = null,
+        string[]? optional = null) {
+        Command command = Leaf(name, description, required, optional);
+        foreach (Option option in command.Options) {
+            if (option.Name == "--description") continue;
+            option.Validators.Add(result => {
+                if (result.Tokens.Any(token => string.IsNullOrWhiteSpace(token.Value))) {
+                    result.AddError($"Option '{option.Name}' is empty. Give it a value or leave it out.");
+                }
+            });
+        }
+        return command;
+    }
+
     private static void AddOptions(Command command, string[]? names, bool required) {
         if (names == null) return;
         foreach (string name in names) command.Add(CreateOption(name, required, recursive: false));

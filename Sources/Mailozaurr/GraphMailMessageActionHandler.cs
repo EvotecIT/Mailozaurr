@@ -35,10 +35,10 @@ public sealed class GraphMailMessageActionHandler : IMailMessageActionHandler {
     /// <inheritdoc />
     public async Task<MessageActionResult> SetFlaggedStateAsync(MailProfile profile, SetFlaggedStateRequest request, CancellationToken cancellationToken = default) {
         using var session = await _sessionFactory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
-        var browser = new GraphMailboxBrowser(session.Client);
-        var results = await browser.SetMessagesFlaggedAsync(
-            request.MessageIds.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).ToArray(),
+        var results = await session.Client.BatchSetMessagesFlaggedAsync(
+            NormalizeIds(request.MessageIds),
             request.IsFlagged,
+            userId: session.UserId,
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return MapResult(profile.Id, results, request.IsFlagged ? "Flagged messages." : "Unflagged messages.");
     }
@@ -56,20 +56,25 @@ public sealed class GraphMailMessageActionHandler : IMailMessageActionHandler {
     }
 
     private static async Task<MessageActionResult> DefaultSetReadStateAsync(GraphSession session, MailProfile profile, SetReadStateRequest request, CancellationToken cancellationToken) {
-        var browser = new GraphMailboxBrowser(session.Client);
-        var results = await browser.SetMessagesSeenAsync(NormalizeIds(request.MessageIds), request.IsRead, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var results = await session.Client.BatchSetMessagesIsReadAsync(NormalizeIds(request.MessageIds), request.IsRead, userId: session.UserId, cancellationToken: cancellationToken).ConfigureAwait(false);
         return MapResult(profile.Id, results, request.IsRead ? "Marked messages as read." : "Marked messages as unread.");
     }
 
     private static async Task<MessageActionResult> DefaultMoveAsync(GraphSession session, MailProfile profile, MoveMessagesRequest request, CancellationToken cancellationToken) {
-        var browser = new GraphMailboxBrowser(session.Client);
-        var results = await browser.MoveMessagesAsync(NormalizeIds(request.MessageIds), request.DestinationFolderId, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var destination = await session.Client.GetMailFolderAsync(
+            GraphMailboxBrowser.ResolveFolderSelector(request.DestinationFolderId),
+            userId: session.UserId,
+            select: "id",
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(destination.Id)) {
+            throw new InvalidOperationException($"Microsoft Graph returned no id for the folder '{request.DestinationFolderId}'.");
+        }
+        var results = await session.Client.BatchMoveMessagesAsync(NormalizeIds(request.MessageIds), destination.Id, userId: session.UserId, cancellationToken: cancellationToken).ConfigureAwait(false);
         return MapResult(profile.Id, results, $"Moved messages to '{request.DestinationFolderId}'.");
     }
 
     private static async Task<MessageActionResult> DefaultDeleteAsync(GraphSession session, MailProfile profile, DeleteMessagesRequest request, CancellationToken cancellationToken) {
-        var browser = new GraphMailboxBrowser(session.Client);
-        var results = await browser.DeleteMessagesAsync(NormalizeIds(request.MessageIds), cancellationToken: cancellationToken).ConfigureAwait(false);
+        var results = await session.Client.BatchDeleteMessagesAsync(NormalizeIds(request.MessageIds), userId: session.UserId, cancellationToken: cancellationToken).ConfigureAwait(false);
         return MapResult(profile.Id, results, "Deleted messages.");
     }
 

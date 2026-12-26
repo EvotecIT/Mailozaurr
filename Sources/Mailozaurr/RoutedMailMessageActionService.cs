@@ -42,7 +42,8 @@ public sealed class RoutedMailMessageActionService : IMailMessageActionService {
             confirmationFailure.FailedCount = request.MessageIds.Count;
             return confirmationFailure;
         }
-        return await GetHandler(profile.Kind).SetReadStateAsync(profile, request, cancellationToken).ConfigureAwait(false);
+        if (RefuseOtherMailbox(profile, request.MailboxId, request.MessageIds.Count) is { } refusal) return refusal;
+        return await GetHandler(profile.Kind).SetReadStateAsync(ForMailbox(profile, request.MailboxId), request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -60,7 +61,8 @@ public sealed class RoutedMailMessageActionService : IMailMessageActionService {
             confirmationFailure.FailedCount = request.MessageIds.Count;
             return confirmationFailure;
         }
-        return await GetHandler(profile.Kind).SetFlaggedStateAsync(profile, request, cancellationToken).ConfigureAwait(false);
+        if (RefuseOtherMailbox(profile, request.MailboxId, request.MessageIds.Count) is { } refusal) return refusal;
+        return await GetHandler(profile.Kind).SetFlaggedStateAsync(ForMailbox(profile, request.MailboxId), request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -79,7 +81,8 @@ public sealed class RoutedMailMessageActionService : IMailMessageActionService {
             confirmationFailure.FailedCount = request.MessageIds.Count;
             return confirmationFailure;
         }
-        return await GetHandler(profile.Kind).MoveAsync(profile, normalizedRequest, cancellationToken).ConfigureAwait(false);
+        if (RefuseOtherMailbox(profile, request.MailboxId, request.MessageIds.Count) is { } refusal) return refusal;
+        return await GetHandler(profile.Kind).MoveAsync(ForMailbox(profile, request.MailboxId), normalizedRequest, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -97,7 +100,35 @@ public sealed class RoutedMailMessageActionService : IMailMessageActionService {
             confirmationFailure.FailedCount = request.MessageIds.Count;
             return confirmationFailure;
         }
-        return await GetHandler(profile.Kind).DeleteAsync(profile, request, cancellationToken).ConfigureAwait(false);
+        if (RefuseOtherMailbox(profile, request.MailboxId, request.MessageIds.Count) is { } refusal) return refusal;
+        return await GetHandler(profile.Kind).DeleteAsync(ForMailbox(profile, request.MailboxId), request, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Selects the requested mailbox, like the read commands do. An IMAP profile keeps its own.</summary>
+    private static MailProfile ForMailbox(MailProfile profile, string? mailboxId) =>
+        profile.Kind == MailProfileKind.Imap ? profile : ProviderMailboxProfileResolver.WithMailbox(profile, mailboxId);
+
+    /// <summary>An IMAP sign-in opens one mailbox. The same UID in it is a different message than in the requested mailbox.</summary>
+    private static MessageActionResult? RefuseOtherMailbox(MailProfile profile, string? mailboxId, int messageCount) {
+        if (profile.Kind != MailProfileKind.Imap || string.IsNullOrWhiteSpace(mailboxId)) {
+            return null;
+        }
+
+        var requested = mailboxId!.Trim();
+        profile.Settings.TryGetValue(MailProfileSettingsKeys.UserName, out var userName);
+        profile.Settings.TryGetValue(MailProfileSettingsKeys.Mailbox, out var mailbox);
+        if (new[] { userName, mailbox, profile.DefaultMailbox }.Any(own => string.Equals(own?.Trim(), requested, StringComparison.OrdinalIgnoreCase))) {
+            return null;
+        }
+
+        return new MessageActionResult {
+            Succeeded = false,
+            Code = "mailbox_not_supported",
+            Message = $"IMAP profile '{profile.Id}' only reaches the mailbox it signs in to, not '{requested}'. Use a profile for that mailbox, or leave the mailbox out.",
+            ProfileId = profile.Id,
+            RequestedCount = messageCount,
+            FailedCount = messageCount
+        };
     }
 
     private async Task<MailProfile> GetProfileAsync(string profileId, CancellationToken cancellationToken) {

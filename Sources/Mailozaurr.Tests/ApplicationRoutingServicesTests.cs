@@ -258,6 +258,33 @@ public sealed class ApplicationRoutingServicesTests {
     }
 
     [Fact]
+    public async Task ImapMessageActionsRefuseAnotherMailbox() {
+        var store = new FileMailProfileStore(CreateTemporaryFilePath("profiles.json"));
+        await store.SaveAsync(new MailProfile {
+            Id = "work-imap",
+            DisplayName = "Work IMAP",
+            Kind = MailProfileKind.Imap,
+            Settings = new Dictionary<string, string> { [MailProfileSettingsKeys.Server] = "imap.example.com", [MailProfileSettingsKeys.UserName] = "joe@example.com" }
+        });
+        var handler = new FakeMessageActionHandler(MailProfileKind.Imap);
+        var service = new RoutedMailMessageActionService(store, new[] { handler });
+        var ids = new List<string> { "1" };
+
+        async Task<MessageActionResult[]> RunAsync(string mailbox) => new[] {
+            await service.DeleteAsync(new DeleteMessagesRequest { ProfileId = "work-imap", MailboxId = mailbox, MessageIds = ids, ConfirmationToken = MessageActionConfirmationTokens.CreateDeleteToken("work-imap", mailbox, null, ids) }),
+            await service.MoveAsync(new MoveMessagesRequest { ProfileId = "work-imap", MailboxId = mailbox, MessageIds = ids, DestinationFolderId = "Old", ConfirmationToken = MessageActionConfirmationTokens.CreateMoveToken("work-imap", mailbox, null, ids, "Old") }),
+            await service.SetReadStateAsync(new SetReadStateRequest { ProfileId = "work-imap", MailboxId = mailbox, MessageIds = ids, IsRead = true, ConfirmationToken = MessageActionConfirmationTokens.CreateReadStateToken("work-imap", mailbox, null, ids, true) }),
+            await service.SetFlaggedStateAsync(new SetFlaggedStateRequest { ProfileId = "work-imap", MailboxId = mailbox, MessageIds = ids, IsFlagged = true, ConfirmationToken = MessageActionConfirmationTokens.CreateFlaggedStateToken("work-imap", mailbox, null, ids, true) })
+        };
+
+        Assert.All(await RunAsync("shared@example.com"), result => Assert.Equal("mailbox_not_supported", result.Code));
+        Assert.Null(handler.LastDeleteRequest);
+        Assert.Null(handler.LastMoveRequest);
+        Assert.Equal(0, handler.SetReadStateCalls + handler.SetFlaggedStateCalls);
+        Assert.All(await RunAsync("JOE@example.com"), result => Assert.True(result.Succeeded));
+    }
+
+    [Fact]
     public async Task RoutedMessageActionServiceRejectsMissingReadStateConfirmationToken() {
         var store = new FileMailProfileStore(CreateTemporaryFilePath("profiles.json"));
         await store.SaveAsync(new MailProfile {
@@ -391,7 +418,7 @@ public sealed class ApplicationRoutingServicesTests {
             Id = "work-imap",
             DisplayName = "Work IMAP",
             Kind = MailProfileKind.Imap,
-            Settings = new Dictionary<string, string> { [MailProfileSettingsKeys.Server] = "imap.example.com" }
+            Settings = new Dictionary<string, string> { [MailProfileSettingsKeys.Server] = "imap.example.com", [MailProfileSettingsKeys.UserName] = "shared@example.com" }
         });
 
         var handler = new FakeMessageActionHandler(MailProfileKind.Imap);
@@ -448,7 +475,7 @@ public sealed class ApplicationRoutingServicesTests {
             Id = "work-imap",
             DisplayName = "Work IMAP",
             Kind = MailProfileKind.Imap,
-            Settings = new Dictionary<string, string> { [MailProfileSettingsKeys.Server] = "imap.example.com" }
+            Settings = new Dictionary<string, string> { [MailProfileSettingsKeys.Server] = "imap.example.com", [MailProfileSettingsKeys.UserName] = "shared@example.com" }
         });
 
         var handler = new FakeMessageActionHandler(MailProfileKind.Imap);
@@ -482,7 +509,7 @@ public sealed class ApplicationRoutingServicesTests {
             Id = "work-imap",
             DisplayName = "Work IMAP",
             Kind = MailProfileKind.Imap,
-            Settings = new Dictionary<string, string> { [MailProfileSettingsKeys.Server] = "imap.example.com" }
+            Settings = new Dictionary<string, string> { [MailProfileSettingsKeys.Server] = "imap.example.com", [MailProfileSettingsKeys.UserName] = "shared@example.com" }
         });
 
         var previewService = new MailMessageActionPreviewService(store, new FakeFolderAliasService());

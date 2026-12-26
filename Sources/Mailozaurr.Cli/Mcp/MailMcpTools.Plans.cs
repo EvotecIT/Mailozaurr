@@ -174,7 +174,7 @@ public sealed partial class MailMcpTools {
                 MessageIds = messageIds?.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).ToList() ?? new List<string>(),
                 DestinationFolderId = destinationFolderId
             },
-            actions?.Where(action => !string.IsNullOrWhiteSpace(action)).Select(action => action.Trim()).ToArray(),
+            actions,
             description,
             cancellationToken);
 
@@ -191,7 +191,7 @@ public sealed partial class MailMcpTools {
             batchId,
             name,
             preview,
-            actions?.Where(action => !string.IsNullOrWhiteSpace(action)).Select(action => action.Trim()).ToArray(),
+            actions,
             description,
             cancellationToken);
 
@@ -225,7 +225,7 @@ public sealed partial class MailMcpTools {
             name,
             new MessageActionPlanBatchTransformRequest {
                 PlanIndexes = indexes?.Distinct().ToList() ?? new List<int>(),
-                PlanNames = planNames?.Where(nameValue => !string.IsNullOrWhiteSpace(nameValue)).Select(nameValue => nameValue.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>(),
+                PlanNames = planNames?.ToList() ?? new List<string>(),
                 ProfileId = profileId,
                 MailboxId = mailboxId,
                 FolderId = folderId,
@@ -249,7 +249,7 @@ public sealed partial class MailMcpTools {
             sourceBatchId,
             new MessageActionPlanBatchTransformRequest {
                 PlanIndexes = indexes?.Distinct().ToList() ?? new List<int>(),
-                PlanNames = planNames?.Where(nameValue => !string.IsNullOrWhiteSpace(nameValue)).Select(nameValue => nameValue.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>(),
+                PlanNames = planNames?.ToList() ?? new List<string>(),
                 ProfileId = profileId,
                 MailboxId = mailboxId,
                 FolderId = folderId,
