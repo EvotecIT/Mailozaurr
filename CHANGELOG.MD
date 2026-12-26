@@ -31,6 +31,21 @@
 - A signed Outlook message (`.msg`) with an added or removed attachment or a changed RTF body is refused instead of being sent without the change.
 - An IMAP folder given as `Parent/Sent.Items` without a separate name is recognized as the Sent folder.
 
+**Mail files and archives use OfficeIMO 4.1.** Cmdlet names and parameters stay the same. Check scripts that use the returned objects or OfficeIMO types directly:
+
+- `Import-MailData` returns an `EmailDataArtifact`. The message of an email file is in `Email` instead of `EmailDocument`, and its load report in `EmailReport` instead of `Email`. A script that still reads `$data.EmailDocument` gets nothing, without an error.
+- `ConvertFrom-MsgToEml`, `Export-MailFile` and `Export-MailStore` convert ordinary Outlook messages without `-AllowLoss`. A message with something EML has no place for, such as a follow-up flag, a vote or the mark that you replied, is still refused without it.
+- `Search-MailStore` skips a message it can't read, writes a warning and returns the rest. A search without `-Term` stopped there before.
+- Search checkpoints saved with an earlier version of `Search-MailStore -Term` or `Search-MailAddressBook` can't be continued. Start those searches again. Checkpoints of a mailbox export to PST still work.
+- `Import-MailData`, `Search-MailStore`, `Export-MailStore`, `ConvertTo-MailPst` and `Copy-MailToMailbox` also read Zimbra TGZ exports and Notes NSF databases.
+- `Copy-MailToMailbox` uploads the original bytes of messages from Outlook Express DBX files and Zimbra exports.
+- Renamed types: `EmailStoreSession` is `EmailStore`, `EmailDataOpenResult` is `EmailDataArtifact`, `EmailStoreContentSearchFields` is `EmailStoreTextFields`, `EmailStoreContentSearchCheckpoint` is `EmailStoreSearchCheckpoint`, and `EmailStoreContentMatchMode` and `OfflineAddressBookSearchMatchMode` are both `OfficeIMO.Email.EmailSearchMatchMode`.
+- Use `$mail.OfficeDocument.Reply($from, $text)`, `ReplyAll` or `Forward` instead of `[OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $from, $text)`.
+- `Export-MailStore` returns the same report for every format, with the target in `DestinationPath`. It was `DestinationDirectory`, and Mbox had a report of its own. The report of `ConvertTo-MailPst` has `HasLoss` instead of `Disposition`, and diagnostics have `LossKind` instead of `DataLossRisk`.
+- Reader options have shorter names, such as `MaxItems`, `MaxFolders` and `MaxAttachments`. The [OfficeIMO upgrade guide](https://github.com/EvotecIT/OfficeIMO/blob/master/MIGRATION.md) lists all of them.
+- In .NET, `MailFileMimeAdapter.ConvertToMimeMessage` throws an `InvalidDataException` with the reason when a message can't be written at all, for example because the content of an attachment is missing. It returned a result with errors before. A refused loss is still in the result.
+- In .NET, the split settings of a mailbox export to PST no longer have `PerItemOverheadBytes`.
+
 #### 3.1.0 - 2026.11.15
 
 I've added a shared delivery engine so applications can configure mail routes once and apply the same provider selection, retry and failover policy across SMTP, Microsoft Graph, Gmail, SendGrid, Mailgun and Amazon SES.

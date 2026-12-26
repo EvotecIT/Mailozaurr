@@ -197,8 +197,8 @@ public sealed partial class GraphMailboxPstExporter {
                 : OfficeFileConflictPolicy.Fail,
             LossPolicy = OfficeLossPolicy.Report,
             CheckpointPath = nativeCheckpoint,
-            CheckpointIntervalItems = int.MaxValue,
-            RetainCheckpointOnDispose = nativeCheckpoint != null
+            CheckpointInterval = int.MaxValue,
+            KeepCheckpoint = nativeCheckpoint != null
         };
         _writer = EmailStorePstWriter.Create(destination, writerOptions);
         _writerFinalizing = false;

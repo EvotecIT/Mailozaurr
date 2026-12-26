@@ -30,7 +30,7 @@ or server settings.
 ### [Close-MailData](Close-MailData.md)
 Closes an imported email-data artifact and its owned resources.
 
-Disposes the result returned by Import-MailData, closing PST/OST/OLM/Mbox/mailbox-directory or OAB sessions and releasing file-backed email attachment content.
+Disposes the result returned by Import-MailData, closing PST/OST/OLM/Mbox/mailbox-directory or OAB data and releasing file-backed email attachment content.
 
 ### [Compare-MailDataSemantic](Compare-MailDataSemantic.md)
 Compares two email documents by their semantic content.
@@ -297,7 +297,7 @@ executed for each update.
 ### [Import-MailData](Import-MailData.md)
 Opens an email-data artifact through its OfficeIMO.Email owner.
 
-Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address-book session, or streaming email content.
+Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address book, or streaming email content.
 
 ### [Import-MailFile](Import-MailFile.md)
 Imports an EML, MSG, OFT, or TNEF mail file and returns its contents as a message object.

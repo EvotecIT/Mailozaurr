@@ -39,6 +39,30 @@ public sealed class MailboxUploadTests : IDisposable {
         Assert.Equal(expected, Assert.Single(server["Old mail/mail"].Messages).Content);
     }
 
+    [Fact]
+    public async Task EmlxMessageArrivesUnchanged() {
+        string file = Write("1.emlx", $"{Signed.Length}\n{Signed}<?xml version=\"1.0\"?><plist version=\"1.0\"><dict/></plist>");
+        await using var server = new LoopbackImapMailbox();
+
+        var report = await UploadAsync(server, null, file);
+
+        Assert.True(report.IsSuccessful, string.Join("\n", report.Issues));
+        Assert.Equal(Encoding.ASCII.GetBytes(Signed.Replace("\n", "\r\n")), Assert.Single(server.Folders.SelectMany(folder => folder.Messages)).Content);
+    }
+
+    [Fact]
+    public async Task ZimbraExportSkipsItsContacts() {
+        string archive = Path.Combine(_folder, "export.tgz");
+        using (var store = EmailStore.Open(CreatePst())) store.SaveAsZimbraArchive(archive, new EmailStoreFolderExportOptions { LossPolicy = OfficeIMO.OfficeLossPolicy.Report });
+        await using var server = new LoopbackImapMailbox();
+
+        var report = await UploadAsync(server, null, archive);
+
+        Assert.True(report.IsSuccessful, string.Join("\n", report.Issues));
+        Assert.Equal(6, report.ItemsUploaded);
+        Assert.Equal(1, report.SkippedByReason[MailboxUploadSkipReason.NotMail]);
+    }
+
     [Theory]
     [InlineData("\r\n")]
     [InlineData("\n")]

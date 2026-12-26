@@ -28,8 +28,8 @@ public sealed class GraphMailboxPstExportOptions {
     public string DestinationPath { get; set; } = string.Empty;
 
     /// <summary>
-    /// Size-based split settings. Only <see cref="EmailStorePstSplitOptions.MaxEstimatedBytesPerPart"/>,
-    /// <see cref="EmailStorePstSplitOptions.PerItemOverheadBytes"/> and <see cref="EmailStorePstSplitOptions.MaxParts"/>
+    /// Size-based split settings. Only <see cref="EmailStorePstSplitOptions.MaxEstimatedBytesPerPart"/> and
+    /// <see cref="EmailStorePstSplitOptions.MaxParts"/>
     /// apply to a mailbox export. Null writes one PST.
     /// </summary>
     public EmailStorePstSplitOptions? Split { get; set; }

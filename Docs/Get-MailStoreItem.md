@@ -96,7 +96,7 @@ Accept wildcard characters: False
 ```
 
 ### -InputObject
-An Import-MailData result containing a store, or a native EmailStoreSession.
+An Import-MailData result containing a store, or a native EmailStore.
 
 ```yaml
 Type: Object

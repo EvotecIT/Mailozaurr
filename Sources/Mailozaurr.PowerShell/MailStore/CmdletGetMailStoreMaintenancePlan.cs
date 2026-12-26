@@ -15,7 +15,7 @@ namespace Mailozaurr.PowerShell;
 [Cmdlet(VerbsCommon.Get, "MailStoreMaintenancePlan")]
 [OutputType(typeof(EmailStoreMaintenancePlan))]
 public sealed class CmdletGetMailStoreMaintenancePlan : MailStoreCmdletBase {
-    /// <summary>Import-MailData result containing a store, or a native session.</summary>
+    /// <summary>Import-MailData result containing a store, or a native EmailStore.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]
     [ValidateNotNull]
     public object? InputObject { get; set; }
@@ -28,7 +28,7 @@ public sealed class CmdletGetMailStoreMaintenancePlan : MailStoreCmdletBase {
     /// <summary>Produces the native source-bound plan.</summary>
     protected override Task ProcessRecordAsync() {
         try {
-            WriteObject(GetStoreSession(InputObject).PlanMaintenance(MaxItems, CancelToken));
+            WriteObject(GetStore(InputObject).PlanMaintenance(MaxItems, CancelToken));
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {

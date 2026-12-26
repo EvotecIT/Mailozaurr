@@ -21,7 +21,7 @@ public sealed class PreparedMailFileTests : IDisposable {
     public void ComposedReplyKeepsBodyThreadAndRecipients() {
         using var original = MailFileReader.Read(Write("in.eml", "From: Author <author@example.test>\r\nTo: me@example.test\r\nSubject: Report\r\n" +
             "Message-ID: <original@example.test>\r\nDate: Thu, 1 Jan 2026 10:00:00 +0000\r\n\r\nORIGINAL-TEXT\r\n"));
-        var reply = EmailComposer.Reply(original.OfficeDocument, new EmailAddress("me@example.test"), "REPLY-TEXT");
+        var reply = original.OfficeDocument.Reply(new EmailAddress("me@example.test"), "REPLY-TEXT");
 
         var message = PreparedMailFile.FromEmailDocument(reply.Document).CreateMessage();
 

@@ -72,9 +72,9 @@ public sealed class MailSourceMessage {
     /// <summary>Reopens the source, passes the complete document to the operation and closes both.</summary>
     internal T UseDocument<T>(Func<EmailDocument, T> operation, CancellationToken cancellationToken = default) {
         _source.Validate();
-        using EmailDataOpenResult data = _source.Open(content: true, cancellationToken);
+        using EmailDataArtifact data = _source.Open(content: true, cancellationToken);
         using EmailDocument document = _reference == null
-            ? data.EmailDocument ?? throw new InvalidDataException("The source is no longer an email file.")
+            ? data.Email ?? throw new InvalidDataException("The source is no longer an email file.")
             : (data.Store ?? throw new InvalidDataException("The source is no longer a mail store."))
                 .ReadItem(_reference, new EmailStoreItemReadOptions {
                     Parts = EmailStoreItemReadParts.All, PreferStreamingAttachmentContent = true

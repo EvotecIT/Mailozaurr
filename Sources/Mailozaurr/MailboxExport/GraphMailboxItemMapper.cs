@@ -199,7 +199,7 @@ internal static class GraphMailboxItemMapper {
                 // Look back a day in UTC so the local-clock window covers every UTC offset,
                 // including occurrences that end exactly at the lower bound.
                 long windowTicks = Math.Max(0, lowerBound.UtcTicks - TimeSpan.TicksPerDay);
-                OutlookRecurrenceExpansionResult expansion = OutlookRecurrenceExpander.Expand(mapped,
+                OutlookRecurrenceExpansionResult expansion = mapped.Expand(
                     new OutlookRecurrenceExpansionOptions { WindowStart = new DateTime(windowTicks) });
                 if (expansion.Truncated) return false;
                 OutlookRecurrenceOccurrence? final = expansion.Occurrences.LastOrDefault();

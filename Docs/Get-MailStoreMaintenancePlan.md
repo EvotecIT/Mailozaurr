@@ -32,7 +32,7 @@ Get-MailStoreMaintenancePlan -InputObject 'Value'
 ## PARAMETERS
 
 ### -InputObject
-Import-MailData result containing a store, or a native session.
+Import-MailData result containing a store, or a native EmailStore.
 
 ```yaml
 Type: Object

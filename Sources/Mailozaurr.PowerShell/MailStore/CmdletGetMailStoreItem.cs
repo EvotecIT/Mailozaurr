@@ -17,7 +17,7 @@ namespace Mailozaurr.PowerShell;
 [Cmdlet(VerbsCommon.Get, "MailStoreItem")]
 [OutputType(typeof(EmailStoreItemReference), typeof(EmailStoreItem))]
 public sealed class CmdletGetMailStoreItem : MailStoreCmdletBase {
-    /// <summary>An Import-MailData result containing a store, or a native EmailStoreSession.</summary>
+    /// <summary>An Import-MailData result containing a store, or a native EmailStore.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]
     [Alias("Store")]
     [ValidateNotNull]
@@ -64,13 +64,12 @@ public sealed class CmdletGetMailStoreItem : MailStoreCmdletBase {
     /// <summary>Enumerates or selectively reads the configured store scope.</summary>
     protected override Task ProcessRecordAsync() {
         try {
-            EmailStoreSession session = GetStoreSession(InputObject);
-            var enumeration = new EmailStoreEnumerationOptions {
+            EmailStore store = GetStore(InputObject);
+            var scope = new EmailStoreScope {
                 FolderId = ParseFolderId(FolderId),
                 IncludeDescendants = IncludeDescendants.IsPresent,
                 IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
-                IncludeOrphanedItems = IncludeOrphanedItems.IsPresent,
-                MaxItems = MaxItems
+                IncludeOrphanedItems = IncludeOrphanedItems.IsPresent
             };
             EmailStoreItemReadOptions? readOptions = Read.IsPresent
                 ? new EmailStoreItemReadOptions {
@@ -79,10 +78,10 @@ public sealed class CmdletGetMailStoreItem : MailStoreCmdletBase {
                     PreferStreamingAttachmentContent = PreferStreamingAttachmentContent.IsPresent
                 }
                 : null;
-            foreach (EmailStoreItemReference reference in session.EnumerateItems(enumeration, CancelToken)) {
+            foreach (EmailStoreItemReference reference in store.EnumerateItems(scope, CancelToken).Take(MaxItems)) {
                 WriteObject(readOptions == null
                     ? reference
-                    : session.ReadItem(reference, readOptions, CancelToken));
+                    : store.ReadItem(reference, readOptions, CancelToken));
             }
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;

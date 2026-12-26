@@ -8,16 +8,14 @@ internal static class MailFileSignatureProjection {
     internal static MailFileSignatureInfo Evaluate(EmailDocument document, IOfficeSecurityProvider securityProvider,
         EmailLoadOptions contentReaderOptions) {
         if (securityProvider == null) throw new ArgumentNullException(nameof(securityProvider));
-        EmailSmimeVerificationResult verification = EmailSmime.Verify(
-            document,
-            securityProvider,
-            contentReaderOptions: contentReaderOptions);
+        EmailSmimeVerificationResult verification = document.Security.Verify(
+            securityProvider, loadOptions: contentReaderOptions);
         var signer = verification.Cryptography?.Signers.FirstOrDefault();
         return signer == null
             ? new MailFileSignatureInfo(verification, null, null, null)
             : new MailFileSignatureInfo(
                 verification,
-                verification.IsCryptographicallyValid,
+                verification.IsValid,
                 GetCompatibilitySignerName(signer.SignerCertificate, signer.Subject),
                 signer.SigningTime);
     }

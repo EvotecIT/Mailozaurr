@@ -10,7 +10,7 @@ public sealed class MailFileMimeMessageConversionResult {
         OfficeSaveReport = officeSaveReport ?? throw new ArgumentNullException(nameof(officeSaveReport));
     }
 
-    /// <summary>Converted message, or null when OfficeIMO reported a blocking serialization error.</summary>
+    /// <summary>Converted message, or null when the loss policy refused the conversion.</summary>
     public MimeMessage? Message { get; }
 
     /// <summary>OfficeIMO save report containing byte count, preservation state, and fidelity diagnostics.</summary>

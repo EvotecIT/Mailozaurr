@@ -18,7 +18,7 @@ namespace Mailozaurr.PowerShell;
 /// </example>
 /// </summary>
 [Cmdlet(VerbsData.ConvertTo, "MailPst", SupportsShouldProcess = true)]
-[OutputType(typeof(EmailStorePstConversionReport), typeof(EmailStorePstSplitReport))]
+[OutputType(typeof(EmailStorePstExportReport), typeof(EmailStorePstSplitReport))]
 public sealed class CmdletConvertToMailPst : MailStoreCmdletBase {
     /// <summary>Source PST, OST, OLM, Mbox, EMLX, EML, or mailbox-directory path.</summary>
     [Parameter(Mandatory = true, Position = 0)]
@@ -102,33 +102,28 @@ public sealed class CmdletConvertToMailPst : MailStoreCmdletBase {
                 if (!ShouldProcess(destination, $"Split '{source}' into Unicode PST parts of up to {SplitSizeMB} MB")) return Task.CompletedTask;
                 if (!string.IsNullOrEmpty(DisplayName)) WriteWarning("DisplayName does not apply when SplitSizeMB is used.");
                 if (SkipVerification.IsPresent) WriteVerbose("Split parts are always verified; SkipVerification is ignored.");
-                using EmailStoreSession session = EmailStoreSession.Open(source, StoreReaderOptions, CancelToken);
-                EmailStorePstSplitReport splitReport = session.SplitToPst(destination, BuildSplitOptions(), CancelToken);
+                using EmailStore splitSource = EmailStore.Open(source, StoreReaderOptions, CancelToken);
+                EmailStorePstSplitReport splitReport = splitSource.SplitToPst(destination, BuildSplitOptions(), CancelToken);
                 WriteObject(splitReport);
-                WriteStoreDiagnostics(splitReport.NativeDiagnostics, destination);
+                WriteEmailDiagnostics(splitReport.NativeDiagnostics, destination);
                 return Task.CompletedTask;
             }
             if (!ShouldProcess(destination, $"Convert '{source}' to a Unicode PST")) return Task.CompletedTask;
-            var options = new EmailStorePstConversionOptions {
+            var options = new EmailStorePstExportOptions {
                 FileConflict = FileConflict,
                 LossPolicy = LossPolicy,
                 ContinueOnError = !StopOnItemError.IsPresent,
-                IncludeAssociatedItems = !ExcludeAssociatedItems.IsPresent,
-                IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent,
+                Scope = { IncludeAssociatedItems = !ExcludeAssociatedItems.IsPresent, IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent },
                 IncludeSearchFolders = !ExcludeSearchFolders.IsPresent,
                 MaxItems = MaxItems,
                 MaxNestedMessageDepth = MaxNestedMessageDepth,
                 DisplayName = DisplayName,
                 VerifyAfterWrite = !SkipVerification.IsPresent
             };
-            EmailStorePstConversionReport report = EmailStoreConverter.ConvertToPst(
-                source,
-                destination,
-                readerOptions: StoreReaderOptions,
-                conversionOptions: options,
-                cancellationToken: CancelToken);
+            using EmailStore store = EmailStore.Open(source, StoreReaderOptions, CancelToken);
+            EmailStorePstExportReport report = store.SaveAsPst(destination, options, CancelToken);
             WriteObject(report);
-            WriteStoreDiagnostics(report.NativeDiagnostics, destination);
+            WriteEmailDiagnostics(report.NativeDiagnostics, destination);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {
@@ -144,22 +139,18 @@ public sealed class CmdletConvertToMailPst : MailStoreCmdletBase {
         FailOnDataLoss.IsPresent ? OfficeLossPolicy.Fail : OfficeLossPolicy.Report;
 
     private EmailStorePstSplitOptions BuildSplitOptions() {
-        var query = new EmailStoreTableQuery(
-            includeAssociatedItems: !ExcludeAssociatedItems.IsPresent,
-            includeOrphanedItems: !ExcludeOrphanedItems.IsPresent,
-            sorts: new[] {
-                EmailStoreFields.ReceivedAt.Ascending(),
-                EmailStoreFields.SentAt.Ascending()
-            },
-            maxItemsScanned: MaxItems,
-            pageSize: 1000);
+        var query = new EmailStoreQuery {
+            Scope = { IncludeAssociatedItems = !ExcludeAssociatedItems.IsPresent, IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent },
+            Sort = { new EmailStoreSort(EmailStoreFields.ReceivedAt), new EmailStoreSort(EmailStoreFields.SentAt) },
+            MaxItemsScanned = MaxItems
+        };
         return new EmailStorePstSplitOptions {
             Query = query,
             MaxEstimatedBytesPerPart = SplitSizeMB * 1024L * 1024L,
             MaxParts = MaxParts,
             FileConflict = FileConflict,
             LossPolicy = LossPolicy,
-            ContinueOnItemError = !StopOnItemError.IsPresent,
+            ContinueOnError = !StopOnItemError.IsPresent,
             IncludeSearchFolders = !ExcludeSearchFolders.IsPresent,
             MaxNestedMessageDepth = MaxNestedMessageDepth
         };

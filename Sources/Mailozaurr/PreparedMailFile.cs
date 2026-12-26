@@ -89,10 +89,10 @@ public static class PreparedMailFile {
             if (conversion.Message == null) {
                 // Every Outlook file has mailbox metadata, such as a conversation index, that no sent message carries.
                 string[] losses = Errors(conversion.Diagnostics).Select(item => item.Code)
-                    .Where(code => code != EmailArtifactDiagnosticCodes.SourceMetadataNotRepresentedInEml).Distinct().ToArray();
+                    .Where(code => code != EmailDiagnosticCodes.SourceMetadataNotRepresentedInEml).Distinct().ToArray();
                 if (losses.Length == 0) {
                     conversion = Convert(document, OfficeLossPolicy.Report);
-                } else if (losses.Length == 1 && losses[0] == EmailArtifactDiagnosticCodes.ProtectedContentRewrite &&
+                } else if (losses.Length == 1 && losses[0] == EmailDiagnosticCodes.ProtectedContentRewrite &&
                     MailFileMimeAdapter.TryGetProtectedMimeEntity(document, out MimeEntity? payload) && IsComplete(payload)) {
                     return FromProtectedPayload(document, payload!);
                 }
@@ -112,11 +112,11 @@ public static class PreparedMailFile {
             throw new MessageContentException("The message can't be converted.");
         }
         IEnumerable<EmailDiagnostic> lost = conversion.Diagnostics.Where(item => item.Severity != OfficeDiagnosticSeverity.Information &&
-            item.Code != EmailArtifactDiagnosticCodes.SourceMetadataNotRepresentedInEml);
-        if (conversion.Diagnostics.Any(item => item.Code == EmailArtifactDiagnosticCodes.ProtectedContentRewrite) &&
+            item.Code != EmailDiagnosticCodes.SourceMetadataNotRepresentedInEml);
+        if (conversion.Diagnostics.Any(item => item.Code == EmailDiagnosticCodes.ProtectedContentRewrite) &&
             MailFileMimeAdapter.TryGetProtectedMimeEntity(document, out MimeEntity? payload) && IsComplete(payload)) {
             SetProtectedPayload(conversion.Message, payload!);
-            lost = lost.Where(item => item.Code != EmailArtifactDiagnosticCodes.ProtectedContentRewrite);
+            lost = lost.Where(item => item.Code != EmailDiagnosticCodes.ProtectedContentRewrite);
         }
         losses = lost.Select(item => item.Message).Distinct().ToArray();
         return conversion.Message;

@@ -14,7 +14,7 @@ namespace Mailozaurr.PowerShell;
 [Cmdlet(VerbsCommon.Get, "MailStoreConversation")]
 [OutputType(typeof(EmailConversationGraph))]
 public sealed class CmdletGetMailStoreConversation : MailStoreCmdletBase {
-    /// <summary>Import-MailData result containing a store, or a native session.</summary>
+    /// <summary>Import-MailData result containing a store, or a native EmailStore.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]
     [ValidateNotNull]
     public object? InputObject { get; set; }
@@ -26,7 +26,7 @@ public sealed class CmdletGetMailStoreConversation : MailStoreCmdletBase {
     /// <summary>Produces the native conversation graph.</summary>
     protected override Task ProcessRecordAsync() {
         try {
-            WriteObject(GetStoreSession(InputObject).BuildConversationGraph(Options, CancelToken));
+            WriteObject(GetStore(InputObject).BuildConversationGraph(Options, CancelToken));
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {

@@ -202,7 +202,7 @@ public sealed class PowerShellDefaultSessionTests {
                 $folder = '{{folder.Replace("'", "''")}}'
                 Set-Location $PSHOME
                 $data = Get-ChildItem $folder -Filter *.eml | Import-MailData
-                if ($data.EmailDocument.Subject -ne 'Piped') { throw "Import-MailData read: $($data | Out-String)" }
+                if ($data.Email.Subject -ne 'Piped') { throw "Import-MailData read: $($data | Out-String)" }
                 $converted = Get-ChildItem $folder -Filter *.eml | ConvertFrom-EmlToMsg -OutputFolder "$folder\msg"
                 if (-not $converted.Status) { throw 'ConvertFrom-EmlToMsg did not find the file' }
                 $converted = Get-ChildItem "$folder\msg" -Filter *.msg | ConvertFrom-MsgToEml -OutputFolder "$folder\eml" -AllowLoss

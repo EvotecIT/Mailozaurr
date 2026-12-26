@@ -177,7 +177,7 @@ Accept wildcard characters: False
 ```
 
 ### -InputObject
-An Import-MailData result containing a store, or a native EmailStoreSession.
+An Import-MailData result containing a store, or a native EmailStore.
 
 ```yaml
 Type: Object
@@ -266,7 +266,6 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## OUTPUTS
 
 - `OfficeIMO.Email.Store.EmailStoreExportReport`
-- `OfficeIMO.Email.Store.EmailStoreMboxExportReport`
 
 ## RELATED LINKS
 

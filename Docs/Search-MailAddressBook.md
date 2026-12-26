@@ -13,7 +13,7 @@ Returns OfficeIMO.Email's native report with matches, diagnostics, and a checkpo
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Search-MailAddressBook [-InputObject] <Object> -Term <string[]> [-Fields <OfflineAddressBookSearchFields>] [-MatchMode <OfflineAddressBookSearchMatchMode>] [-AddressListId <string>] [-ObjectType <OfflineAddressBookObjectType>] [-MaxEntriesScanned <int>] [-MaxResults <int>] [-MaxSearchableCharactersPerEntry <int>] [-SnippetCharacters <int>] [-ResumeFrom <OfflineAddressBookSearchCheckpoint>] [-ResultsOnly] [<CommonParameters>]
+Search-MailAddressBook [-InputObject] <Object> -Term <string[]> [-Fields <OfflineAddressBookSearchFields>] [-MatchMode <EmailSearchMatchMode>] [-AddressListId <string>] [-ObjectType <OfflineAddressBookObjectType>] [-MaxEntriesScanned <int>] [-MaxResults <int>] [-MaxSearchableCharactersPerEntry <int>] [-SnippetCharacters <int>] [-ResumeFrom <OfflineAddressBookSearchCheckpoint>] [-ResultsOnly] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -64,7 +64,7 @@ Accept wildcard characters: False
 ```
 
 ### -InputObject
-Import-MailData result containing an OAB, or a native OAB session.
+Import-MailData result containing an OAB, or a native OfflineAddressBook.
 
 ```yaml
 Type: Object
@@ -83,7 +83,7 @@ Accept wildcard characters: False
 Whether all terms or any term must match.
 
 ```yaml
-Type: OfflineAddressBookSearchMatchMode
+Type: EmailSearchMatchMode
 Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values: AnyTerm, AllTerms

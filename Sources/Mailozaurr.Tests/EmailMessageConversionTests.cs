@@ -56,8 +56,11 @@ public class EmailMessageConversionTests {
 
         var msgDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         Directory.CreateDirectory(msgDir);
-        EmailMessage.ConvertEmlToMsg(new[] { emlPath }, msgDir, true).ToList();
         var msgPath = Path.Combine(msgDir, "sample.msg");
+        using (var replied = EmailDocument.Load(emlPath)) {
+            replied.MessageMetadata.IconIndex = 0x105;
+            replied.Save(msgPath);
+        }
 
         var outputDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         var strict = EmailMessage.ConvertMsgToEml(new[] { msgPath }, outputDir, true).ToList();

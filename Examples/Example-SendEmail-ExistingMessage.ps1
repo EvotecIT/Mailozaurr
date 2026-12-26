@@ -14,7 +14,7 @@ Get-ChildItem "$PSScriptRoot\Input" -Filter *.msg |
 $mail = Import-MailFile "$PSScriptRoot\Input\question.eml"
 try {
     $from = [OfficeIMO.Email.EmailAddress]::new('support@example.com', 'Support')
-    [OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $from, 'It is fixed now.') | Send-EmailMessage @smtp
+    $mail.OfficeDocument.Reply($from, 'It is fixed now.') | Send-EmailMessage @smtp
 } finally {
     $mail.Dispose()
 }
