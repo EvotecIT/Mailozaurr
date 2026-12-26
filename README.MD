@@ -581,7 +581,9 @@ A failed sent-log write, queue acknowledgement, or webhook notification appears 
 
 SMTP acceptance is captured before `MessageSent` notifications run. A failing completion handler preserves acceptance and reports its failure through `SmtpResult.PostSendErrors` and normalized `SendResult.PostSendErrors`. Queue observers can inspect the pending record's `PostSendErrors` in `IPendingMessageProcessorObserver.MessageSent`.
 
-When upgrading workers that share a pending-message log, let in-flight sends finish, then stop every queue processor, including scheduled and forced PowerShell runs, before updating them. Restart processing after all workers use the new version; existing queued records remain readable. Forced retries can process pre-upgrade scheduled records immediately after restart. Do not run an older worker against a log written by the new version: older compaction can discard acceptance and lease markers, and older forced retries can ignore active leases.
+When upgrading workers that share a pending-message log, let in-flight sends finish, then stop every queue processor, including scheduled and forced PowerShell runs, before updating them. Restart processing after all workers use the new version; existing queued records remain readable. Forced retries can process pre-upgrade scheduled records immediately after restart. Do not run an older worker against a log written by the new version: older compaction can discard acceptance and lease markers, and older forced retries can ignore active leases. An older worker can't read the password of a newly queued SMTP message. It sends nothing, but can remove the message from the queue after its retry limit.
+
+The password in a queued SMTP message only works with the server, port, user name, TLS, certificate and proxy settings it was queued with. When somebody changes them in the queue, nothing connects, and the message stays in the queue with a warning until the settings are restored. This helps when other people or programs can write to the queue folder. It does not help against a program that runs as the same user, which can read the password anyway, and it does not protect the message or its recipients. SMTP messages queued by an earlier version are still sent, with a warning, because their passwords don't have this protection. Senders of your own read the password with `PendingMessageRecord.UnprotectPassword`.
 
 Preview and execute mailbox actions:
 
@@ -897,7 +899,7 @@ Mailozaurr v2 includes a built‑in policy for Microsoft Graph sends that handle
 
 - Concurrency limiting to avoid request bursts
 - Exponential backoff with jitter and a max cap
-- Honors Retry-After header on 429. When the server asks to wait more than five minutes, the send stops and reports that time
+- Honors Retry-After header on 429. When the server asks to wait more than five minutes, the send stops and reports that time, unless `SuppressSensitiveDiagnostics` hides the error details
 - Optional SMTP fallback when Graph rejects the request or the message was never submitted
 
 PowerShell
