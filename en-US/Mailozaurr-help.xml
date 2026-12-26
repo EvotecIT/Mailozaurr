@@ -15654,7 +15654,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:noun>IMAPMessage</command:noun>
       <maml:description>
         <maml:para>Retrieves messages from an IMAP folder using optional filters.</maml:para>
-        <maml:para>The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associated with the provided ImapConnectionInfo object. You can filter by subject, sender, recipients, priority, date range and attachment presence. Messages can also be deleted after retrieval.</maml:para>
+        <maml:para>The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associated with the provided ImapConnectionInfo object. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -15667,7 +15667,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment, -SearchQuery and a range still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15785,7 +15785,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
           <maml:name>SequenceEnd</maml:name>
           <maml:description>
-            <maml:para>Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+            <maml:para>Position of the last message, which is included. It needs -SequenceStart and can be higher than the last position in the folder.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15797,7 +15797,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>SequenceStart</maml:name>
           <maml:description>
-            <maml:para>Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+            <maml:para>Position of the first message in the folder. The oldest message is 0. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15870,7 +15870,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment, -SearchQuery and a range still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -16024,7 +16024,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
           <maml:name>UidEnd</maml:name>
           <maml:description>
-            <maml:para>Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+            <maml:para>UID of the last message, which is included. It needs -UidStart and can be higher than the last UID in the folder. UIDs without a message are skipped.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
           <dev:type>
@@ -16036,7 +16036,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>UidStart</maml:name>
           <maml:description>
-            <maml:para>Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+            <maml:para>UID of the first message. Without -UidEnd only this message is selected.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
           <dev:type>
@@ -16073,7 +16073,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment and -SearchQuery still apply.</maml:para>
+          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -Priority, -HasAttachment, -SearchQuery and a range still apply.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -16191,7 +16191,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
         <maml:name>SequenceEnd</maml:name>
         <maml:description>
-          <maml:para>Ending sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+          <maml:para>Position of the last message, which is included. It needs -SequenceStart and can be higher than the last position in the folder.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -16203,7 +16203,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>SequenceStart</maml:name>
         <maml:description>
-          <maml:para>Starting sequence number of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+          <maml:para>Position of the first message in the folder. The oldest message is 0. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -16251,7 +16251,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="3" aliases="none">
         <maml:name>UidEnd</maml:name>
         <maml:description>
-          <maml:para>Ending UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+          <maml:para>UID of the last message, which is included. It needs -UidStart and can be higher than the last UID in the folder. UIDs without a message are skipped.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
         <dev:type>
@@ -16263,7 +16263,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>UidStart</maml:name>
         <maml:description>
-          <maml:para>Starting UID of messages. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+          <maml:para>UID of the first message. Without -UidEnd only this message is selected.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">UInt32</command:parameterValue>
         <dev:type>
@@ -19038,7 +19038,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:noun>POP3Message</command:noun>
       <maml:description>
         <maml:para>Retrieves messages from a POP3 mailbox with optional filters.</maml:para>
-        <maml:para>The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence. Messages can be removed after retrieval using -Delete.</maml:para>
+        <maml:para>The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. Messages can be removed after retrieval using -Delete.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -19051,7 +19051,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>All</maml:name>
           <maml:description>
-            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</maml:para>
+            <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment, -Index and -Count still apply.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -19087,7 +19087,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Count</maml:name>
           <maml:description>
-            <maml:para>Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+            <maml:para>Number of messages to look at, starting from Index. It is 1 when only -Index is given. The filters apply to these messages, so fewer can be returned.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -19135,7 +19135,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>Index</maml:name>
           <maml:description>
-            <maml:para>Index of the first message. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+            <maml:para>Index of the first message. The first message in the mailbox is 0, which is also the start when only -Count is given. Without -Count only this message is selected. Without -Index and -Count every message is. The numbers stay the same until you disconnect, also after deleting messages.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -19225,7 +19225,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>All</maml:name>
         <maml:description>
-          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.</maml:para>
+          <maml:para>If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment, -Index and -Count still apply.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -19261,7 +19261,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Count</maml:name>
         <maml:description>
-          <maml:para>Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+          <maml:para>Number of messages to look at, starting from Index. It is 1 when only -Index is given. The filters apply to these messages, so fewer can be returned.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -19309,7 +19309,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>Index</maml:name>
         <maml:description>
-          <maml:para>Index of the first message. It is currently ignored with a warning, and refused with -Delete.</maml:para>
+          <maml:para>Index of the first message. The first message in the mailbox is 0, which is also the start when only -Count is given. Without -Count only this message is selected. Without -Index and -Count every message is. The numbers stay the same until you disconnect, also after deleting messages.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -21521,7 +21521,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>SourceFolder</maml:name>
           <maml:description>
-            <maml:para>Optional source folder of the message. Defaults to Inbox.</maml:para>
+            <maml:para>Source folder of the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -21594,7 +21594,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>SourceFolder</maml:name>
         <maml:description>
-          <maml:para>Optional source folder of the message. Defaults to Inbox.</maml:para>
+          <maml:para>Source folder of the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -28220,7 +28220,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Folder</maml:name>
           <maml:description>
-            <maml:para>Optional folder containing the messages.</maml:para>
+            <maml:para>Folder containing the messages. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -28281,7 +28281,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Folder</maml:name>
         <maml:description>
-          <maml:para>Optional folder containing the messages.</maml:para>
+          <maml:para>Folder containing the messages. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -42779,7 +42779,8 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:verb>Set</command:verb>
       <command:noun>GraphMessage</command:noun>
       <maml:description>
-        <maml:para>Updates properties of an existing Microsoft Graph message.</maml:para>
+        <maml:para>Marks a Microsoft Graph message as read or unread.</maml:para>
+        <maml:para>The Set-GraphMessage cmdlet changes the read state of one message. Give -Read to mark it as read or -Read:$false to mark it as unread.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -42827,7 +42828,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Read</maml:name>
           <maml:description>
-            <maml:para>Marks the message as read when set.</maml:para>
+            <maml:para>Marks the message as read. Use -Read:$false to mark it as unread. Without this parameter the command stops with an error and changes nothing.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -42948,7 +42949,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Read</maml:name>
           <maml:description>
-            <maml:para>Marks the message as read when set.</maml:para>
+            <maml:para>Marks the message as read. Use -Read:$false to mark it as unread. Without this parameter the command stops with an error and changes nothing.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -43081,7 +43082,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Read</maml:name>
         <maml:description>
-          <maml:para>Marks the message as read when set.</maml:para>
+          <maml:para>Marks the message as read. Use -Read:$false to mark it as unread. Without this parameter the command stops with an error and changes nothing.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -43350,7 +43351,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Folder</maml:name>
           <maml:description>
-            <maml:para>Optional folder containing the message.</maml:para>
+            <maml:para>Folder containing the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -43435,7 +43436,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Folder</maml:name>
         <maml:description>
-          <maml:para>Optional folder containing the message.</maml:para>
+          <maml:para>Folder containing the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>

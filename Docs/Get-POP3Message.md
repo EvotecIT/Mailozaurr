@@ -8,7 +8,7 @@ schema: 2.0.0
 ## SYNOPSIS
 Retrieves messages from a POP3 mailbox with optional filters.
 
-The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence. Messages can be removed after retrieval using -Delete.
+The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. Messages can be removed after retrieval using -Delete.
 
 ## SYNTAX
 ### __AllParameterSets
@@ -32,7 +32,7 @@ Get-POP3Message -All
 ## PARAMETERS
 
 ### -All
-If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment still applies.
+If set, ignores -Subject, -FromContains, -ToContains, -Priority, -Since and -Before. Giving one of them writes a warning, and together with -Delete it is refused. -HasAttachment, -Index and -Count still apply.
 
 ```yaml
 Type: SwitchParameter
@@ -80,7 +80,7 @@ Accept wildcard characters: False
 ```
 
 ### -Count
-Number of messages starting from Index. It is currently ignored with a warning, and refused with -Delete.
+Number of messages to look at, starting from Index. It is 1 when only -Index is given. The filters apply to these messages, so fewer can be returned.
 
 ```yaml
 Type: Int32
@@ -144,7 +144,7 @@ Accept wildcard characters: False
 ```
 
 ### -Index
-Index of the first message. It is currently ignored with a warning, and refused with -Delete.
+Index of the first message. The first message in the mailbox is 0, which is also the start when only -Count is given. Without -Count only this message is selected. Without -Index and -Count every message is. The numbers stay the same until you disconnect, also after deleting messages.
 
 ```yaml
 Type: Int32

@@ -64,7 +64,7 @@ Accept wildcard characters: False
 ```
 
 ### -SourceFolder
-Optional source folder of the message. Defaults to Inbox.
+Source folder of the message. Without it, the folder opened last or the inbox is used. An empty name is refused.
 
 ```yaml
 Type: String

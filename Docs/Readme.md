@@ -217,7 +217,7 @@ The Get-IMAPFolder cmdlet opens the inbox folder for the provided ImapConnection
 ### [Get-IMAPMessage](Get-IMAPMessage.md)
 Retrieves messages from an IMAP folder using optional filters.
 
-The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associated with the provided ImapConnectionInfo object. You can filter by subject, sender, recipients, priority, date range and attachment presence. Messages can also be deleted after retrieval.
+The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associated with the provided ImapConnectionInfo object. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.
 
 ### [Get-JMAPEmail](Get-JMAPEmail.md)
 Gets a bounded set of JMAP email objects by id.
@@ -284,7 +284,7 @@ Retrieves text and HTML bodies from a MIME message.
 ### [Get-POP3Message](Get-POP3Message.md)
 Retrieves messages from a POP3 mailbox with optional filters.
 
-The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence. Messages can be removed after retrieval using -Delete.
+The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. Messages can be removed after retrieval using -Delete.
 
 ### [Get-SmtpConnectionPool](Get-SmtpConnectionPool.md)
 Retrieves information about the SMTP connection pool.
@@ -504,7 +504,9 @@ Updates an existing calendar event via Microsoft Graph.
 Updates an existing inbox rule via Microsoft Graph.
 
 ### [Set-GraphMessage](Set-GraphMessage.md)
-Updates properties of an existing Microsoft Graph message.
+Marks a Microsoft Graph message as read or unread.
+
+The Set-GraphMessage cmdlet changes the read state of one message. Give -Read to mark it as read or -Read:$false to mark it as unread.
 
 ### [Set-IMAPFolder](Set-IMAPFolder.md)
 Sets the working IMAP folder for subsequent operations.

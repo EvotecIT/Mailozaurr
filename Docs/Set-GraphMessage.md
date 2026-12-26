@@ -6,7 +6,9 @@ schema: 2.0.0
 ---
 # Set-GraphMessage
 ## SYNOPSIS
-Updates properties of an existing Microsoft Graph message.
+Marks a Microsoft Graph message as read or unread.
+
+The Set-GraphMessage cmdlet changes the read state of one message. Give -Read to mark it as read or -Read:$false to mark it as unread.
 
 ## SYNTAX
 ### Graph
@@ -103,7 +105,7 @@ Accept wildcard characters: False
 ```
 
 ### -Read
-Marks the message as read when set.
+Marks the message as read. Use -Read:$false to mark it as unread. Without this parameter the command stops with an error and changes nothing.
 
 ```yaml
 Type: SwitchParameter

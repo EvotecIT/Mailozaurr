@@ -44,7 +44,7 @@ Accept wildcard characters: False
 ```
 
 ### -Folder
-Optional folder containing the message.
+Folder containing the message. Without it, the folder opened last or the inbox is used. An empty name is refused.
 
 ```yaml
 Type: String
