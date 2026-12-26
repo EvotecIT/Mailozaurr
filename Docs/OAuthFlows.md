@@ -159,7 +159,14 @@ elsewhere, and doesn't follow redirects.
 
 Microsoft lists the hosts under [national cloud deployments](https://learn.microsoft.com/graph/deployments) and
 [Microsoft Entra authentication and national clouds](https://learn.microsoft.com/entra/identity-platform/authentication-national-cloud).
-It documents OAuth scopes for IMAP, POP3 and SMTP only for the worldwide cloud. For the other clouds Mailozaurr asks for
+The mail servers of the US Government clouds come from its endpoint lists for
+[GCC High](https://learn.microsoft.com/microsoft-365/enterprise/microsoft-365-u-s-government-gcc-high-endpoints) and
+[DoD](https://learn.microsoft.com/microsoft-365/enterprise/microsoft-365-u-s-government-dod-endpoints), which name one host
+for IMAP, POP3 and SMTP, including port 587. They don't list `smtp.office365.us`, but you can use that name with GCC High
+if your administrator gives it to you. Microsoft's guide for sending from devices and applications names only
+`smtp.office365.com`, the server of the worldwide cloud.
+
+Microsoft documents OAuth scopes for IMAP, POP3 and SMTP only for the worldwide cloud. For the other clouds Mailozaurr asks for
 the same permissions on their Exchange Online host; `-Scopes` of `Connect-OAuthO365` replaces them when a user signs in.
 
 ## Device code authentication
