@@ -24,12 +24,6 @@ public sealed partial class CmdletSendEmailMessage {
             throw new PSArgumentException(
                 $"{string.Join(", ", unsupported)} can't be used with a complete message, which is sent as it is. Change the message first, or pass its content instead.");
         }
-        // Left from an earlier message in the same pipeline.
-        Subject = MyInvocation.BoundParameters.TryGetValue(nameof(Subject), out object? subject) ? subject as string : null;
-        HTML = null;
-        Text = null;
-        Attachment = null;
-        InlineAttachment = null;
         return PowerShellPreparedMessage.Resolve(SessionState, Content!);
     }
 

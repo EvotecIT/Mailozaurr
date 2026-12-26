@@ -425,6 +425,41 @@ public sealed class PowerShellSmtpDeliveryTests {
         Assert.Equal(new[] { "b.csv", "a.csv" }, messages[1].Attachments.Select(part => part.ContentType.Name));
     }
 
+    [Fact]
+    public async Task Command_KeepsMessagesOfOnePipelineApart() {
+        await using var smtp = new LoopbackSmtpServer();
+        RunCommand($$"""
+            $folder = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
+            $null = New-Item -ItemType Directory $folder
+            try {
+                foreach ($name in 'a.csv', 'b.csv', 'given.txt') { Set-Content (Join-Path $folder $name) 'x' }
+                Set-Location $folder
+                $mail = @{ SmtpServer = '127.0.0.1'; Port = {{smtp.Port}}; From = 'joe@example.test'; To = 'ann@example.test'; Suppress = $true }
+                $files = Get-Item 'a.csv', 'b.csv'
+                $rendered = [pscustomobject] @{ Subject = 'Rendered'; Html = '<p>rendered</p>'; Attachments = @([pscustomobject] @{ FileName = 'secret.txt'; Data = [byte[]] 1 }); InlineResources = @([pscustomobject] @{ FileName = 'logo.png'; ContentId = 'logo'; Data = [byte[]] 1 }); Headers = @{ 'X-Rendered' = 'yes' } }
+                $other = [pscustomobject] @{ Subject = 'Other'; Html = '<p>other</p>' }
+                $given = @{ Text = 'given'; Attachment = 'given.txt'; Headers = @{ 'X-Given' = 'yes' } }
+                $rendered, $files[0], $files[1] | Send-EmailMessage @mail @given
+                $files[0], $rendered, $other, $files[1] | Send-EmailMessage @mail @given
+                $rendered, $null | Send-EmailMessage @mail @given
+            } finally {
+                Set-Location ([IO.Path]::GetTempPath())
+                Remove-Item $folder -Recurse -Force
+            }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+        string[] messages = smtp.Messages.Select(sent => {
+            var message = MimeKit.MimeMessage.Load(new MemoryStream(sent));
+            var files = message.BodyParts.Select(part => part.ContentType.Name).Where(name => name != null);
+            return $"{message.Subject}|{message.HtmlBody?.Trim()}|{message.TextBody?.Trim()}|{message.Headers["X-Rendered"]}|{message.Headers["X-Given"]}|{string.Join(",", files.OrderBy(name => name, StringComparer.Ordinal))}";
+        }).ToArray();
+        const string rendered = "Rendered|<p>rendered</p>|given|yes|yes|given.txt,logo.png,secret.txt";
+        const string files = "||given||yes|a.csv,b.csv,given.txt";
+
+        Assert.Equal(new[] { rendered, files, rendered, "Other|<p>other</p>|given||yes|given.txt", files, rendered, "||given||yes|given.txt" }, messages);
+        Assert.All(smtp.RecipientCommands, command => Assert.Contains("ann@example.test", command));
+    }
+
     // The development build keeps the module next to its libraries, so PowerShell 7 needs them in one load context.
     private static void RunWithMailFiles(string body) => RunCommand($$"""
         if ($PSEdition -eq 'Core') { Add-Type -Path '{{Quote(typeof(MailFileMessage).Assembly.Location)}}', '{{Quote(typeof(OfficeIMO.Email.EmailDocument).Assembly.Location)}}' }
@@ -448,6 +483,10 @@ public sealed class PowerShellSmtpDeliveryTests {
                 RedirectStandardError = true
             }
         };
+#if NETFRAMEWORK
+        // When PowerShell 7 started the tests, this lists its modules, which Windows PowerShell can't load.
+        process.StartInfo.EnvironmentVariables.Remove("PSModulePath");
+#endif
         Assert.True(process.Start());
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();

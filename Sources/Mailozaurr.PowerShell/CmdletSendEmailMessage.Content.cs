@@ -25,6 +25,14 @@ public sealed partial class CmdletSendEmailMessage {
     [Alias("Message", "EmailContent", "RenderResult")]
     public object? Content { get; set; }
 
+    private (string? Subject, string[]? Html, string[]? Text, object[]? Attachment, object[]? InlineAttachment, Hashtable? Headers) _given;
+
+    /// <summary>Keeps what the caller passed. Piped input isn't bound yet.</summary>
+    private void SaveGivenContent() => _given = (Subject, HTML, Text, Attachment, InlineAttachment, Headers);
+
+    /// <summary>Starts each message of a pipeline from what the caller passed, without the content of the message before it.</summary>
+    private void RestoreGivenContent() => (Subject, HTML, Text, Attachment, InlineAttachment, Headers) = _given;
+
     private void ApplyContent() {
         if (Content == null) {
             if (IsBound(nameof(Content)) && !new[] { nameof(HTML), nameof(Body), nameof(Text), nameof(Attachment), nameof(InlineAttachment) }.Any(IsBound)) {

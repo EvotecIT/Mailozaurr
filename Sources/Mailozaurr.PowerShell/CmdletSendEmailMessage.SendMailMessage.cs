@@ -1,13 +1,9 @@
 using System.Management.Automation;
-using System.Text.RegularExpressions;
 
 namespace Mailozaurr.PowerShell;
 
 /// <summary>What Send-MailMessage scripts rely on: -Body, $PSEmailServer, several reply addresses and piped attachments.</summary>
 public sealed partial class CmdletSendEmailMessage {
-    private static readonly Regex HtmlMarkup = new("<[a-zA-Z!/][^>]*>", RegexOptions.CultureInvariant);
-    private static readonly Regex SeparateLines = new(@"\S[^\S\r\n]*\r?\n\s*\S", RegexOptions.CultureInvariant);
-
     private readonly List<object> _pipedAttachments = new();
     private bool _contentIsArgument;
     private bool _pipedAttachmentFailed;
@@ -32,10 +28,20 @@ public sealed partial class CmdletSendEmailMessage {
             return;
         }
         HTML = Body;
-        string body = string.Join("", Body ?? Array.Empty<string>());
-        if (!IsBound(nameof(BodyAsHtml)) && SeparateLines.IsMatch(body) && !HtmlMarkup.IsMatch(body)) {
+        string body = string.Join("", Body ?? Array.Empty<string>()).Trim();
+        if (!IsBound(nameof(BodyAsHtml)) && body.IndexOf('\n') >= 0 && !HasMarkup(body)) {
             WriteWarning("Send-EmailMessage - -Body is sent as HTML, which shows these lines as one. Use -Text, or add -BodyAsHtml:$false, to send plain text as Send-MailMessage does.");
         }
+    }
+
+    /// <summary>Finds the first start of an HTML tag, comment or closing tag, and the end of a tag after it.</summary>
+    private static bool HasMarkup(string body) {
+        for (int start = body.IndexOf('<'); start >= 0 && start + 1 < body.Length; start = body.IndexOf('<', start + 1)) {
+            char next = body[start + 1];
+            // Without an end after this one, there is none after a later one either.
+            if (next is '!' or '/' or >= 'a' and <= 'z' or >= 'A' and <= 'Z') return body.IndexOf('>', start + 2) >= 0;
+        }
+        return false;
     }
 
     private void ApplyDefaultServer() {
@@ -70,7 +76,8 @@ public sealed partial class CmdletSendEmailMessage {
     private void SendPipedAttachments() {
         if (_pipedAttachments.Count == 0 || _pipedAttachmentFailed) return;
         Content = null;
-        Attachment = (GetExplicitAttachments(nameof(Attachment)) ?? Array.Empty<object>()).Concat(_pipedAttachments).ToArray();
+        RestoreGivenContent();
+        Attachment = (Attachment ?? Array.Empty<object>()).Concat(_pipedAttachments).ToArray();
         SendRecord();
     }
 }

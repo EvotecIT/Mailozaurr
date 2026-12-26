@@ -55,6 +55,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
         }
 
         _contentIsArgument = IsBound(nameof(Content));
+        SaveGivenContent();
         if (UseConnectionPool.IsPresent) {
             SmtpConnectionPool.SetMaxPoolSize(ConnectionPoolSize);
         }
@@ -64,6 +65,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     /// </summary>
     protected override void ProcessRecord() {
         if (CollectPipedAttachment()) return;
+        RestoreGivenContent();
         SendRecord();
     }
 

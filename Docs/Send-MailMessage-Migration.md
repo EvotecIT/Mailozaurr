@@ -46,7 +46,7 @@ Parameters keep their names, short names and positions: `Send-EmailMessage <to> 
 | `-Subject`, `-sub` | Same. Characters outside ASCII are kept without `-Encoding`. |
 | `-Body` | **Different:** HTML. See `-BodyAsHtml`. Without the switch, a body of several lines and no HTML tags gives a warning, because a mail client would show it as one line. |
 | `-BodyAsHtml`, `-BAH` | Same. Without the switch the body is HTML too. `-BodyAsHtml:$false` sends plain text. |
-| `-SmtpServer`, `-ComputerName` | Same. Several servers are tried in order. |
+| `-SmtpServer`, `-ComputerName` | Same. With several servers, the next one is tried after a temporary failure, such as a server that can't be reached. A permanent failure, such as a rejected recipient or a refused sign-in, stops the message. So does a connection lost while sending, because the message may already have been accepted. |
 | `$PSEmailServer` | Same, including port 25. It is used when no server is given. |
 | `-Port` | **Different default:** 587 instead of 25, except with `$PSEmailServer`. |
 | `-UseSsl` | Same: STARTTLS is required, and nothing is sent when the server doesn't offer it. For a server that expects TLS from the start, usually on port 465, use `-SecureSocketOptions SslOnConnect`. |
@@ -67,7 +67,17 @@ Parameters keep their names, short names and positions: `Send-EmailMessage <to> 
 - **Result:** the command returns an object with `Status` and `Error`. Add `-Suppress` when the output of a script matters.
 - **Errors:** when the server can't be reached or refuses the message, `Status` is `$false` and a warning says why. With
   `-ErrorAction Stop` the command throws, so `try` and `catch` work as before. A script that checks `$?` or `$Error` has
-  to check `Status` instead.
+  to check `Status` instead. Check `Status` too with several servers, a server given as `smtp://…` or `smtps://…`,
+  `-Strategy`, `-CircuitBreakMinutes` or `-DeliverySession`: these return the failed result with every attempt, also with
+  `-ErrorAction Stop`.
+- **Pipeline by property name:** `Send-MailMessage` in PowerShell 7 can take parameters from the properties of piped
+  objects, such as rows with `To` and `Subject`. `Send-EmailMessage` can't. Use `ForEach-Object` and name the parameters:
+
+  ```powershell
+  Import-Csv 'mail.csv' | ForEach-Object {
+      Send-EmailMessage -To $_.To -Subject $_.Subject -Text $_.Body -From 'ops@contoso.com' -SmtpServer 'relay.contoso.com' -Port 25
+  }
+  ```
 
 ## Microsoft 365
 
