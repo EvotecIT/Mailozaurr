@@ -61,6 +61,11 @@ public sealed class GraphMailMessageActionHandler : IMailMessageActionHandler {
     }
 
     private static async Task<MessageActionResult> DefaultMoveAsync(GraphSession session, MailProfile profile, MoveMessagesRequest request, CancellationToken cancellationToken) {
+        if (string.IsNullOrWhiteSpace(request.DestinationFolderId)) {
+            // The folder selector would turn an empty name into the inbox.
+            throw new ArgumentException("A destination folder is required to move messages.", nameof(request));
+        }
+
         var destination = await session.Client.GetMailFolderAsync(
             GraphMailboxBrowser.ResolveFolderSelector(request.DestinationFolderId),
             userId: session.UserId,

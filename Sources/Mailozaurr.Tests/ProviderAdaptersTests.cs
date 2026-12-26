@@ -144,6 +144,18 @@ public class ProviderAdaptersTests {
     }
 
     [Fact]
+    public async Task GraphMoveHandler_RefusesAnEmptyDestinationWithoutARequest() {
+        var handler = new RecordingHandler();
+        var actions = new GraphMailMessageActionHandler(new GraphFactory(handler));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => actions.MoveAsync(
+            new MailProfile { Id = "profile", DisplayName = "Profile", Kind = MailProfileKind.Graph },
+            new MoveMessagesRequest { ProfileId = "profile", MessageIds = { "m1" }, DestinationFolderId = " " }));
+
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task CliMessageActions_ChangeTheRequestedGmailMailbox() {
         var store = await CreateStoreAsync(MailProfileKind.Gmail);
         const string mailbox = "shared@example.test";

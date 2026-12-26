@@ -73,6 +73,17 @@ public sealed class RoutedMailMessageActionService : IMailMessageActionService {
 
         var profile = await GetProfileAsync(request.ProfileId, cancellationToken).ConfigureAwait(false);
         EnsureCapability(profile, MailCapability.MoveMessages);
+        if (string.IsNullOrWhiteSpace(request.DestinationFolderId)) {
+            return new MessageActionResult {
+                Succeeded = false,
+                Code = "destination_required",
+                Message = "A destination folder is required to move messages.",
+                ProfileId = profile.Id,
+                RequestedCount = request.MessageIds.Count,
+                FailedCount = request.MessageIds.Count
+            };
+        }
+
         var normalizedRequest = await NormalizeMoveRequestAsync(profile, request, cancellationToken).ConfigureAwait(false);
         var confirmationFailure = ValidateMoveConfirmation(normalizedRequest);
         if (confirmationFailure != null) {

@@ -257,6 +257,28 @@ public sealed class ApplicationRoutingServicesTests {
         Assert.Equal(1, handler.SetReadStateCalls);
     }
 
+    [Theory]
+    [InlineData(MailProfileKind.Graph)]
+    [InlineData(MailProfileKind.Gmail)]
+    [InlineData(MailProfileKind.Imap)]
+    public async Task AMoveWithoutADestinationIsRefused(MailProfileKind kind) {
+        var store = new FileMailProfileStore(CreateTemporaryFilePath("profiles.json"));
+        await store.SaveAsync(new MailProfile { Id = "work", DisplayName = "Work", Kind = kind });
+        var handler = new FakeMessageActionHandler(kind);
+        var service = new RoutedMailMessageActionService(store, new[] { handler }, new FakeFolderAliasService());
+        var ids = new List<string> { "1" };
+
+        foreach (string empty in new[] { "", " " }) {
+            var result = await service.MoveAsync(new MoveMessagesRequest {
+                ProfileId = "work", MessageIds = ids, DestinationFolderId = empty, ConfirmationToken = MessageActionConfirmationTokens.CreateMoveToken("work", null, null, ids, empty)
+            });
+            Assert.Equal("destination_required", result.Code);
+            Assert.False(result.Succeeded);
+        }
+
+        Assert.Null(handler.LastMoveRequest);
+    }
+
     [Fact]
     public async Task ImapMessageActionsRefuseAnotherMailbox() {
         var store = new FileMailProfileStore(CreateTemporaryFilePath("profiles.json"));
