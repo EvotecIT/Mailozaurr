@@ -1,6 +1,117 @@
 # OAuth authentication flows
 
-Mailozaurr can acquire delegated Microsoft Graph tokens using additional OAuth flows.
+Mailozaurr can sign in as a user, as an app registration or with an Azure managed identity.
+
+## Microsoft 365 without a user password
+
+Scripts and services can use Microsoft 365 mail without a user's password. Pick the first row that fits.
+
+| Where the script runs | Transport | Sign-in |
+| --- | --- | --- |
+| Azure virtual machine, App Service, Functions, Container Apps, Automation account, Azure Arc-enabled server | Microsoft Graph | Managed identity. There is no secret to store or renew. |
+| Anywhere | Microsoft Graph | App registration with a certificate or client secret |
+| Anywhere | SMTP, IMAP or POP3 | App registration with a certificate or client secret |
+
+Microsoft documents app sign-in to SMTP, IMAP and POP3 for app registrations only, so Mailozaurr offers a managed
+identity for Graph only. Azure Cloud Shell, Azure Machine Learning and Service Fabric have another identity service
+and are refused.
+
+### Managed identity with Microsoft Graph
+
+1. Turn on the system-assigned identity of the Azure resource, or assign a user-assigned identity to it.
+2. Give the identity the Graph application permissions it needs, such as `Mail.Send` or `Mail.Read`. The portal has no
+   page for this. Use Microsoft Graph PowerShell with an account that can grant application permissions:
+
+   ```powershell
+   Connect-MgGraph -Scopes 'Application.Read.All', 'AppRoleAssignment.ReadWrite.All'
+   $identity = Get-MgServicePrincipal -Filter "displayName eq '<name of the Azure resource>'"
+   $graph = Get-MgServicePrincipal -Filter "appId eq '00000003-0000-0000-c000-000000000000'"
+   $role = $graph.AppRoles | Where-Object Value -EQ 'Mail.Send'
+   New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $identity.Id -PrincipalId $identity.Id -ResourceId $graph.Id -AppRoleId $role.Id
+   ```
+
+3. These permissions cover every mailbox. To limit them, use
+   [role-based access control for applications in Exchange Online](https://learn.microsoft.com/exchange/permissions-exo/application-rbac)
+   instead of the Graph permission.
+
+```powershell
+$credential = ConvertTo-GraphCredential -ManagedIdentity
+Send-EmailMessage -Graph -Credential $credential -From 'alerts@contoso.com' -To 'ops@contoso.com' -Subject 'Backup' -Text 'Done'
+
+Connect-EmailGraph -ManagedIdentity
+Get-EmailGraphMessage -UserPrincipalName 'invoices@contoso.com' -Limit 10
+```
+
+Add `-ClientId` with the client ID of a user-assigned identity. Azure can take up to a day to apply a changed permission,
+because it caches the tokens of managed identities. On an Azure Arc-enabled server, run the script as an administrator or
+a member of `Hybrid agent extension applications` on Windows, or of the `himds` group on Linux.
+
+### App registration with SMTP, IMAP or POP3
+
+1. In the Microsoft Entra admin center, create an app registration and add a certificate or client secret.
+2. Under **API permissions**, choose **APIs my organization uses**, **Office 365 Exchange Online** and **Application permissions**.
+   Add `SMTP.SendAsApp`, `IMAP.AccessAsApp` or `POP.AccessAsApp`, then grant admin consent.
+3. Register the app in Exchange Online and give it access to the mailbox. Copy the object ID from **Enterprise
+   applications**. The app registration page shows another object ID, and sign-in fails with that one.
+
+   ```powershell
+   Connect-ExchangeOnline
+   $app = New-ServicePrincipal -AppId '<application id>' -ObjectId '<object id from Enterprise applications>'
+   Add-MailboxPermission -Identity 'alerts@contoso.com' -User $app.Identity -AccessRights FullAccess
+   ```
+
+4. Check that the protocol is allowed for the mailbox. SMTP AUTH also has to be on for app sign-in:
+   `Set-CASMailbox 'alerts@contoso.com' -SmtpClientAuthenticationDisabled $false`.
+   Microsoft Entra security defaults turn SMTP AUTH off for the whole tenant.
+5. To send from another address than the mailbox that signs in, also run
+   `Add-RecipientPermission '<address>' -Trustee $app.Identity -AccessRights SendAs`.
+
+Microsoft describes the setup in
+[Authenticate an IMAP, POP or SMTP connection using OAuth](https://learn.microsoft.com/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth).
+
+```powershell
+$app = @{
+    Login                         = 'alerts@contoso.com'   # the mailbox
+    ClientID                      = '<application id>'
+    TenantID                      = '<tenant id>'
+    CertificatePath               = 'C:\Certificates\mail.pfx'
+    CertificatePasswordSecretName = 'mail-certificate'
+}
+$credential = Connect-OAuthO365 @app
+Send-EmailMessage -Server 'smtp.office365.com' -Port 587 -SecureSocketOptions StartTls -OAuth2 -Credential $credential `
+    -From 'alerts@contoso.com' -To 'ops@contoso.com' -Subject 'Backup' -Text 'Done'
+$imap = Connect-IMAP -Server 'outlook.office365.com' -OAuth2 -Credential $credential
+```
+
+`-ClientSecretSecretName` or `-ClientSecretSecureString` signs in with a client secret instead. The token lasts about an
+hour. Call `Connect-OAuthO365` again before each connection in a long-running script; it returns the same token until
+shortly before that expires.
+
+In .NET, `OAuthHelpers.AcquireO365AppOnlyTokenAsync` does the same, and `GraphCredential.UseManagedIdentity` selects the
+managed identity wherever a `GraphCredential` is accepted.
+
+### Profiles
+
+Set `authFlow` once and the profile gets a new token whenever it needs one, in PowerShell, the CLI, MCP and the delivery engine.
+
+| `authFlow` | Profile kinds | Settings | Secret |
+| --- | --- | --- | --- |
+| `managedIdentity` | `graph` | optional `clientId` of a user-assigned identity | none |
+| `appOnly` | `graph`, `smtp`, `imap`, `pop3` | `clientId`, `tenantId`, optional `certificatePath` | `clientSecret`, or `certificatePassword` if the certificate has one |
+
+See [Configuration and Usage](Configuration-and-Usage.md#microsoft-365-profiles-without-a-user) for the commands. An
+`appOnly` SMTP profile can't queue failed messages, because the SMTP queue signs in with a password. Graph profiles can.
+
+### When it doesn't work
+
+| Message | What to check |
+| --- | --- |
+| No managed identity is available here | The script does not run on one of the supported Azure resources. |
+| Turn on the system-assigned identity, or check the user-assigned identity | The identity is not assigned to this resource. |
+| Graph answers 403 | The identity or app lacks the Graph permission, or the permission is new. |
+| `AADSTS7000215`, `AADSTS7000222` | The client secret is wrong or has expired. Use its value, not its ID. |
+| The server rejects the token (SMTP, IMAP, POP3) | The Exchange permission and consent, the object ID used for `New-ServicePrincipal`, the mailbox permission, and whether the protocol is on for the mailbox. |
+| The connection is not encrypted | Mailozaurr doesn't send an access token in clear text. Use SSL/TLS or STARTTLS. |
 
 ## Device code authentication
 

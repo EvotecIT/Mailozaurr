@@ -231,6 +231,7 @@ Usually define:
 - optional `port`
 - optional `userName`
 - `password` secret when using username/password auth
+- for Microsoft 365 without a user, `authFlow=appOnly` with `clientId`, `tenantId` and a `clientSecret` secret or `certificatePath`
 
 Recommended:
 
@@ -250,6 +251,7 @@ Then choose one auth story:
 - access token
 - `clientId` + `tenantId` + `clientSecret`
 - `clientId` + `tenantId` + `certificatePath`
+- `authFlow=managedIdentity` on an Azure resource, with no secret
 
 ### Gmail
 
@@ -546,6 +548,40 @@ Remove-Item Env:MAILOZAURR_GRAPH_CLIENT_SECRET
 mailozaurr profile auth-status --profile work-graph --json
 mailozaurr profile test --profile work-graph --scope mailbox --json
 ```
+
+### Microsoft 365 profiles without a user
+
+On an Azure resource with a managed identity, a Graph profile needs no secret. Add `--client-id` for a user-assigned identity.
+
+```powershell
+mailozaurr profile graph-bootstrap --profile azure-alerts --name "Azure alerts" `
+  --mailbox alerts@contoso.com `
+  --managed-identity `
+  --json
+```
+
+SMTP, IMAP and POP3 profiles can sign in as an app registration:
+
+```powershell
+mailozaurr profile create --profile alerts-smtp --kind smtp --name "Alerts" `
+  --default-sender alerts@contoso.com `
+  --setting server=smtp.office365.com `
+  --setting port=587 `
+  --setting secureSocketOptions=StartTls `
+  --setting userName=alerts@contoso.com `
+  --setting authFlow=appOnly `
+  --setting clientId=<app-id> `
+  --setting tenantId=<tenant-id> `
+  --json
+
+$env:MAILOZAURR_APP_CLIENT_SECRET = '<client-secret>'
+mailozaurr profile set-secret --profile alerts-smtp --name clientSecret `
+  --value-env MAILOZAURR_APP_CLIENT_SECRET --json
+Remove-Item Env:MAILOZAURR_APP_CLIENT_SECRET
+```
+
+Use `certificatePath` and a `certificatePassword` secret instead of `clientSecret` to sign in with a certificate.
+[OAuthFlows.md](./OAuthFlows.md#microsoft-365-without-a-user-password) lists what an administrator has to set up in Microsoft Entra and Exchange Online.
 
 ### Gmail profile
 
