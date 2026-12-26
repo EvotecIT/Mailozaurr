@@ -164,7 +164,8 @@ public sealed class PowerShellDefaultSessionTests {
             [Activator]::CreateInstance($Type)
         }
         $tested = 0
-        $commands = Get-Command -CommandType Cmdlet | Where-Object { $_.Verb -ne 'Disconnect' -and $_.ImplementingType.Namespace -like 'Mailozaurr*' -and $_.Parameters['Connection'].ParameterType.Name -eq 'GraphConnectionInfo' }
+        # Get-Command would search every module on the machine, which can take longer than this test may.
+        $commands = (Get-Module Mailozaurr.PowerShell).ExportedCmdlets.Values | Where-Object { $_.Verb -ne 'Disconnect' -and $_.Parameters['Connection'].ParameterType.Name -eq 'GraphConnectionInfo' }
         foreach ($command in $commands) {
             foreach ($set in $command.ParameterSets | Where-Object { $_.Parameters.Name -contains 'Connection' }) {
                 $arguments = @{}
@@ -173,8 +174,9 @@ public sealed class PowerShellDefaultSessionTests {
                 foreach ($simulate in $false, $true) {
                     if ($simulate) { if (-not $command.Parameters.ContainsKey('WhatIf')) { continue }; $arguments['WhatIf'] = $true }
                     $failure = $null
-                    try { $output = & $command @arguments 3>&1 } catch { $failure = $_ }
                     $name = "$($command.Name) ($($set.Name), WhatIf $simulate)"
+                    [Console]::WriteLine($name)
+                    try { $output = & $command @arguments 3>&1 } catch { $failure = $_ }
                     if (-not $failure) { throw "$name returned: $output" }
                     if ($failure.FullyQualifiedErrorId -notlike 'ClientNotConnected,*' -or $failure.Exception -isnot [InvalidOperationException]) { throw "$name failed with: $($failure.FullyQualifiedErrorId) $failure" }
                     if ("$failure" -notlike "$($command.Name) - *Connect-EmailGraph*-Connection*") { throw "$name says: $failure" }

@@ -542,7 +542,8 @@ public sealed class PowerShellSmtpDeliveryTests {
         if (!process.WaitForExit(30000)) {
             process.Kill();
             process.WaitForExit();
-            throw new TimeoutException("Owned PowerShell command proof exceeded 30 seconds.");
+            // The output shows how far the script came.
+            throw new TimeoutException("Owned PowerShell command proof exceeded 30 seconds. " + output.GetAwaiter().GetResult() + error.GetAwaiter().GetResult());
         }
         string diagnostics = output.GetAwaiter().GetResult() + error.GetAwaiter().GetResult();
         Assert.True(process.ExitCode == 0, diagnostics);
