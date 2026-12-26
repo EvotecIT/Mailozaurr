@@ -350,6 +350,29 @@ public sealed class PowerShellMessageSelectionTests {
         Assert.Equal(new[] { "archived", "moved" }, server["Archive"].Messages.Select(message => message.Subject));
     }
 
+    [Theory]
+    [InlineData("NAMESPACE UIDPLUS MOVE", true)]
+    [InlineData("NAMESPACE UIDPLUS", true)]
+    [InlineData("NAMESPACE MOVE", false)]
+    [InlineData("NAMESPACE", false)]
+    public async Task AnImapMoveReportsOnlyCertainTargetUids(string capabilities, bool reported) {
+        await using var server = new LoopbackImapMailbox(capabilities: capabilities);
+        byte[] WithId(string subject, string id) => Mail(subject, headers: $"Message-ID: <{id}@example.test>\r\n");
+        server["INBOX"].Add(WithId("first copy", "twice"));
+        server["INBOX"].Add(WithId("second copy", "twice"));
+        server["INBOX"].Add(WithId("also there", "present"));
+        server["INBOX"].Add(WithId("single", "single"));
+        server.AddFolder("Archive").Add(WithId("earlier", "present"));
+        using var client = await server.ConnectAsync();
+
+        var result = await ImapMoveOperations.MoveAsync(client, "INBOX", "Archive", Enumerable.Range(1, 4).Select(uid => new MailKit.UniqueId((uint)uid)).ToArray());
+
+        Assert.All(result.Results, item => Assert.True(item.Ok, item.Error));
+        Assert.Empty(server["INBOX"].Messages);
+        Assert.Equal(new[] { "earlier", "first copy", "second copy", "also there", "single" }, server["Archive"].Messages.Select(message => message.Subject));
+        Assert.Equal(reported ? new long?[] { 2, 3, 4, 5 } : new long?[] { null, null, null, 5 }, result.Results.Select(item => item.TargetUid));
+    }
+
     [Fact]
     public async Task FetchRefusesToDeleteWhenAllIgnoresAFilter() {
         await using var imap = new LoopbackImapMailbox();

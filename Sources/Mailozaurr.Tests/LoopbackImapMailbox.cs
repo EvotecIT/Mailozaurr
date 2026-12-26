@@ -142,12 +142,25 @@ internal sealed class LoopbackImapMailbox : IAsyncDisposable {
                                 selected.Messages[selected.Messages.IndexOf(message)] = message with { Flags = string.Join(" ", flags) };
                             }
                             break;
-                        case "UID" when command.StartsWith("UID MOVE"):
-                            var target = Find(command.Split(' ')[3])!;
-                            foreach (var message in InSet(command.Split(' ')[2], selected!.Messages)) {
-                                target.Add(message.Content, message.Flags, message.Date);
-                                Remove(stream, selected, message);
+                        case "SEARCH":
+                            var numbered = SearchCriteria(command.Substring("SEARCH ".Length), selected!.Messages);
+                            Send(stream, "* SEARCH " + string.Join(" ", numbered.Select(message => selected.Messages.IndexOf(message) + 1)));
+                            break;
+                        case "MOVE":
+                        case "COPY":
+                        case "UID" when command.StartsWith("UID MOVE") || command.StartsWith("UID COPY"):
+                            string[] words = command.Split(' ');
+                            var target = Find(words[words.Length - 1])!;
+                            var chosen = verb == "UID" ? InSet(words[2], selected!.Messages) : words[1].Split(',').Select(number => selected!.Messages[int.Parse(number) - 1]).ToArray();
+                            var added = chosen.Select(message => target.Add(message.Content, message.Flags, message.Date)).ToArray();
+                            string mapping = $"OK [COPYUID {target.UidValidity} {string.Join(",", chosen.Select(message => message.Uid))} {string.Join(",", added.Select(message => message.Uid))}] done";
+                            bool mapped = Capabilities.Contains("UIDPLUS") && chosen.Length > 0;
+                            if (command.Contains("COPY ")) {
+                                if (mapped) result = mapping;
+                                break;
                             }
+                            if (mapped) Send(stream, "* " + mapping);
+                            foreach (var message in chosen) Remove(stream, selected!, message);
                             break;
                         case "EXPUNGE":
                         case "UID" when command.StartsWith("UID EXPUNGE"):
