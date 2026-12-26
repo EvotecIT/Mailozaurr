@@ -58,15 +58,7 @@ public sealed class SmtpPendingMessageEncryptionTests {
             var plainBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes("SuperSecret!42"));
             Assert.NotEqual(plainBase64, record.Password);
 
-            var decrypted = CredentialProtection.Default.Unprotect(record.Password!);
-            Assert.Equal("SuperSecret!42", decrypted);
-
-            var recordingProtector = new RecordingProtector(CredentialProtection.Default);
-            var sender = new SmtpPendingMessageSender(() => new RecordingClient(), credentialProtector: recordingProtector);
-            var decoded = sender.DecodePassword(record.Password);
-
-            Assert.Equal("SuperSecret!42", decoded);
-            Assert.Equal("SuperSecret!42", recordingProtector.LastUnprotected);
+            Assert.Equal("SuperSecret!42", record.UnprotectPassword());
         } finally {
             smtp?.Dispose();
             Smtp.ClientFactory = originalFactory;
@@ -77,26 +69,6 @@ public sealed class SmtpPendingMessageEncryptionTests {
         public override Task<MailKit.SendResult> SendAsync(MimeKit.FormatOptions options, MailKit.ISendRequest request, System.Threading.CancellationToken cancellationToken = default) {
             var message = request.Message;
             throw new InvalidOperationException("Simulated failure");
-        }
-    }
-
-    private sealed class RecordingClient : ClientSmtp { }
-
-    private sealed class RecordingProtector : ICredentialProtector {
-        private readonly ICredentialProtector inner;
-
-        public RecordingProtector(ICredentialProtector inner) {
-            this.inner = inner ?? throw new ArgumentNullException(nameof(inner));
-        }
-
-        public string? LastUnprotected { get; private set; }
-
-        public string Protect(string plainText) => inner.Protect(plainText);
-
-        public string Unprotect(string protectedData) {
-            var value = inner.Unprotect(protectedData);
-            LastUnprotected = value;
-            return value;
         }
     }
 

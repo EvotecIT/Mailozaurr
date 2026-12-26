@@ -208,12 +208,13 @@ public partial class Smtp {
             Server = Server,
             Port = Port,
             UserName = Credential?.UserName,
-            Password = string.IsNullOrEmpty(Credential?.Password)
-                ? null
-                : credentialProtector.Protect(Credential!.Password),
             ProviderData = CreateProviderDataSnapshot()
         };
-        Proxy?.WriteTo(record.ProviderData, credentialProtector);
+        Proxy?.WriteTo(record, credentialProtector);
+        // Last, because the password only works with the settings the record has now.
+        if (!string.IsNullOrEmpty(Credential?.Password)) {
+            record.Password = PendingSmtpSecret.Protect(record, PendingSmtpSecret.Server, Credential!.Password, credentialProtector);
+        }
         await PendingMessageRepository.SaveAsync(record, cancellationToken).ConfigureAwait(false);
         return true;
     }

@@ -34,11 +34,11 @@ public partial class Smtp {
                     if (data.TryGetValue(ProviderDataCheckCertificateRevocationKey, out value) && bool.TryParse(value, out flag)) smtp.CheckCertificateRevocation = flag;
                     if (data.TryGetValue(ProviderDataTimeoutKey, out value) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var timeout)) smtp.Timeout = timeout;
                 }
-                var queuedProxy = MailProxyOptions.ReadFrom(data, CredentialProtection.Default);
+                var queuedProxy = MailProxyOptions.ReadFrom(record, CredentialProtection.Default);
                 if (queuedProxy != null) smtp.Proxy = queuedProxy;
                 if (!string.IsNullOrWhiteSpace(record.UserName)) smtp.ConnectionPoolIdentity = record.UserName;
                 smtp.Credential = string.IsNullOrEmpty(record.UserName) ? null :
-                    new NetworkCredential(record.UserName, CredentialProtection.UnprotectWithFallback(record.Password));
+                    new NetworkCredential(record.UserName, record.UnprotectPassword());
                 smtp.credentialAuthMode = ProtocolAuthMode.Basic;
                 var server = record.Server ?? smtp.Server;
                 if (!string.IsNullOrWhiteSpace(server)) {

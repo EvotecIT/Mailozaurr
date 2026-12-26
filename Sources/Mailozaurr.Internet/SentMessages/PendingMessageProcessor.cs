@@ -88,6 +88,7 @@ public sealed class PendingMessageProcessor {
 
     private async Task ProcessCoreAsync(CancellationToken cancellationToken) {
         await using var enumerator = repository.GetAllAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
+        bool warnedAboutUnboundPassword = false;
         while (await enumerator.MoveNextAsync().ConfigureAwait(false)) {
             cancellationToken.ThrowIfCancellationRequested();
             var record = enumerator.Current;
@@ -152,6 +153,11 @@ public sealed class PendingMessageProcessor {
                 continue;
             }
 
+            if (!warnedAboutUnboundPassword && PendingSmtpSecret.HasUnboundPassword(leasedRecord)) {
+                warnedAboutUnboundPassword = true;
+                WriteTerminalWarning($"Message {leasedRecord.MessageId}, and maybe others, was queued by an earlier version. Its password isn't protected against a change of the server in its record. Queue it again to protect it.");
+            }
+
             var originalAttemptCount = leasedRecord.AttemptCount;
             var attempt = leasedRecord.IncrementAttemptCount();
             observer.MessageAttemptStarted(leasedRecord, attempt);
@@ -205,9 +211,10 @@ public sealed class PendingMessageProcessor {
                     // Renewal cancellation is reported by ExecuteWithLeaseRenewalAsync.
                     // Keep the fenced record intact until its lease expires.
                     throw;
-                } catch (PendingMessageEndpointRefusedException ex) {
+                } catch (PendingMessageRefusedException ex) {
                     stopwatch.Stop();
                     // Nothing was sent, and only a corrected record can be. It stays, however often it is refused.
+                    leasedRecord.DeliveryUnknownAt = null;
                     TimeSpan refusedDelay = NormalizeDelay(retryDelaySelector(attempt));
                     leasedRecord.ExchangeAttemptCount(originalAttemptCount);
                     leasedRecord.NextAttemptAt = ApplyDelay(clock(), refusedDelay);
