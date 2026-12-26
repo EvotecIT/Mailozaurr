@@ -29,6 +29,7 @@ public sealed class CmdletDisconnectIMAP : AsyncPSCmdlet {
     /// </summary>
     protected override Task ProcessRecordAsync() {
         if (Client != null) {
+            if (ReferenceEquals(DefaultSessions.ImapSession, Client)) DefaultSessions.ImapSession = null;
             var data = Client.Data;
             if (data != null) {
                 try {

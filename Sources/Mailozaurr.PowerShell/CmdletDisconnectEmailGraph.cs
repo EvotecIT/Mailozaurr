@@ -31,6 +31,7 @@ public sealed class CmdletDisconnectEmailGraph : AsyncPSCmdlet {
     /// <summary>Clears the credential stored in the connection object.</summary>
     protected override Task ProcessRecordAsync() {
         if (Connection != null) {
+            if (ReferenceEquals(DefaultSessions.GraphSession, Connection)) DefaultSessions.GraphSession = null;
             var cred = Connection.Credential;
             if (cred != null) {
                 cred.ClientSecret = string.Empty;

@@ -11,17 +11,12 @@ Creates a new inbox rule via Microsoft Graph.
 ## SYNTAX
 ### Graph
 ```powershell
-New-GraphInboxRule -UserPrincipalName <string> [-Rule <hashtable>] [-RuleObject <GraphInboxRule>] [-RuleBuilder <GraphInboxRuleBuilder>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+New-GraphInboxRule -UserPrincipalName <string> [-Rule <hashtable>] [-RuleObject <GraphInboxRule>] [-RuleBuilder <GraphInboxRuleBuilder>] [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Params
 ```powershell
-New-GraphInboxRule -UserPrincipalName <string> -DisplayName <string> [-Sequence <int>] [-Enabled] [-MoveToFolder <string>] [-CopyToFolder <string>] [-Delete] [-ForwardTo <string[]>] [-StopProcessing] [-SenderContains <string[]>] [-RecipientContains <string[]>] [-SubjectContains <string[]>] [-BodyContains <string[]>] [-Importance <string>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-### MgGraphRequest
-```powershell
-New-GraphInboxRule -UserPrincipalName <string> -MgGraphRequest [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+New-GraphInboxRule -UserPrincipalName <string> -DisplayName <string> [-Sequence <int>] [-Enabled] [-MoveToFolder <string>] [-CopyToFolder <string>] [-Delete] [-ForwardTo <string[]>] [-StopProcessing] [-SenderContains <string[]>] [-RecipientContains <string[]>] [-SubjectContains <string[]>] [-BodyContains <string[]>] [-Importance <string>] [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -31,19 +26,19 @@ Creates a new inbox rule via Microsoft Graph.
 
 ### EXAMPLE 1
 ```powershell
-New-GraphInboxRule -UserPrincipalName 'Name'
+New-GraphInboxRule -UserPrincipalName 'Name' -DisplayName 'Name' -SubjectContains 'Value' -Delete
 ```
 
 
 ### EXAMPLE 2
 ```powershell
-New-GraphInboxRule -UserPrincipalName 'Name' -MgGraphRequest
+New-GraphInboxRule -UserPrincipalName 'Name' -DisplayName 'Name' -SubjectContains 'Value' -Delete -MgGraphRequest
 ```
 
 
 ### EXAMPLE 3
 ```powershell
-New-GraphInboxRule -UserPrincipalName 'Name' -DisplayName 'Name'
+New-GraphInboxRule -UserPrincipalName 'Name' -Rule @{ displayName = 'Name'; conditions = @{ subjectContains = @('Value') }; actions = @{ delete = $true } }
 ```
 
 
@@ -178,15 +173,15 @@ Accept wildcard characters: False
 ```
 
 ### -MgGraphRequest
-Use Invoke-MgGraphRequest for sending requests.
+Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: MgGraphRequest
+Parameter Sets: Graph, Params
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -230,7 +225,7 @@ Number of retry attempts on failure.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Params, MgGraphRequest
+Parameter Sets: Graph, Params
 Aliases: None
 Possible values:
 
@@ -246,7 +241,7 @@ Delay between retries in milliseconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Params, MgGraphRequest
+Parameter Sets: Graph, Params
 Aliases: None
 Possible values:
 
@@ -374,7 +369,7 @@ Request timeout in seconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, Params, MgGraphRequest
+Parameter Sets: Graph, Params
 Aliases: None
 Possible values:
 
@@ -390,7 +385,7 @@ User principal name owning the mailbox.
 
 ```yaml
 Type: String
-Parameter Sets: Graph, Params, MgGraphRequest
+Parameter Sets: Graph, Params
 Aliases: None
 Possible values:
 

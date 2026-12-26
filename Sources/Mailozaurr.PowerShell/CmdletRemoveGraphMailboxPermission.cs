@@ -22,25 +22,25 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
     /// <summary>
     /// Identifier of permissions to remove.
     /// </summary>
-    [Parameter(ParameterSetName = "Graph")]
+    [Parameter(Mandatory = true, ParameterSetName = "Graph")]
     [ValidateNotNullOrEmpty]
     public string[]? PermissionId { get; set; }
 
     /// <summary>
     /// Mailbox permission objects to remove.
     /// </summary>
-    [Parameter(ParameterSetName = "Object", ValueFromPipeline = true)]
+    [Parameter(Mandatory = true, ParameterSetName = "Object", ValueFromPipeline = true)]
     [ValidateNotNull]
     public GraphMailboxPermission[]? MailboxPermission { get; set; }
 
     /// <summary>
-    /// Filters permissions by mailbox role.
+    /// Removes the permissions with these roles. Use this, -GrantedToUser or both.
     /// </summary>
     [Parameter(ParameterSetName = "Filter")]
     public GraphMailboxRole[]? Role { get; set; }
 
     /// <summary>
-    /// Filters permissions by assigned users.
+    /// Removes the permissions of these users. Use this, -Role or both.
     /// </summary>
     [Parameter(ParameterSetName = "Filter")]
     public string[]? GrantedToUser { get; set; }
@@ -58,13 +58,16 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
     [Parameter(ParameterSetName = "Graph", ValueFromPipeline = true)]
     [Parameter(ParameterSetName = "Object", ValueFromPipeline = true)]
     [Parameter(ParameterSetName = "Csv", ValueFromPipeline = true)]
+    [Parameter(ParameterSetName = "Filter", ValueFromPipeline = true)]
     [ValidateNotNull]
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>
-    /// Switch to use <c>Invoke-MgGraphRequest</c> instead of built-in logic.
+    /// Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
     /// </summary>
-    [Parameter(Mandatory = true, ParameterSetName = "MgGraphRequest")]
+    [Parameter(ParameterSetName = "Graph")]
+    [Parameter(ParameterSetName = "Object")]
+    [Parameter(ParameterSetName = "Csv")]
     public SwitchParameter MgGraphRequest { get; set; }
 
     /// <summary>
@@ -90,54 +93,41 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override async Task ProcessRecordAsync() {
-        if (ParameterSetName == "MgGraphRequest") {
-            ProcessMgGraph();
-            return;
+        bool filter = ParameterSetName == "Filter";
+        // Without a filter, this would remove every permission of the mailbox.
+        if (filter && !(Role?.Length > 0) && !(GrantedToUser?.Length > 0)) {
+            throw new PSArgumentException("Choose the permissions to remove with -PermissionId, -MailboxPermission, -CsvPath, -Role or -GrantedToUser.");
         }
-
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Remove-GraphMailboxPermission - Connection not provided and no default session available.");
-            return;
-        }
-
-        if (ParameterSetName == "Csv") {
-            await ProcessCsvAsync(conn.Credential);
-            return;
-        }
-
-        if (ParameterSetName == "Object") {
-            foreach (var perm in MailboxPermission!) {
-                if (perm is null) continue;
-                if (perm.UserPrincipalName == null)
-                    perm.UserPrincipalName = UserPrincipalName;
-                await ProcessGraphAsync(conn.Credential, perm);
+        if (GraphRequestRoute.UsesMgGraph(MgGraphRequest, Connection)) {
+            foreach (string id in GetPermissionIds()) {
+                if (ShouldProcess(id, "Removing mailbox permission")) InvokeMgGraph(id);
             }
             return;
         }
 
-        if (ParameterSetName == "Filter") {
+        var conn = DefaultSessions.RequireGraph(this, Connection);
+        if (filter) {
             await ProcessFilterAsync(conn.Credential);
             return;
         }
-
-        foreach (var id in PermissionId!) {
-            if (id is not null) {
-                await ProcessGraphAsync(conn.Credential, id);
-            }
-        }
-        return;
+        foreach (string id in GetPermissionIds()) await ProcessGraphAsync(conn.Credential, id);
     }
 
-    private async Task ProcessCsvAsync(GraphCredential cred) {
-        var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-        ps.AddCommand("Import-Csv").AddParameter("Path", CsvPath);
-        var rows = ps.Invoke();
-        foreach (var row in rows.OfType<PSObject>()) {
-            var id = row.Properties["PermissionId"].Value?.ToString();
-            if (!string.IsNullOrWhiteSpace(id))
-                await ProcessGraphAsync(cred, id!);
+    /// <summary>Ids from the parameters or the CSV file. An entry without an id writes an error.</summary>
+    private List<string> GetPermissionIds() {
+        IEnumerable<string?> ids;
+        if (CsvPath != null) {
+            using var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
+            ids = ps.AddCommand("Import-Csv").AddParameter("Path", CsvPath).Invoke().Select(row => row.Properties["PermissionId"]?.Value?.ToString()).ToArray();
+        } else {
+            ids = MailboxPermission != null ? MailboxPermission.Select(permission => permission?.Id) : PermissionId!;
         }
+        var result = new List<string>();
+        foreach (string? id in ids) {
+            if (!string.IsNullOrWhiteSpace(id)) result.Add(id!);
+            else WriteError(new ErrorRecord(new PSArgumentException("The permission has no id, so it can't be removed."), "PermissionIdMissing", ErrorCategory.InvalidData, UserPrincipalName));
+        }
+        return result;
     }
 
     private async Task ProcessFilterAsync(GraphCredential cred) {
@@ -148,16 +138,10 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
         if (GrantedToUser != null && GrantedToUser.Length > 0)
             filtered = filtered.Where(p => p.GrantedTo?.User != null && GrantedToUser.Contains(p.GrantedTo.User, StringComparer.OrdinalIgnoreCase));
         foreach (var p in filtered)
-            await ProcessGraphAsync(cred, p);
+            if (p.Id != null) await ProcessGraphAsync(cred, p.Id);
     }
 
-    private async Task ProcessGraphAsync(GraphCredential cred, object permission) {
-        var id = permission switch {
-            GraphMailboxPermission p => p.Id,
-            string s => s,
-            _ => null
-        };
-        if (id is null) return;
+    private async Task ProcessGraphAsync(GraphCredential cred, string id) {
         var dryRun = !ShouldProcess(id, "Removing mailbox permission");
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         if (dryRun) {
@@ -186,31 +170,6 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
         } while (attempts <= RetryCount);
         if (lastException is not null)
             WriteError(new ErrorRecord(lastException, "GraphError", ErrorCategory.InvalidOperation, null));
-    }
-
-    private void ProcessMgGraph() {
-        if (CsvPath != null) {
-            var psCsv = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-            psCsv.AddCommand("Import-Csv").AddParameter("Path", CsvPath);
-            var rows = psCsv.Invoke();
-            foreach (var row in rows.OfType<PSObject>()) {
-                var id = row.Properties["PermissionId"].Value?.ToString();
-                if (!string.IsNullOrWhiteSpace(id))
-                    InvokeMgGraph(id!);
-            }
-        } else if (MailboxPermission != null) {
-            foreach (var perm in MailboxPermission) {
-                if (perm.Id != null) {
-                    if (!ShouldProcess(perm.Id, "Removing mailbox permission")) continue;
-                    InvokeMgGraph(perm.Id!);
-                }
-            }
-        } else if (PermissionId != null) {
-            foreach (var id in PermissionId) {
-                if (!ShouldProcess(id, "Removing mailbox permission")) continue;
-                InvokeMgGraph(id);
-            }
-        }
     }
 
     private void InvokeMgGraph(string id) {

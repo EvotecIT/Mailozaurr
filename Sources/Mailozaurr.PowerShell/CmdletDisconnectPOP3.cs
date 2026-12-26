@@ -31,6 +31,7 @@ public sealed class CmdletDisconnectPOP3 : AsyncPSCmdlet {
     /// </summary>
     protected override Task ProcessRecordAsync() {
         if (Client != null) {
+            if (ReferenceEquals(DefaultSessions.Pop3Session, Client)) DefaultSessions.Pop3Session = null;
             var data = Client.Data;
             if (data != null) {
                 try {

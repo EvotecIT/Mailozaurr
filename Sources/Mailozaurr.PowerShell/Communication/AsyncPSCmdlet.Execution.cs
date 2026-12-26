@@ -357,6 +357,7 @@ public abstract partial class AsyncPSCmdlet
                 hookSynchronizationContext);
             _hookGeneration.Value = hookGeneration;
             ThrowIfStopped();
+            using var sessions = DefaultSessions.EnterCommand();
             if (TaskScheduler.Current == TaskScheduler.Default)
             {
                 blockTask = task();

@@ -147,11 +147,7 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
             return ProcessMgGraph(upn);
         }
 
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Get-EmailGraphMessage - Connection not provided and no default session available.");
-            return Task.CompletedTask;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
 
         return ProcessGraphAsync(conn.Credential, upn);
     }

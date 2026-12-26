@@ -38,7 +38,6 @@ public sealed class CmdletSetIMAPFolder : AsyncPSCmdlet {
             conn.Recent = folder.Recent;
             conn.Folder = folder;
             conn.Folders[folder.FullName] = folder;
-            DefaultSessions.ImapSession = conn;
             WriteObject(conn);
         } else {
             ThrowTerminatingError(new ErrorRecord(

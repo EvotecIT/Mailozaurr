@@ -510,12 +510,12 @@ public sealed class PowerShellSmtpDeliveryTests {
     }
 
     // The development build keeps the module next to its libraries, so PowerShell 7 needs them in one load context.
-    private static void RunWithMailFiles(string body) => RunCommand($$"""
+    internal static void RunWithMailFiles(string body) => RunCommand($$"""
         if ($PSEdition -eq 'Core') { Get-ChildItem '{{Quote(Path.GetDirectoryName(typeof(CmdletSendEmailMessage).Assembly.Location)!)}}\*' -Include 'Mailozaurr*.dll', 'OfficeIMO.Email.dll', 'MimeKit*.dll' -Exclude '*PowerShell*', '*Tests*' | ForEach-Object { Add-Type -Path $_.FullName } }
         Import-Module '{{Quote(typeof(CmdletSendEmailMessage).Assembly.Location)}}'
         """ + "\n" + body, importModule: false);
 
-    private static void RunCommand(string body, bool importModule = true) {
+    internal static void RunCommand(string body, bool importModule = true) {
         string assembly = typeof(CmdletSendEmailMessage).Assembly.Location;
         string script = "$ErrorActionPreference = 'Stop'; " + (importModule ? $"Import-Module '{Quote(assembly)}'; " : string.Empty) + body;
 #if NETFRAMEWORK
@@ -542,7 +542,8 @@ public sealed class PowerShellSmtpDeliveryTests {
         if (!process.WaitForExit(30000)) {
             process.Kill();
             process.WaitForExit();
-            throw new TimeoutException("Owned PowerShell command proof exceeded 30 seconds.");
+            // The output shows how far the script came.
+            throw new TimeoutException("Owned PowerShell command proof exceeded 30 seconds. " + output.GetAwaiter().GetResult() + error.GetAwaiter().GetResult());
         }
         string diagnostics = output.GetAwaiter().GetResult() + error.GetAwaiter().GetResult();
         Assert.True(process.ExitCode == 0, diagnostics);

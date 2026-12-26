@@ -58,11 +58,7 @@ public class CmdletRemoveGraphFolder : AsyncPSCmdlet {
     protected override Task ProcessRecordAsync() {
         switch (ParameterSetName) {
             case "Graph":
-                var conn = Connection ?? DefaultSessions.GraphSession;
-                if (conn == null) {
-                    WriteWarning("Remove-GraphFolder - Connection not provided and no default session available.");
-                    return Task.CompletedTask;
-                }
+                var conn = DefaultSessions.RequireGraph(this, Connection);
                 return ProcessGraphAsync(conn.Credential);
             case "MgGraphRequest":
                 ProcessMgGraph();

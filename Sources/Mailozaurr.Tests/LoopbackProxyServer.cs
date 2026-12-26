@@ -65,8 +65,9 @@ internal sealed class LoopbackProxyServer : IAsyncDisposable {
                     _ => await HttpAsync(stream, (char)first)
                 };
 
+                // Only this handler disposes it, when the client side ends. On .NET Framework, disposing it from
+                // outside during the connect makes EndConnect fail with a NullReferenceException.
                 using var upstream = new TcpClient();
-                clients.Add(upstream);
                 await upstream.ConnectAsync(IPAddress.Loopback, port);
                 var remote = upstream.GetStream();
                 await Task.WhenAny(stream.CopyToAsync(remote), remote.CopyToAsync(stream));

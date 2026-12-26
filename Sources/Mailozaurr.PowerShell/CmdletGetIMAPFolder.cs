@@ -19,7 +19,7 @@ namespace Mailozaurr.PowerShell;
 /// <seealso cref="CmdletConnectIMAP"/>
 /// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
 /// </summary>
-[Cmdlet(VerbsCommon.Get, "IMAPFolder")]
+[Cmdlet(VerbsCommon.Get, "IMAPFolder", DefaultParameterSetName = OpenParameterSet)]
 public sealed class CmdletGetIMAPFolder : AsyncPSCmdlet {
     private const string OpenParameterSet = "Open";
     private const string RootParameterSet = "Root";
@@ -67,7 +67,6 @@ public sealed class CmdletGetIMAPFolder : AsyncPSCmdlet {
                 conn.Recent = folder.Recent;
                 conn.Folder = folder;
                 conn.Folders[folder.FullName] = folder;
-                DefaultSessions.ImapSession = conn;
                 WriteObject(conn);
             }
         } else {

@@ -160,6 +160,8 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
     /// Use the returned object with <c>Disconnect-IMAP</c>, <c>Get-IMAPFolder</c>, or <c>Get-IMAPMessage</c> for further operations.
     /// </remarks>
     protected override async Task ProcessRecordAsync() {
+        // The next command must not use the mailbox before this one when the connection fails.
+        DefaultSessions.ImapSession = null;
         async Task Authenticate(ImapClient c, CancellationToken ct) {
             if (ParameterSetName == "OAuth2" && OAuth2.IsPresent) {
                 if (Credential == null) {
@@ -242,6 +244,11 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
                 Folder = inbox
             };
             info.Folders[inbox.FullName] = inbox;
+            if (CancelToken.IsCancellationRequested) {
+                // A stopped command must not replace a newer connection.
+                client.Dispose();
+                return;
+            }
             DefaultSessions.ImapSession = info;
             WriteObject(info);
         } else {

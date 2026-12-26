@@ -9,14 +9,9 @@ schema: 2.0.0
 Updates an existing inbox rule via Microsoft Graph.
 
 ## SYNTAX
-### Graph
+### __AllParameterSets
 ```powershell
-Set-GraphInboxRule -UserPrincipalName <string> -RuleId <string> [-Rule <hashtable>] [-RuleObject <GraphInboxRule>] [-Connection <GraphConnectionInfo>] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-### MgGraphRequest
-```powershell
-Set-GraphInboxRule -UserPrincipalName <string> -RuleId <string> -MgGraphRequest [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Set-GraphInboxRule -UserPrincipalName <string> -RuleId <string> [-Rule <hashtable>] [-RuleObject <GraphInboxRule>] [-Connection <GraphConnectionInfo>] [-MgGraphRequest] [-TimeoutSeconds <int>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -26,13 +21,13 @@ Updates an existing inbox rule via Microsoft Graph.
 
 ### EXAMPLE 1
 ```powershell
-Set-GraphInboxRule -UserPrincipalName 'Name' -RuleId 'Value'
+Set-GraphInboxRule -UserPrincipalName 'Name' -RuleId 'Value' -RuleObject $Rule
 ```
 
 
 ### EXAMPLE 2
 ```powershell
-Set-GraphInboxRule -UserPrincipalName 'Name' -RuleId 'Value' -MgGraphRequest
+Set-GraphInboxRule -UserPrincipalName 'Name' -RuleId 'Value' -Rule @{ isEnabled = $false } -MgGraphRequest
 ```
 
 
@@ -43,7 +38,7 @@ Graph connection context used for the update.
 
 ```yaml
 Type: GraphConnectionInfo
-Parameter Sets: Graph
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
@@ -55,15 +50,15 @@ Accept wildcard characters: False
 ```
 
 ### -MgGraphRequest
-When set, uses Invoke-MgGraphRequest for the update instead of the SDK.
+Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: MgGraphRequest
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -75,7 +70,7 @@ Number of retry attempts when a request fails.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, MgGraphRequest
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
@@ -91,7 +86,7 @@ Delay between retry attempts in milliseconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, MgGraphRequest
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
@@ -107,7 +102,7 @@ Hashtable representing the rule properties.
 
 ```yaml
 Type: Hashtable
-Parameter Sets: Graph
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
@@ -123,7 +118,7 @@ Identifier of the rule to update.
 
 ```yaml
 Type: String
-Parameter Sets: Graph, MgGraphRequest
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
@@ -139,7 +134,7 @@ Existing rule object used for update.
 
 ```yaml
 Type: GraphInboxRule
-Parameter Sets: Graph
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
@@ -155,7 +150,7 @@ Timeout in seconds for Graph operations.
 
 ```yaml
 Type: Int32
-Parameter Sets: Graph, MgGraphRequest
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 
@@ -171,7 +166,7 @@ User principal name owning the rule.
 
 ```yaml
 Type: String
-Parameter Sets: Graph, MgGraphRequest
+Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
 

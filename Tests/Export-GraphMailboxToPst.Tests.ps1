@@ -1,10 +1,8 @@
 Describe 'Export-GraphMailboxToPst' {
-    It 'warns and writes nothing when no Graph connection is available' {
+    It 'fails and writes nothing when no Graph connection is available' {
         $outputPath = Join-Path $TestDrive 'no-connection'
 
-        Export-GraphMailboxToPst -Identity 'user@contoso.com' -OutputPath $outputPath -WarningVariable warn -WarningAction SilentlyContinue
-
-        $warn[0] | Should -Be 'Export-GraphMailboxToPst - Connection not provided and no default session available.'
+        { Export-GraphMailboxToPst -Identity 'user@contoso.com' -OutputPath $outputPath } | Should -Throw -ErrorId 'ClientNotConnected,*'
         $outputPath | Should -Not -Exist
     }
 

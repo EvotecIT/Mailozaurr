@@ -27,11 +27,7 @@ public sealed class CmdletGetEmailGraphMessageMime : AsyncPSCmdlet {
 
     /// <inheritdoc />
     protected override async Task ProcessRecordAsync() {
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Get-EmailGraphMessageMime - Connection not provided and no default session available.");
-            return;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
 
         var upn = ParameterSetName == "Info" ? MessageInfo?.UserPrincipalName : UserPrincipalName;
         var id = ParameterSetName == "Info" ? MessageInfo?.Id : MessageId;

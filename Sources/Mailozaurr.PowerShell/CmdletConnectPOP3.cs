@@ -166,6 +166,8 @@ public sealed class CmdletConnectPOP3 : AsyncPSCmdlet {
     /// Use the returned object with <c>Disconnect-POP3</c> or <c>Get-POP3Message</c> for further operations.
     /// </remarks>
     protected override async Task ProcessRecordAsync() {
+        // The next command must not use the mailbox before this one when the connection fails.
+        DefaultSessions.Pop3Session = null;
         async Task Authenticate(Pop3Client c, CancellationToken ct) {
             if (ParameterSetName == "OAuth2" && OAuth2.IsPresent) {
                 if (Credential == null) {
@@ -229,6 +231,11 @@ public sealed class CmdletConnectPOP3 : AsyncPSCmdlet {
                 Messages = null, // Not directly available
                 Recent = 0 // Not directly available
             };
+            if (CancelToken.IsCancellationRequested) {
+                // A stopped command must not replace a newer connection.
+                client.Dispose();
+                return;
+            }
             DefaultSessions.Pop3Session = info;
             WriteObject(info);
         } else {

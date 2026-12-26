@@ -131,9 +131,9 @@ public sealed class CmdletNewGraphInboxRule : AsyncPSCmdlet {
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>
-    /// Use <c>Invoke-MgGraphRequest</c> for sending requests.
+    /// Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
     /// </summary>
-    [Parameter(Mandatory = true, ParameterSetName = "MgGraphRequest")]
+    [Parameter]
     public SwitchParameter MgGraphRequest { get; set; }
 
     /// <summary>
@@ -158,16 +158,12 @@ public sealed class CmdletNewGraphInboxRule : AsyncPSCmdlet {
     /// Executes the cmdlet logic asynchronously.
     /// </summary>
     protected override Task ProcessRecordAsync() {
-        if (ParameterSetName == "MgGraphRequest") {
+        if (GraphRequestRoute.UsesMgGraph(MgGraphRequest, Connection)) {
             ProcessMgGraph();
             return Task.CompletedTask;
         }
 
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("New-GraphInboxRule - Connection not provided and no default session available.");
-            return Task.CompletedTask;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
 
         return ProcessGraphAsync(conn.Credential);
     }
@@ -177,18 +173,7 @@ public sealed class CmdletNewGraphInboxRule : AsyncPSCmdlet {
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         int attempts = 0;
         Exception? lastException = null;
-        GraphInboxRule obj;
-        if (ParameterSetName == "Params") {
-            obj = BuildFromParams();
-        } else if (RuleBuilder != null) {
-            obj = RuleBuilder.Build();
-        } else if (RuleObject != null) {
-            obj = RuleObject;
-        } else {
-            var dict = Rule!.Cast<DictionaryEntry>().ToDictionary(d => (string)d.Key, d => d.Value!);
-            var json = JsonSerializer.Serialize(dict, MailozaurrJsonContext.Default.DictionaryStringObject);
-            obj = JsonSerializer.Deserialize<GraphInboxRule>(json)!;
-        }
+        GraphInboxRule obj = GetRule();
         if (dryRun) {
             await MicrosoftGraphUtils.NewRuleAsync(cred, UserPrincipalName!, obj, dryRun: true);
             return;
@@ -218,6 +203,14 @@ public sealed class CmdletNewGraphInboxRule : AsyncPSCmdlet {
         }
     }
 
+    private GraphInboxRule GetRule() {
+        if (ParameterSetName == "Params") return BuildFromParams();
+        if (RuleBuilder != null) return RuleBuilder.Build();
+        if (RuleObject != null) return RuleObject;
+        if (Rule == null) throw new PSArgumentException("Describe the rule with -Rule, -RuleObject, -RuleBuilder or -DisplayName.");
+        return JsonSerializer.Deserialize(HashtableJson.Convert(Rule), GraphJsonContext.Default.GraphInboxRule)!;
+    }
+
     private void ProcessMgGraph() {
         if (!ShouldProcess(UserPrincipalName!, "Creating inbox rule via Graph")) {
             return;
@@ -225,16 +218,7 @@ public sealed class CmdletNewGraphInboxRule : AsyncPSCmdlet {
         var uri = MicrosoftGraphUtils.JoinUriQuery(
             GraphEndpoint.V1,
             MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "mailFolders", "inbox", "messageRules"));
-        var rulePayload = Rule ?? throw new PSArgumentNullException(nameof(Rule), "Rule has to be provided or built.");
-        var bodyObj = RuleBuilder != null
-            ? RuleBuilder.Build()
-            : RuleObject ?? JsonSerializer.Deserialize(JsonSerializer.Serialize(rulePayload, MailozaurrJsonContext.Default.Object), GraphJsonContext.Default.GraphInboxRule);
-
-        if (bodyObj is null) {
-            throw new PSArgumentException("Graph inbox rule definition cannot be null.");
-        }
-
-        var body = JsonSerializer.Serialize(bodyObj, GraphJsonContext.Default.GraphInboxRule);
+        var body = JsonSerializer.Serialize(GetRule(), GraphJsonContext.Default.GraphInboxRule);
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "POST")

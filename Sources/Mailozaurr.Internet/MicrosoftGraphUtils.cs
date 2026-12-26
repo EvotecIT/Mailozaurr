@@ -20,7 +20,8 @@ namespace Mailozaurr {
     /// Utility helpers for working with the Microsoft Graph API.
     /// </summary>
     public static partial class MicrosoftGraphUtils {
-        private static readonly HttpClient HttpClient;
+        private static readonly HttpClientHandler HttpHandler = new();
+        private static volatile HttpClient HttpClient = CreateHttpClient(100);
         private static readonly ConcurrentDictionary<string, GraphAuthorization> TokenCache = new();
         internal static readonly GraphTokenMemoryCache MemoryTokenCache = new(TokenCache);
         internal static Func<string, string, string, string, IEnumerable<string>?, Task<GraphAuthorization>> AcquireGraphCertificateTokenAsyncFunc { get; set; } = AcquireGraphCertificateTokenAsyncDefault;
@@ -74,13 +75,18 @@ namespace Mailozaurr {
         /// </summary>
         public static int TimeoutSeconds {
             get => (int)HttpClient.Timeout.TotalSeconds;
-            set => HttpClient.Timeout = TimeSpan.FromSeconds(value);
+            set {
+                // A client that has sent a request refuses another timeout. A new one shares its connections,
+                // and requests already on their way keep theirs.
+                if (value != TimeoutSeconds) HttpClient = CreateHttpClient(value);
+            }
         }
 
+        private static HttpClient CreateHttpClient(int timeoutSeconds) =>
+            new(HttpHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(timeoutSeconds) };
+
         static MicrosoftGraphUtils() {
-            HttpClient = new HttpClient();
-            HttpClient.Timeout = TimeSpan.FromSeconds(TimeoutSeconds);
-            AppDomain.CurrentDomain.ProcessExit += (_, _) => HttpClient.Dispose();
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => HttpHandler.Dispose();
         }
 
         internal static void ResetOAuthHelperOverrides() {

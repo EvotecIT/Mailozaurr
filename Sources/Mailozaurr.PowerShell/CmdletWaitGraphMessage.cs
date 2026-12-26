@@ -67,11 +67,7 @@ public sealed class CmdletWaitGraphMessage : AsyncPSCmdlet, IDisposable {
     /// Starts listening for new Graph messages until stopped or timed out.
     /// </summary>
     protected override async Task ProcessRecordAsync() {
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null || conn.Credential == null) {
-            WriteWarning("Wait-GraphMessage - Connection not provided and no default session available.");
-            return;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection, withCredential: true);
 
         var listener = new GraphMessageListener(conn.Credential, UserPrincipalName!);
         try {
