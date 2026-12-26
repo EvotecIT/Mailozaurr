@@ -67,7 +67,7 @@ public sealed class CmdletGetGraphAutomaticReply : AsyncPSCmdlet {
                     WriteError(new ErrorRecord(ex, ex is GraphApiException ? "GraphApiError" : "GraphError", ErrorCategory.InvalidOperation, UserPrincipalName));
                     return;
                 }
-                if (RetryDelayMilliseconds > 0) await Task.Delay(RetryDelayMilliseconds, CancelToken);
+                await Task.Delay(GraphRetryHelper.GetRetryDelay(ex, RetryDelayMilliseconds), CancelToken);
             }
         }
     }

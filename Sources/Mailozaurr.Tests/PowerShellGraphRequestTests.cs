@@ -29,11 +29,16 @@ public sealed class PowerShellGraphRequestTests {
             public class RecordingHandler : HttpMessageHandler {
                 public static readonly List<string> Requests = new List<string>();
                 public static readonly List<string> Hosts = new List<string>();
-                public static int Failures;
+                public static int Failures, Throttled;
                 protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
                     string body = request.Content == null ? "" : await request.Content.ReadAsStringAsync();
                     Hosts.Add(request.RequestUri.Host);
                     if (request.Method.Method != "GET") Requests.Add((request.Method + " " + request.RequestUri + " " + body).Trim());
+                    if (Throttled-- > 0) {
+                        var throttled = new HttpResponseMessage((System.Net.HttpStatusCode)429) { Content = new StringContent("") };
+                        throttled.Headers.TryAddWithoutValidation("Retry-After", "1");
+                        return throttled;
+                    }
                     if (Failures-- > 0) return new HttpResponseMessage((System.Net.HttpStatusCode)503) { Content = new StringContent("") };
                     string answer = "{\"value\":[{\"id\":\"owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"roles\":[\"read\"]}]}";
                     return new HttpResponseMessage { Content = new StringContent(answer) };
@@ -167,6 +172,15 @@ public sealed class PowerShellGraphRequestTests {
             if ($count -ne $retries + 1) { throw "With $retries retries it was sent $count times" }
         }
         [RecordingHandler]::Failures = 0
+        foreach ($command in { Get-GraphAutomaticReply -UserPrincipalName joe@example.test @args }, { Set-GraphAutomaticReply @user -Status Disabled @args }) {
+            # The request itself waits once, and the command waits before it asks again.
+            [RecordingHandler]::Throttled = 2
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $null = & $command -Connection $connection -RetryCount 1 -ErrorAction SilentlyContinue 3>$null
+            if ([RecordingHandler]::Throttled -ge 0) { throw "$command did not ask a third time" }
+            if ($watch.ElapsedMilliseconds -lt 1900) { throw "$command waited only $($watch.ElapsedMilliseconds) ms" }
+        }
+        [RecordingHandler]::Throttled = 0
         if (Get-Requests { Set-GraphAutomaticReply @user -Status Disabled -WhatIf }) { throw 'WhatIf changed the mailbox' }
         Assert-Error 'Nothing to change' { Set-GraphAutomaticReply @user }
         Assert-Error 'An end before the start' { Set-GraphAutomaticReply @user -Start '2026-12-24' -End '2026-12-23' }

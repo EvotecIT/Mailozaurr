@@ -387,10 +387,12 @@ namespace Mailozaurr {
                 var responseContent = await response!.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
                 if (!response.IsSuccessStatusCode) {
+                    TimeSpan retryAfter = GetRetryAfterDelay(response);
                     throw new GraphApiException(
                         response.StatusCode,
                         $"InvokeGraphApiAsync - Error: {response.StatusCode} - {responseContent}",
-                        responseContent);
+                        responseContent,
+                        retryAfter > TimeSpan.Zero ? retryAfter : null);
                 }
                 // A deletion succeeds with 204 and no content.
                 bool isEmpty = response.StatusCode == HttpStatusCode.NoContent || responseContent.Length == 0 && method.Equals("DELETE", StringComparison.OrdinalIgnoreCase);
