@@ -143,7 +143,7 @@ internal static class MailboxUploadSource {
         try {
             if (holdsMime) {
                 EmailDocument document = store.ReadItem(reference, cancellationToken).Document;
-                if (store.TryReadOriginalMessage(reference, out byte[]? content, cancellationToken)) return FromBytes(folder, id, StripEnvelopeLine(content!), document);
+                if (store.TryReadOriginalMessage(reference, out byte[]? content, cancellationToken)) return FromBytes(folder, id, StripEnvelopeLine(content), document);
                 return FromDocument(folder, id, document, Hash(GetSummaryText(document.MessageId, document.Date, document.ReceivedDate, document.Subject)),
                     // A MIME message is always mail, also when it carries a calendar. Only a Zimbra export has other items next to its messages.
                     isMime: store.Format != EmailStoreFormat.ZimbraTgz);

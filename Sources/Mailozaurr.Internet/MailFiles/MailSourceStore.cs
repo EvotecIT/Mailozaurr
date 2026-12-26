@@ -61,7 +61,6 @@ internal sealed class MailSourceQuery {
         Before = Before,
         MaxItemsScanned = MaxItemsScanned,
         MaxResults = First,
-        Resumable = false, // a checkpoint would read the complete archive once more
         ContinueOnError = false // the result has no place for skipped items
     };
 }
@@ -87,7 +86,7 @@ internal static class MailSourceReader {
     internal static MailSourceReadResult Read(MailSourceFile source, EmailDataArtifact data,
         MailSourceQuery query, CancellationToken cancellationToken) {
         source.Validate();
-        if (query.Since > query.Before) throw new ArgumentException("Since must not be later than Before.", nameof(query));
+        query.ToStoreQuery(folderId: null).Validate();
         var messages = new List<MailSourceMessage>();
         if (data.Store != null) {
             EmailStore store = data.Store;

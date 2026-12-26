@@ -144,12 +144,10 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
             MaxItemsScanned = MaxItemsScanned,
             MaxResults = MaxResults
         };
-        if (ParameterSetName != ContentParameterSet) {
-            // Only a report carries a checkpoint, and creating one reads the complete store.
-            query.Resumable = false;
-            return query;
-        }
-        foreach (string term in Term!) query.Terms.Add(term);
+        if (ParameterSetName != ContentParameterSet) return query;
+        query.Terms(Term!);
+        // Only a report carries a checkpoint, and creating one reads the complete store.
+        query.Resumable = !ResultsOnly.IsPresent;
         query.TextFields = Fields;
         query.MatchMode = MatchMode;
         query.SnippetCharacters = SnippetCharacters;

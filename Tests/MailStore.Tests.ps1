@@ -198,9 +198,9 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $maildirPath = Join-Path $TestDrive 'maildir-export'
         $emlxPath = Join-Path $TestDrive 'emlx-export'
 
-        # Writing a signed message again would break its signature.
+        # The attached message has a Bcc field. Leaving it out breaks the signature around it.
         $signedPath = Join-Path $TestDrive 'signed.mbox'
-        [IO.File]::WriteAllText($signedPath, "From a@example.test Thu Jan  2 08:00:00 2020`nFrom: a@example.test`nSubject: Signed`nMIME-Version: 1.0`nContent-Type: multipart/signed; protocol=`"application/pkcs7-signature`"; micalg=sha-256; boundary=x`n`n--x`n`nBody`n--x`nContent-Type: application/pkcs7-signature; name=smime.p7s`nContent-Transfer-Encoding: base64`n`nAAAA`n--x--`n`n")
+        [IO.File]::WriteAllText($signedPath, "From a@example.test Thu Jan  2 08:00:00 2020`nFrom: a@example.test`nSubject: Signed`nMIME-Version: 1.0`nContent-Type: multipart/signed; protocol=`"application/pkcs7-signature`"; micalg=sha-256; boundary=x`n`n--x`nContent-Type: message/rfc822`n`nFrom: b@example.test`nBcc: c@example.test`nSubject: Attached`n`nBody`n--x`nContent-Type: application/pkcs7-signature; name=smime.p7s`nContent-Transfer-Encoding: base64`n`nAAAA`n--x--`n`n")
         $signed = Import-MailData $signedPath -ErrorAction Stop
         try {
             { Export-MailStore -InputObject $signed -OutputPath $mboxPath -Format Mbox -ErrorAction Stop } | Should -Throw '*EMAIL_STORE_MBOX_STRICT_REJECTED*'

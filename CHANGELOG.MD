@@ -43,7 +43,7 @@
 - Use `$mail.OfficeDocument.Reply($from, $text)`, `ReplyAll` or `Forward` instead of `[OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $from, $text)`.
 - `Export-MailStore` returns the same report for every format, with the target in `DestinationPath`. It was `DestinationDirectory`, and Mbox had a report of its own. The report of `ConvertTo-MailPst` has `HasLoss` instead of `Disposition`, and diagnostics have `LossKind` instead of `DataLossRisk`.
 - Reader options have shorter names, such as `MaxItems`, `MaxFolders` and `MaxAttachments`. The [OfficeIMO upgrade guide](https://github.com/EvotecIT/OfficeIMO/blob/master/MIGRATION.md) lists all of them.
-- In .NET, `MailFileMimeAdapter.ConvertToMimeMessage` throws an `InvalidDataException` with the reason when a message can't be written at all, for example because the content of an attachment is missing. It returned a result with errors before. A refused loss is still in the result.
+- `Export-MailStore` keeps the signature of signed messages from mbox, Maildir, EMLX, DBX and Zimbra sources, for every format except MSG, OFT and TNEF. It broke the signature before, or refused the message without `-AllowLoss`.
 - In .NET, the split settings of a mailbox export to PST no longer have `PerItemOverheadBytes`.
 
 #### 3.1.0 - 2026.11.15

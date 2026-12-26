@@ -7,7 +7,6 @@ namespace Mailozaurr;
 /// <summary>Bridges OfficeIMO email artifacts to Mailozaurr's MimeKit transport and security owner.</summary>
 public static class MailFileMimeAdapter {
     /// <summary>Projects an OfficeIMO document to MimeKit while retaining structured write diagnostics.</summary>
-    /// <exception cref="InvalidDataException">The document can't be written at all, for example because the content of an attachment is missing.</exception>
     public static MailFileMimeMessageConversionResult ConvertToMimeMessage(EmailDocument document,
         EmailSaveOptions? options = null) {
         if (document == null) throw new ArgumentNullException(nameof(document));
@@ -24,7 +23,6 @@ public static class MailFileMimeAdapter {
     }
 
     /// <summary>Asynchronously projects an OfficeIMO document to MimeKit while retaining write diagnostics.</summary>
-    /// <exception cref="InvalidDataException">The document can't be written at all, for example because the content of an attachment is missing.</exception>
     public static async Task<MailFileMimeMessageConversionResult> ConvertToMimeMessageAsync(
         EmailDocument document, EmailSaveOptions? options = null,
         CancellationToken cancellationToken = default) {

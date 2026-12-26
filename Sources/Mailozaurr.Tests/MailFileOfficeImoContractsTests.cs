@@ -437,11 +437,23 @@ public sealed class MailFileOfficeImoContractsTests {
             Content = null
         });
 
+        MailFileMimeMessageConversionResult syncConversion =
+            MailFileMimeAdapter.ConvertToMimeMessage(document);
+        MailFileMimeMessageConversionResult asyncConversion =
+            await MailFileMimeAdapter.ConvertToMimeMessageAsync(document);
         InvalidDataException syncError = Assert.Throws<InvalidDataException>(
             () => MailFileMimeAdapter.ToMimeMessage(document));
         InvalidDataException asyncError = await Assert.ThrowsAsync<InvalidDataException>(
             () => MailFileMimeAdapter.ToMimeMessageAsync(document));
 
+        Assert.True(syncConversion.HasErrors);
+        Assert.Null(syncConversion.Message);
+        Assert.Contains(syncConversion.Diagnostics,
+            item => item.Code == "EMAIL_ATTACHMENT_CONTENT_UNAVAILABLE");
+        Assert.True(asyncConversion.HasErrors);
+        Assert.Null(asyncConversion.Message);
+        Assert.Contains(asyncConversion.Diagnostics,
+            item => item.Code == "EMAIL_ATTACHMENT_CONTENT_UNAVAILABLE");
         Assert.Contains("EMAIL_ATTACHMENT_CONTENT_UNAVAILABLE", syncError.Message, StringComparison.Ordinal);
         Assert.Contains("EMAIL_ATTACHMENT_CONTENT_UNAVAILABLE", asyncError.Message, StringComparison.Ordinal);
     }

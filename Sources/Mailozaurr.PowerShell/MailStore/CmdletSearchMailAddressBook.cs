@@ -89,7 +89,7 @@ public sealed class CmdletSearchMailAddressBook : MailStoreCmdletBase {
                 SnippetCharacters = SnippetCharacters,
                 ContinueFrom = ResumeFrom
             };
-            foreach (var term in Term!) query.Terms.Add(term);
+            query.Terms(Term!);
             var report = GetAddressBook(InputObject).Search(query, cancellationToken: CancelToken);
             if (ResultsOnly.IsPresent) {
                 foreach (var result in report.Results) WriteObject(result);

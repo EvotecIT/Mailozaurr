@@ -102,7 +102,7 @@ public sealed class CmdletMergeMailStore : MailStoreCmdletBase {
             EmailStoreMergeSource[] mergeSources = sources
                 .Select((path, index) => new EmailStoreMergeSource(
                     path,
-                    loadOptions: GetReaderOptions(index)))
+                    readerOptions: GetReaderOptions(index)))
                 .ToArray();
             EmailStorePstMergeReport report = EmailStore.MergeToPst(
                 mergeSources,
