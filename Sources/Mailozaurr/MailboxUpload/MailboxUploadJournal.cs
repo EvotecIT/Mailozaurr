@@ -25,10 +25,11 @@ internal sealed class MailboxUploadJournal : IDisposable {
         if (readOnly && !File.Exists(path)) return new MailboxUploadJournal(null);
         FileStream stream;
         try {
-            // Nobody else may write, so two runs can't upload the same messages at the same time.
+            // Nobody else may write, so two runs can't upload the same messages at the same time. Only Windows can still let others read.
+            FileShare share = Path.DirectorySeparatorChar == '\\' ? FileShare.Read : FileShare.None;
             stream = readOnly
                 ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
-                : new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+                : new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, share);
         } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
             throw new IOException($"The upload journal '{path}' can't be opened. Another upload may be using it, or the folder can't be written. {exception.Message}", exception);
         }
@@ -92,7 +93,7 @@ internal sealed class MailboxUploadJournal : IDisposable {
         }
         // The server didn't say which copy this is, so an equal message that is still open could be mistaken for it.
         foreach (MailboxUploadAttempt other in _open.Values) {
-            if (other.ContentHash == finished?.ContentHash) other.HasUnidentifiedCopy = true;
+            if (other.ContentHash == finished?.ContentHash && other.Folder == finished.Folder) other.HasUnidentifiedCopy = true;
         }
     }
 

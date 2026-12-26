@@ -493,8 +493,8 @@ public sealed class PowerShellSmtpDeliveryTests {
                 if ($full.ItemsFailed -ne 1 -or $problem.Count -ne 1 -or $problem[0].FullyQualifiedErrorId -notlike 'MailboxUploadStopped*' -or -not $warning) { throw "Unexpected result: $($full | Out-String) $problem" }
 
                 # Tab completion escapes the brackets of a folder name.
-                foreach ($name in 'cur', 'new', 'tmp') { $null = [IO.Directory]::CreateDirectory("$folder\Mail[1]\$name") }
-                [IO.File]::WriteAllText("$folder\Mail[1]\cur\1.host", "Subject: Maildir`n`nx`n")
+                foreach ($name in 'cur', 'new', 'tmp') { $null = [IO.Directory]::CreateDirectory("$folder/Mail[1]/$name") }
+                [IO.File]::WriteAllText("$folder/Mail[1]/cur/1.host", "Subject: Maildir`n`nx`n")
                 $escaped = Copy-MailToMailbox -Path "$folder\Mail``[1``]" -Client $imap -WhatIf
                 if ($escaped.ItemsPlanned -ne 1) { throw "Unexpected plan: $($escaped | Out-String)" }
                 # Two servers on one host are two mailboxes.

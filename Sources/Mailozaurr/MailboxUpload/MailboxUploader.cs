@@ -10,6 +10,7 @@ namespace Mailozaurr.MailboxUpload;
 /// Every upload is recorded in a journal, so an interrupted upload can be repeated. A message whose upload got no answer is looked up
 /// on the server before it is uploaded again. It counts as uploaded only when a new message in the target folder has the same bytes.
 /// When it can't be told whether the message arrived, it is reported as uncertain, left alone and looked up again by the next run.
+/// The sources must not change between the runs. The place of a message in an mbox file is part of its journal entry.
 /// </remarks>
 public sealed class MailboxUploader {
     private const int MaxAttempts = 6;

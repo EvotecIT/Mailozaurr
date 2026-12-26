@@ -207,6 +207,25 @@ public sealed class MailboxUploadTests : IDisposable {
     }
 
     [Fact]
+    public async Task EqualMessageInAnotherFolderDoesNotMakeAnUploadUncertain() {
+        const string content = "Subject: Twin\n\nx\n";
+        string[] files = { Write("One.mbox", $"From a Thu Jan  2 08:00:00 2020\n{content}\n"), Write("Two.mbox", $"From a Thu Jan  2 08:00:00 2020\n{content}\n") };
+        await using var server = new LoopbackImapMailbox(capabilities: "NAMESPACE");
+        server.OnAppend = (number, _) => number == 1 ? LoopbackImapMailbox.DropAfterStoring : null;
+        // The first search is refused, so the message is still open when the equal one is uploaded.
+        bool refuse = true;
+        server.OnCommand = command => refuse && command.StartsWith("UID FETCH") ? "NO not now" : null;
+        var target = new ImapMailboxUploadTarget(await server.ConnectAsync(), "joe", _ => server.ConnectAsync());
+        var first = await new MailboxUploader(target, NewOptions(files)) { RetryDelayMilliseconds = 0 }.UploadAsync();
+        refuse = false;
+
+        var second = await UploadAsync(server, null, files);
+
+        Assert.Equal((1, 1), (first.ItemsUploaded, first.ItemsUncertain));
+        Assert.Equal((2, 0), (second.ItemsSkipped, second.ItemsUncertain));
+    }
+
+    [Fact]
     public async Task InterruptedUploadsStoreEveryMessageOnceOrReportIt() {
         for (int seed = 0; seed < 40; seed++) {
             var random = new Random(seed);
