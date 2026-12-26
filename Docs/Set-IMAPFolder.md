@@ -6,7 +6,7 @@ schema: 2.0.0
 ---
 # Set-IMAPFolder
 ## SYNOPSIS
-Sets the working IMAP folder for subsequent operations.
+Opens an IMAP folder. The message commands use it until another one is opened with Set-IMAPFolder or Get-IMAPFolder.
 
 ## SYNTAX
 ### __AllParameterSets

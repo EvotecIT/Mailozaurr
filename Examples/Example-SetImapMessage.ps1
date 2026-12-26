@@ -12,7 +12,7 @@ Get-IMAPMessage -Client $client -UidStart 10 | ForEach-Object { $_.Raw.Message }
 # 3. Mark message with UID 10 as read
 Set-IMAPMessage -Client $client -Uid 10 -Read
 
-# 4. Mark message UID 5 from 'Archive' as unread
+# 4. Mark message UID 5 from 'Archive' as unread. The commands below still use the inbox
 Set-IMAPMessage -Client $client -Uid 5 -Unread -Folder 'Archive'
 
 # 5. Find messages from a sender with a matching subject

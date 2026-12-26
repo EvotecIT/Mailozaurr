@@ -8,7 +8,7 @@ schema: 2.0.0
 ## SYNOPSIS
 Moves an IMAP message to another folder.
 
-The Move-IMAPMessage cmdlet moves a message identified by its UID from the current folder to the specified destination folder.
+The Move-IMAPMessage cmdlet moves a message identified by its UID from the source folder to the destination folder.
 
 ## SYNTAX
 ### __AllParameterSets
@@ -25,7 +25,7 @@ The Move-IMAPMessage cmdlet moves a message identified by its UID from the curre
 
 ### EXAMPLE 1
 ```powershell
-Move-IMAPMessage -Uid 1 -DestinationFolder 'Value'
+Move-IMAPMessage -Client $client -Uid 10 -SourceFolder "INBOX" -DestinationFolder "Archive"
 ```
 
 
@@ -64,7 +64,7 @@ Accept wildcard characters: False
 ```
 
 ### -SourceFolder
-Source folder of the message. Without it, the folder opened last or the inbox is used. An empty name is refused.
+Source folder of the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.
 
 ```yaml
 Type: String

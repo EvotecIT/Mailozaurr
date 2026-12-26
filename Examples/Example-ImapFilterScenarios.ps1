@@ -24,7 +24,7 @@ Get-IMAPMessage -Client $client -Subject 'Report' -Before (Get-Date).AddDays(-30
 # 7. Messages with the UIDs 1 to 20. A single -UidStart returns one message
 Get-IMAPMessage -Client $client -UidStart 1 -UidEnd 20
 
-# 8. The five oldest messages. Positions start at 0
+# 8. The first five messages in the folder. Positions start at 0
 Get-IMAPMessage -Client $client -SequenceStart 0 -SequenceEnd 4
 
 # 9. Messages from the last 24 hours that include attachments

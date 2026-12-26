@@ -9,6 +9,7 @@ namespace Mailozaurr.PowerShell;
 /// <summary>
 /// <para type="synopsis">Marks a Microsoft Graph message as read or unread.</para>
 /// <para type="description">The <c>Set-GraphMessage</c> cmdlet changes the read state of one message. Give <c>-Read</c> to mark it as read or <c>-Read:$false</c> to mark it as unread.</para>
+/// </summary>
 /// <example>
 ///   <summary>Mark a message as read</summary>
 ///   <code>Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read</code>
@@ -17,7 +18,6 @@ namespace Mailozaurr.PowerShell;
 ///   <summary>Mark a message as unread</summary>
 ///   <code>Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read:$false</code>
 /// </example>
-/// </summary>
 [Cmdlet(VerbsCommon.Set, "GraphMessage", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 public class CmdletSetGraphMessage : AsyncPSCmdlet {
     /// <summary>

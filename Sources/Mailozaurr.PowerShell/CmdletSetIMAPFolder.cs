@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace Mailozaurr.PowerShell;
 
 /// <summary>
-/// Sets the working IMAP folder for subsequent operations.
+/// Opens an IMAP folder. The message commands use it until another one is opened with Set-IMAPFolder or Get-IMAPFolder.
 /// </summary>
 [Cmdlet(VerbsCommon.Set, "IMAPFolder", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Low)]
 public sealed class CmdletSetIMAPFolder : AsyncPSCmdlet {

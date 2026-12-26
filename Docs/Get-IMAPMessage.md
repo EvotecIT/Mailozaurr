@@ -8,7 +8,7 @@ schema: 2.0.0
 ## SYNOPSIS
 Retrieves messages from an IMAP folder using optional filters.
 
-The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associated with the provided ImapConnectionInfo object. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.
+The Get-IMAPMessage cmdlet fetches messages from the folder opened with Get-IMAPFolder or Set-IMAPFolder, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.
 
 ## SYNTAX
 ### Sequence (Default)
@@ -30,7 +30,25 @@ The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associa
 
 ### EXAMPLE 1
 ```powershell
-Get-IMAPMessage -All
+Get-IMAPMessage -Client $client -All
+```
+
+
+### EXAMPLE 2
+```powershell
+Get-IMAPMessage -Client $client -Subject 'Report'
+```
+
+
+### EXAMPLE 3
+```powershell
+Get-IMAPMessage -Client $client -UidStart 100 -UidEnd 120
+```
+
+
+### EXAMPLE 4
+```powershell
+Get-IMAPMessage -Client $client -SequenceStart 0 -SequenceEnd 4
 ```
 
 
@@ -85,7 +103,7 @@ Accept wildcard characters: False
 ```
 
 ### -Delete
-If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.
+If set, deletes the retrieved messages. Use -WhatIf to see the folder first. The command stops before deleting anything when a filter has no value or would be ignored.
 
 ```yaml
 Type: SwitchParameter
@@ -197,7 +215,7 @@ Accept wildcard characters: False
 ```
 
 ### -SequenceStart
-Position of the first message in the folder. The oldest message is 0. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.
+Position of the first message to return. The first message in the folder is 0, which is not always the oldest one. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.
 
 ```yaml
 Type: Int32

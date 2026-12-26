@@ -3,7 +3,7 @@ Import-Module $PSScriptRoot\..\Mailozaurr.psd1 -Force
 $cred = ConvertTo-GraphCredential -ClientId 'clientId' -ClientSecret 'secret' -DirectoryId 'tenantId'
 Connect-EmailGraph -Credential $cred | Out-Null
 
-$msg = Get-EmailGraphMessage -UserPrincipalName 'user@example.com' -First 1
+$msg = Get-EmailGraphMessage -UserPrincipalName 'user@example.com' -Limit 1
 $mime = $msg | Get-EmailGraphMessageMime
 Write-Host "Message $($msg.Id) encryption: $($mime.Encryption)"
 $decrypted = $mime

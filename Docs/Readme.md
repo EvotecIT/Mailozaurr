@@ -210,14 +210,14 @@ Retrieves detailed mailbox statistics via Microsoft Graph, including
 message and folder counts as well as attachment sizes.
 
 ### [Get-IMAPFolder](Get-IMAPFolder.md)
-Retrieves the IMAP inbox folder and updates message counts for an active IMAP connection.
+Opens an IMAP folder and updates the message counts of the connection.
 
-The Get-IMAPFolder cmdlet opens the inbox folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.
+The Get-IMAPFolder cmdlet opens a folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.
 
 ### [Get-IMAPMessage](Get-IMAPMessage.md)
 Retrieves messages from an IMAP folder using optional filters.
 
-The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associated with the provided ImapConnectionInfo object. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.
+The Get-IMAPMessage cmdlet fetches messages from the folder opened with Get-IMAPFolder or Set-IMAPFolder, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.
 
 ### [Get-JMAPEmail](Get-JMAPEmail.md)
 Gets a bounded set of JMAP email objects by id.
@@ -326,7 +326,7 @@ Moves an IMAP folder to a new location.
 ### [Move-IMAPMessage](Move-IMAPMessage.md)
 Moves an IMAP message to another folder.
 
-The Move-IMAPMessage cmdlet moves a message identified by its UID from the current folder to the specified destination folder.
+The Move-IMAPMessage cmdlet moves a message identified by its UID from the source folder to the destination folder.
 
 ### [New-EmailAttachment](New-EmailAttachment.md)
 Creates an attachment descriptor for Mailozaurr send cmdlets.
@@ -509,7 +509,7 @@ Marks a Microsoft Graph message as read or unread.
 The Set-GraphMessage cmdlet changes the read state of one message. Give -Read to mark it as read or -Read:$false to mark it as unread.
 
 ### [Set-IMAPFolder](Set-IMAPFolder.md)
-Sets the working IMAP folder for subsequent operations.
+Opens an IMAP folder. The message commands use it until another one is opened with Set-IMAPFolder or Get-IMAPFolder.
 
 ### [Set-IMAPMessage](Set-IMAPMessage.md)
 Updates flags on an IMAP message.

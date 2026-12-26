@@ -15468,8 +15468,8 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:verb>Get</command:verb>
       <command:noun>IMAPFolder</command:noun>
       <maml:description>
-        <maml:para>Retrieves the IMAP inbox folder and updates message counts for an active IMAP connection.</maml:para>
-        <maml:para>The Get-IMAPFolder cmdlet opens the inbox folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.</maml:para>
+        <maml:para>Opens an IMAP folder and updates the message counts of the connection.</maml:para>
+        <maml:para>The Get-IMAPFolder cmdlet opens a folder for the provided ImapConnectionInfo object (from Connect-IMAP), updates message and recent counts, and returns the updated connection info. Use this to refresh folder state or after connecting to an IMAP server.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -15511,7 +15511,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Path</maml:name>
           <maml:description>
-            <maml:para>Folder path to open. Defaults to the inbox when not provided.</maml:para>
+            <maml:para>Folder path to open. The message commands use this folder until another one is opened. Without it, the folder opened before is refreshed, or the inbox when none was opened.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -15582,7 +15582,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Path</maml:name>
         <maml:description>
-          <maml:para>Folder path to open. Defaults to the inbox when not provided.</maml:para>
+          <maml:para>Folder path to open. The message commands use this folder until another one is opened. Without it, the folder opened before is refreshed, or the inbox when none was opened.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -15622,15 +15622,8 @@ message and folder counts as well as attachment sizes.</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>EXAMPLE 1</maml:title>
-        <dev:code>Get-IMAPFolder -Path 'C:\Path'</dev:code>
-        <dev:remarks>
-          <maml:para></maml:para>
-        </dev:remarks>
-      </command:example>
-      <command:example>
-        <maml:title>EXAMPLE 2</maml:title>
-        <dev:code>Get-IMAPFolder -Client 'Value'</dev:code>
+        <maml:title>Open a folder for the commands that follow</maml:title>
+        <dev:code>Get-IMAPFolder -Client $client -Path 'Archive'</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -15654,7 +15647,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:noun>IMAPMessage</command:noun>
       <maml:description>
         <maml:para>Retrieves messages from an IMAP folder using optional filters.</maml:para>
-        <maml:para>The Get-IMAPMessage cmdlet fetches messages from the current IMAP folder associated with the provided ImapConnectionInfo object. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.</maml:para>
+        <maml:para>The Get-IMAPMessage cmdlet fetches messages from the folder opened with Get-IMAPFolder or Set-IMAPFolder, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -15703,7 +15696,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. Use -WhatIf to see the folder first. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -15797,7 +15790,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>SequenceStart</maml:name>
           <maml:description>
-            <maml:para>Position of the first message in the folder. The oldest message is 0. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</maml:para>
+            <maml:para>Position of the first message to return. The first message in the folder is 0, which is not always the oldest one. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -15906,7 +15899,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Delete</maml:name>
           <maml:description>
-            <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
+            <maml:para>If set, deletes the retrieved messages. Use -WhatIf to see the folder first. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -16109,7 +16102,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Delete</maml:name>
         <maml:description>
-          <maml:para>If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
+          <maml:para>If set, deletes the retrieved messages. Use -WhatIf to see the folder first. The command stops before deleting anything when a filter has no value or would be ignored.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -16203,7 +16196,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>SequenceStart</maml:name>
         <maml:description>
-          <maml:para>Position of the first message in the folder. The oldest message is 0. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</maml:para>
+          <maml:para>Position of the first message to return. The first message in the folder is 0, which is not always the oldest one. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -16297,8 +16290,29 @@ message and folder counts as well as attachment sizes.</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>EXAMPLE 1</maml:title>
-        <dev:code>Get-IMAPMessage -All</dev:code>
+        <maml:title>Get all messages from the current folder</maml:title>
+        <dev:code>Get-IMAPMessage -Client $client -All</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Get messages with a subject filter</maml:title>
+        <dev:code>Get-IMAPMessage -Client $client -Subject 'Report'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Get the messages with the UIDs 100 to 120</maml:title>
+        <dev:code>Get-IMAPMessage -Client $client -UidStart 100 -UidEnd 120</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Get the first five messages in the folder</maml:title>
+        <dev:code>Get-IMAPMessage -Client $client -SequenceStart 0 -SequenceEnd 4</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -19396,8 +19410,22 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>EXAMPLE 1</maml:title>
-        <dev:code>Get-POP3Message -All</dev:code>
+        <maml:title>Get messages from a POP3 mailbox with a subject filter</maml:title>
+        <dev:code>Get-POP3Message -Client $client -Subject 'Report'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Get all messages from a POP3 mailbox and delete them</maml:title>
+        <dev:code>Get-POP3Message -Client $client -All -Delete</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Get the first five messages from a POP3 mailbox</maml:title>
+        <dev:code>Get-POP3Message -Client $client -Index 0 -Count 5</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -21484,7 +21512,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:noun>IMAPMessage</command:noun>
       <maml:description>
         <maml:para>Moves an IMAP message to another folder.</maml:para>
-        <maml:para>The Move-IMAPMessage cmdlet moves a message identified by its UID from the current folder to the specified destination folder.</maml:para>
+        <maml:para>The Move-IMAPMessage cmdlet moves a message identified by its UID from the source folder to the destination folder.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -21521,7 +21549,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>SourceFolder</maml:name>
           <maml:description>
-            <maml:para>Source folder of the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
+            <maml:para>Source folder of the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -21594,7 +21622,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>SourceFolder</maml:name>
         <maml:description>
-          <maml:para>Source folder of the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
+          <maml:para>Source folder of the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -21634,8 +21662,8 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>EXAMPLE 1</maml:title>
-        <dev:code>Move-IMAPMessage -Uid 1 -DestinationFolder 'Value'</dev:code>
+        <maml:title>Move a message to Archive</maml:title>
+        <dev:code>Move-IMAPMessage -Client $client -Uid 10 -SourceFolder "INBOX" -DestinationFolder "Archive"</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -28220,7 +28248,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Folder</maml:name>
           <maml:description>
-            <maml:para>Folder containing the messages. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
+            <maml:para>Folder containing the messages. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -28281,7 +28309,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Folder</maml:name>
         <maml:description>
-          <maml:para>Folder containing the messages. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
+          <maml:para>Folder containing the messages. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -28321,8 +28349,15 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>EXAMPLE 1</maml:title>
-        <dev:code>Remove-IMAPMessage -Uid @(1)</dev:code>
+        <maml:title>Show which folder and message a deletion affects</maml:title>
+        <dev:code>Remove-IMAPMessage -Client $client -Uid 10 -WhatIf</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Delete two messages from a named folder</maml:title>
+        <dev:code>Remove-IMAPMessage -Client $client -Uid 10, 12 -Folder 'Archive'</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -30055,7 +30090,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Folder</maml:name>
           <maml:description>
-            <maml:para>Optional folder name from which to fetch the message. Defaults to Inbox.</maml:para>
+            <maml:para>Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -30106,7 +30141,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Folder</maml:name>
         <maml:description>
-          <maml:para>Optional folder name from which to fetch the message. Defaults to Inbox.</maml:para>
+          <maml:para>Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -30226,7 +30261,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Folder</maml:name>
           <maml:description>
-            <maml:para>Optional folder from which to retrieve the message. Defaults to Inbox.</maml:para>
+            <maml:para>Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -30341,7 +30376,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Folder</maml:name>
         <maml:description>
-          <maml:para>Optional folder from which to retrieve the message. Defaults to Inbox.</maml:para>
+          <maml:para>Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -43155,15 +43190,15 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>EXAMPLE 1</maml:title>
-        <dev:code>Set-GraphMessage -UserPrincipalName 'Name' -MessageId 'Value'</dev:code>
+        <maml:title>Mark a message as read</maml:title>
+        <dev:code>Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
       </command:example>
       <command:example>
-        <maml:title>EXAMPLE 2</maml:title>
-        <dev:code>Set-GraphMessage -UserPrincipalName 'Name' -MessageId 'Value' -MgGraphRequest</dev:code>
+        <maml:title>Mark a message as unread</maml:title>
+        <dev:code>Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read:$false</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -43177,7 +43212,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:verb>Set</command:verb>
       <command:noun>IMAPFolder</command:noun>
       <maml:description>
-        <maml:para>Sets the working IMAP folder for subsequent operations.</maml:para>
+        <maml:para>Opens an IMAP folder. The message commands use it until another one is opened with Set-IMAPFolder or Get-IMAPFolder.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -43351,7 +43386,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Folder</maml:name>
           <maml:description>
-            <maml:para>Folder containing the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
+            <maml:para>Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -43436,7 +43471,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Folder</maml:name>
         <maml:description>
-          <maml:para>Folder containing the message. Without it, the folder opened last or the inbox is used. An empty name is refused.</maml:para>
+          <maml:para>Folder containing the message. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -43500,8 +43535,15 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>EXAMPLE 1</maml:title>
-        <dev:code>Set-IMAPMessage -Uid 1</dev:code>
+        <maml:title>Mark a message as read</maml:title>
+        <dev:code>Set-IMAPMessage -Client $client -Uid 10 -Read</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Mark a message in a named folder as unread</maml:title>
+        <dev:code>Set-IMAPMessage -Client $client -Uid 10 -Unread -Folder 'Archive'</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>

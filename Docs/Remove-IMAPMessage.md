@@ -21,7 +21,13 @@ Removes messages from an IMAP folder by UID.
 
 ### EXAMPLE 1
 ```powershell
-Remove-IMAPMessage -Uid @(1)
+Remove-IMAPMessage -Client $client -Uid 10 -WhatIf
+```
+
+
+### EXAMPLE 2
+```powershell
+Remove-IMAPMessage -Client $client -Uid 10, 12 -Folder 'Archive'
 ```
 
 
@@ -44,7 +50,7 @@ Accept wildcard characters: False
 ```
 
 ### -Folder
-Folder containing the messages. Without it, the folder opened last or the inbox is used. An empty name is refused.
+Folder containing the messages. Without it, the folder opened with Get-IMAPFolder or Set-IMAPFolder is used, or the inbox when none was opened. A folder given to another command doesn't change that. An empty name is refused.
 
 ```yaml
 Type: String

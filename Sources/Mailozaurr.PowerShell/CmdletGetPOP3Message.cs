@@ -7,24 +7,24 @@ namespace Mailozaurr.PowerShell;
 /// <summary>
 /// <para type="synopsis">Retrieves messages from a POP3 mailbox with optional filters.</para>
 /// <para type="description">The <c>Get-POP3Message</c> cmdlet fetches messages from a POP3 mailbox using the provided <see cref="PopConnectionInfo"/> object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. Messages can be removed after retrieval using <c>-Delete</c>.</para>
-/// <example>
-///   <summary>Get messages from a POP3 mailbox with a subject filter</summary>
-///   <code>$client = Connect-POP3 ...; Get-POP3Message -Client $client -Subject 'Report'</code>
-/// </example>
-/// <example>
-///   <summary>Get all messages from a POP3 mailbox and delete them</summary>
-///   <code>$client = Connect-POP3 ...; Get-POP3Message -Client $client -All -Delete</code>
-/// </example>
-/// <example>
-///   <summary>Get the first five messages from a POP3 mailbox</summary>
-///   <code>$client = Connect-POP3 ...; Get-POP3Message -Client $client -Index 0 -Count 5</code>
-/// </example>
 /// <remarks>
 /// Use this cmdlet to enumerate or download messages from a POP3 mailbox for backup, migration, or processing.
 /// </remarks>
 /// <seealso cref="CmdletConnectPOP3"/>
 /// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
 /// </summary>
+/// <example>
+///   <summary>Get messages from a POP3 mailbox with a subject filter</summary>
+///   <code>Get-POP3Message -Client $client -Subject 'Report'</code>
+/// </example>
+/// <example>
+///   <summary>Get all messages from a POP3 mailbox and delete them</summary>
+///   <code>Get-POP3Message -Client $client -All -Delete</code>
+/// </example>
+/// <example>
+///   <summary>Get the first five messages from a POP3 mailbox</summary>
+///   <code>Get-POP3Message -Client $client -Index 0 -Count 5</code>
+/// </example>
 [Cmdlet(VerbsCommon.Get, "POP3Message", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.High)]
 [OutputType(typeof(Pop3MessageInfo))]
 public sealed class CmdletGetPOP3Message : AsyncPSCmdlet {

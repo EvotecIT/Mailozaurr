@@ -10,29 +10,29 @@ namespace Mailozaurr.PowerShell;
 
 /// <summary>
 /// <para type="synopsis">Retrieves messages from an IMAP folder using optional filters.</para>
-/// <para type="description">The <c>Get-IMAPMessage</c> cmdlet fetches messages from the current IMAP folder associated with the provided <see cref="ImapConnectionInfo"/> object. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.</para>
-/// <example>
-///   <summary>Get all messages from the current folder</summary>
-///   <code>$client = Connect-IMAP ...; Get-IMAPMessage -Client $client -All</code>
-/// </example>
-/// <example>
-///   <summary>Get messages with a subject filter</summary>
-///   <code>$client = Connect-IMAP ...; Get-IMAPMessage -Client $client -Subject 'Report'</code>
-/// </example>
-/// <example>
-///   <summary>Get the messages with the UIDs 100 to 120</summary>
-///   <code>$client = Connect-IMAP ...; Get-IMAPMessage -Client $client -UidStart 100 -UidEnd 120</code>
-/// </example>
-/// <example>
-///   <summary>Get the five oldest messages</summary>
-///   <code>$client = Connect-IMAP ...; Get-IMAPMessage -Client $client -SequenceStart 0 -SequenceEnd 4</code>
-/// </example>
+/// <para type="description">The <c>Get-IMAPMessage</c> cmdlet fetches messages from the folder opened with <c>Get-IMAPFolder</c> or <c>Set-IMAPFolder</c>, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.</para>
 /// <remarks>
 /// Use this cmdlet to retrieve and optionally delete messages from an IMAP server.
 /// </remarks>
 /// <seealso cref="CmdletConnectIMAP"/>
 /// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
 /// </summary>
+/// <example>
+///   <summary>Get all messages from the current folder</summary>
+///   <code>Get-IMAPMessage -Client $client -All</code>
+/// </example>
+/// <example>
+///   <summary>Get messages with a subject filter</summary>
+///   <code>Get-IMAPMessage -Client $client -Subject 'Report'</code>
+/// </example>
+/// <example>
+///   <summary>Get the messages with the UIDs 100 to 120</summary>
+///   <code>Get-IMAPMessage -Client $client -UidStart 100 -UidEnd 120</code>
+/// </example>
+/// <example>
+///   <summary>Get the first five messages in the folder</summary>
+///   <code>Get-IMAPMessage -Client $client -SequenceStart 0 -SequenceEnd 4</code>
+/// </example>
 [Cmdlet(
     VerbsCommon.Get,
     "IMAPMessage",
@@ -57,7 +57,7 @@ public sealed class CmdletGetIMAPMessage : AsyncPSCmdlet {
     public FolderAccess FolderAccess { get; set; } = FolderAccess.ReadOnly;
 
     /// <summary>
-    /// <para type="description">Position of the first message in the folder. The oldest message is 0. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</para>
+    /// <para type="description">Position of the first message to return. The first message in the folder is 0, which is not always the oldest one. Without -SequenceEnd only this message is selected. Positions move up when earlier messages are deleted, so prefer -UidStart when you work in several steps.</para>
     /// </summary>
     [Parameter(Position = 2, ParameterSetName = SequenceParameterSet)]
     [NotEmpty]
@@ -131,7 +131,7 @@ public sealed class CmdletGetIMAPMessage : AsyncPSCmdlet {
     public SwitchParameter All { get; set; }
 
     /// <summary>
-    /// <para type="description">If set, deletes the retrieved messages. The command stops before deleting anything when a filter has no value or would be ignored.</para>
+    /// <para type="description">If set, deletes the retrieved messages. Use -WhatIf to see the folder first. The command stops before deleting anything when a filter has no value or would be ignored.</para>
     /// </summary>
     [Parameter]
     public SwitchParameter Delete { get; set; }

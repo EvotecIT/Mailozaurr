@@ -25,7 +25,19 @@ The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provid
 
 ### EXAMPLE 1
 ```powershell
-Get-POP3Message -All
+Get-POP3Message -Client $client -Subject 'Report'
+```
+
+
+### EXAMPLE 2
+```powershell
+Get-POP3Message -Client $client -All -Delete
+```
+
+
+### EXAMPLE 3
+```powershell
+Get-POP3Message -Client $client -Index 0 -Count 5
 ```
 
 

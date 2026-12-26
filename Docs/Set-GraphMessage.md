@@ -28,13 +28,13 @@ Updates properties of an existing Microsoft Graph message.
 
 ### EXAMPLE 1
 ```powershell
-Set-GraphMessage -UserPrincipalName 'Name' -MessageId 'Value'
+Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read
 ```
 
 
 ### EXAMPLE 2
 ```powershell
-Set-GraphMessage -UserPrincipalName 'Name' -MessageId 'Value' -MgGraphRequest
+Set-GraphMessage -UserPrincipalName 'user@example.com' -MessageId $message.Id -Read:$false
 ```
 
 
