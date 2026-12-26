@@ -69,7 +69,7 @@ Accept wildcard characters: False
 ```
 
 ### -Path
-Folder path to open. The message commands use this folder until another one is opened. Without it, the folder opened before is refreshed, or the inbox when none was opened.
+Folder path to open. The message commands use this folder until another one is opened with Get-IMAPFolder or Set-IMAPFolder. A folder given to another command doesn't change that. Without it, the folder opened before is refreshed, or the inbox when none was opened.
 
 ```yaml
 Type: String

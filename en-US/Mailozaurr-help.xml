@@ -15511,7 +15511,7 @@ message and folder counts as well as attachment sizes.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Path</maml:name>
           <maml:description>
-            <maml:para>Folder path to open. The message commands use this folder until another one is opened. Without it, the folder opened before is refreshed, or the inbox when none was opened.</maml:para>
+            <maml:para>Folder path to open. The message commands use this folder until another one is opened with Get-IMAPFolder or Set-IMAPFolder. A folder given to another command doesn't change that. Without it, the folder opened before is refreshed, or the inbox when none was opened.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -15582,7 +15582,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Path</maml:name>
         <maml:description>
-          <maml:para>Folder path to open. The message commands use this folder until another one is opened. Without it, the folder opened before is refreshed, or the inbox when none was opened.</maml:para>
+          <maml:para>Folder path to open. The message commands use this folder until another one is opened with Get-IMAPFolder or Set-IMAPFolder. A folder given to another command doesn't change that. Without it, the folder opened before is refreshed, or the inbox when none was opened.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -15647,7 +15647,7 @@ message and folder counts as well as attachment sizes.</maml:para>
       <command:noun>IMAPMessage</command:noun>
       <maml:description>
         <maml:para>Retrieves messages from an IMAP folder using optional filters.</maml:para>
-        <maml:para>The Get-IMAPMessage cmdlet fetches messages from the folder opened with Get-IMAPFolder or Set-IMAPFolder, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.</maml:para>
+        <maml:para>The Get-IMAPMessage cmdlet fetches messages from the folder opened with Get-IMAPFolder or Set-IMAPFolder, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. With -All, the subject, sender, recipient and date filters are ignored with a warning, or refused together with -Delete. Messages can also be deleted after retrieval.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -19052,7 +19052,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:noun>POP3Message</command:noun>
       <maml:description>
         <maml:para>Retrieves messages from a POP3 mailbox with optional filters.</maml:para>
-        <maml:para>The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. Messages can be removed after retrieval using -Delete.</maml:para>
+        <maml:para>The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. With -All, the subject, sender, recipient, priority and date filters are ignored with a warning, or refused together with -Delete. Messages can be removed after retrieval using -Delete.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -43212,7 +43212,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:verb>Set</command:verb>
       <command:noun>IMAPFolder</command:noun>
       <maml:description>
-        <maml:para>Opens an IMAP folder. The message commands use it until another one is opened with Set-IMAPFolder or Get-IMAPFolder.</maml:para>
+        <maml:para>Opens an IMAP folder. The message commands use it until another one is opened with Set-IMAPFolder or Get-IMAPFolder. A folder given to another command doesn't change that.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>

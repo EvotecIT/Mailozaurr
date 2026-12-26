@@ -8,7 +8,7 @@ schema: 2.0.0
 ## SYNOPSIS
 Retrieves messages from a POP3 mailbox with optional filters.
 
-The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. Messages can be removed after retrieval using -Delete.
+The Get-POP3Message cmdlet fetches messages from a POP3 mailbox using the provided PopConnectionInfo object. It supports filtering by subject, sender, recipients, priority, date range and attachment presence, and can be limited to a range of messages. Only messages that are in the range and match every filter are returned. With -All, the subject, sender, recipient, priority and date filters are ignored with a warning, or refused together with -Delete. Messages can be removed after retrieval using -Delete.
 
 ## SYNTAX
 ### __AllParameterSets

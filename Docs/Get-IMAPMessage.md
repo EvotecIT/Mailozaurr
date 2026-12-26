@@ -8,7 +8,7 @@ schema: 2.0.0
 ## SYNOPSIS
 Retrieves messages from an IMAP folder using optional filters.
 
-The Get-IMAPMessage cmdlet fetches messages from the folder opened with Get-IMAPFolder or Set-IMAPFolder, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. Messages can also be deleted after retrieval.
+The Get-IMAPMessage cmdlet fetches messages from the folder opened with Get-IMAPFolder or Set-IMAPFolder, or from the inbox when none was opened. A folder given to another command does not change that. You can filter by subject, sender, recipients, priority, date range and attachment presence, and limit the messages to a range of UIDs or positions. Only messages that are in the range and match every filter are returned. With -All, the subject, sender, recipient and date filters are ignored with a warning, or refused together with -Delete. Messages can also be deleted after retrieval.
 
 ## SYNTAX
 ### Sequence (Default)

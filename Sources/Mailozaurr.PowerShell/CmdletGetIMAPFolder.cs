@@ -37,7 +37,7 @@ public sealed class CmdletGetIMAPFolder : AsyncPSCmdlet {
     public SwitchParameter Root { get; set; }
 
     /// <summary>
-    /// <para type="description">Folder path to open. The message commands use this folder until another one is opened. Without it, the folder opened before is refreshed, or the inbox when none was opened.</para>
+    /// <para type="description">Folder path to open. The message commands use this folder until another one is opened with Get-IMAPFolder or Set-IMAPFolder. A folder given to another command doesn't change that. Without it, the folder opened before is refreshed, or the inbox when none was opened.</para>
     /// </summary>
     [Parameter(ParameterSetName = OpenParameterSet)]
     public string? Path { get; set; }
