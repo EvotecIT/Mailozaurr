@@ -104,8 +104,9 @@ public sealed class GraphPendingMessageSenderTests {
         Assert.Equal("tenant-id", acquired.DirectoryId);
         Assert.Equal("client-secret", acquired.ClientSecret);
         Assert.Equal("Bearer fresh-token", requests[0].Headers.Authorization?.ToString());
-        var storedToken = CredentialProtection.UnprotectWithFallback(record.ProviderData[GraphPendingMessageSender.AccessTokenProtectedKey]);
-        Assert.Equal("fresh-token", storedToken);
+        // The next attempt signs in again, so neither the expired token nor the new one stays in the queue.
+        Assert.DoesNotContain(GraphPendingMessageSender.AccessTokenProtectedKey, record.ProviderData.Keys);
+        Assert.DoesNotContain(GraphPendingMessageSender.ExpiresOnKey, record.ProviderData.Keys);
     }
 
     [Theory]

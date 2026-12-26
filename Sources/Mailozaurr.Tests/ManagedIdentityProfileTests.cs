@@ -43,8 +43,8 @@ public sealed class ManagedIdentityProfileTests {
             Assert.Equal(managedIdentity, used!.UseManagedIdentity);
             Assert.Equal(application.ClientId, used.ClientId);
             Assert.Equal(application.ClientSecret, used.ClientSecret);
-            // A managed identity token stays out of the queue after delivery as well.
-            if (managedIdentity) Assert.DoesNotContain(record.ProviderData.Keys, key => key.StartsWith("AccessToken", StringComparison.Ordinal));
+            // A failed attempt saves the record again, so the new token must not be in it.
+            Assert.DoesNotContain(record.ProviderData.Keys, key => key.StartsWith("AccessToken", StringComparison.Ordinal));
         } finally {
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
@@ -70,6 +70,13 @@ public sealed class ManagedIdentityProfileTests {
             await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendAsync(record, CancellationToken.None));
 
             Assert.Equal("short-lived", used?.AccessToken);
+            Assert.DoesNotContain(record.ProviderData.Values, value => value.Contains("short-lived"));
+
+            used = null;
+            record.ProviderData[GraphPendingMessageSender.ExpiresOnKey] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+            var expired = await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendAsync(record, CancellationToken.None));
+            Assert.Contains("has expired", expired.Message);
+            Assert.Null(used);
         } finally {
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }

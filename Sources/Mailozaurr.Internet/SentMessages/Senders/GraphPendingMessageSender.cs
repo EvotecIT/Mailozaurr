@@ -100,10 +100,13 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
         if ((string.IsNullOrEmpty(accessToken) || ShouldRefreshToken(expiresOn)) && graphCredential != null) {
             accessToken = await acquireAccessTokenAsync(graphCredential, cancellationToken).ConfigureAwait(false);
             expiresOn = DateTimeOffset.UtcNow.AddMinutes(55);
-            providerData[AccessTokenProtectedKey] = CredentialProtection.Default.Protect(accessToken);
+            // A retry signs in again, so the record keeps no token. This also drops the expired one of an older record.
+            providerData.Remove(AccessTokenProtectedKey);
             providerData.Remove(AccessTokenKey);
             providerData.Remove(AccessTokenBase64Key);
-            providerData[ExpiresOnKey] = expiresOn.ToString("o", CultureInfo.InvariantCulture);
+            providerData.Remove(ExpiresOnKey);
+        } else if (!string.IsNullOrEmpty(accessToken) && expiresOn <= DateTimeOffset.UtcNow) {
+            throw new InvalidOperationException("The access token of the queued Graph message has expired, and the queue has no client secret or certificate file to get a new one. Send the message again.");
         }
 
         if (string.IsNullOrEmpty(accessToken)) {

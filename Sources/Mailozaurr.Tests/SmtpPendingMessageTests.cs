@@ -145,6 +145,26 @@ public sealed class SmtpPendingMessageTests {
     }
 
     [Fact]
+    public async Task SendFailure_WithAnAccessToken_IsReportedInsteadOfQueued() {
+        var repo = new InMemoryPendingRepository();
+        var smtp = new Smtp { PendingMessageRepository = repo, RetryCount = 0 };
+        SetClient(smtp, new FailClient());
+        smtp.ConfigureAuthentication(new System.Net.NetworkCredential("a@b.com", "access-token"), ProtocolAuthMode.OAuth2);
+        smtp.From = "a@b.com";
+        smtp.To = new object[] { "b@c.com" };
+        smtp.Subject = "test";
+        smtp.TextBody = "body";
+        smtp.CreateMessage();
+
+        var result = await smtp.SendAsync();
+
+        Assert.False(result.Queued);
+        Assert.Empty(repo.Saved);
+        Assert.StartsWith("fail", result.Error);
+        Assert.Contains("not queued", result.Error);
+    }
+
+    [Fact]
     public async Task QueuedMessagePasswordIsEncrypted() {
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) {
             return;
