@@ -373,7 +373,10 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
 
         NetworkCredential networkCredential = new NetworkCredential(Credential.UserName, Credential.Password);
         try {
-            if (string.Equals(networkCredential.UserName, CmdletConvertToGraphCertificateCredential.AccessTokenCredentialUserName, StringComparison.Ordinal)) {
+            string userName = networkCredential.UserName;
+            MicrosoftCloud? cloud = GraphCredential.TakeCloud(ref userName);
+            if (string.Equals(userName, CmdletConvertToGraphCertificateCredential.AccessTokenCredentialUserName, StringComparison.Ordinal)) {
+                graph.Cloud = cloud ?? MicrosoftCloud.Global;
                 graph.AccessToken = networkCredential.Password;
                 graph.TokenType = "Bearer";
             } else {
@@ -480,7 +483,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             await graph.PrepareAttachmentsForStreaming();
             foreach (var attachment in graph.AttachmentsPlaceHolders) {
                 if (!string.IsNullOrEmpty(attachment.DirectAttachmentJson)) {
-                    var attachmentUri = GraphDraftMessageUris.Attachments(graph.SentFrom, draftMessageId);
+                    var attachmentUri = GraphRequestRoute.ForMgGraph(GraphDraftMessageUris.Attachments(graph.SentFrom, draftMessageId));
                     if (!InvokeMgGraphRequestAttachmentPOST(attachmentUri, attachment.DirectAttachmentJson, graph.SentFrom, graph.SentTo, graph.Stopwatch.Elapsed)) {
                         LogEmitter.EmitLogs(graph.LogCollector, this);
                         return;
@@ -488,7 +491,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
                     continue;
                 }
 
-                var uploadSessionUri = GraphDraftMessageUris.CreateUploadSession(graph.SentFrom, draftMessageId);
+                var uploadSessionUri = GraphRequestRoute.ForMgGraph(GraphDraftMessageUris.CreateUploadSession(graph.SentFrom, draftMessageId));
                 var uploadUrl = InvokeMgGraphRequestPOST(uploadSessionUri, EmailAction.SendAttachment, attachment.Json, graph.SentFrom, graph.SentTo, graph.Stopwatch.Elapsed);
                 if (uploadUrl != string.Empty) {
                     var uploaded = await InvokeMgGraphRequestPUT(graph, uploadUrl, EmailAction.SendAttachment, attachment, graph.SentFrom, graph.SentTo, graph.Stopwatch.Elapsed);
@@ -502,7 +505,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
                     return;
                 }
             }
-            var sendUri = GraphDraftMessageUris.Send(graph.SentFrom, draftMessageId);
+            var sendUri = GraphRequestRoute.ForMgGraph(GraphDraftMessageUris.Send(graph.SentFrom, draftMessageId));
             InvokeMgGraphRequest(sendUri, EmailAction.Send, graph.MessageJson, graph.SentFrom, graph.SentTo, graph.Stopwatch.Elapsed);
             LogEmitter.EmitLogs(graph.LogCollector, this);
         } else {
@@ -606,7 +609,14 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
                 var results = InvokeMgGraphRequestChecked(powerShell);
                 if (results.Count > 0) {
                     if (TryGetPowerShellResultValue(results[0], "uploadUrl", out var uploadUrl)) {
-                        return uploadUrl;
+                        TryGetPowerShellResultValue(results[0], "@odata.context", out var context);
+                        try {
+                            // Invoke-MgGraphRequest sends its token along.
+                            return MicrosoftCloudEndpoints.RequireUploadFrom(context, uploadUrl);
+                        } catch (InvalidOperationException ex) {
+                            WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ex.Message), ex);
+                            return "";
+                        }
                     }
                     throw new InvalidOperationException("The result does not contain an 'uploadUrl' property.");
                 } else {

@@ -7,8 +7,12 @@ namespace Mailozaurr.PowerShell;
 
 /// <summary>
 /// <para type="synopsis">Connects to Microsoft Graph using a managed identity, application credentials, certificates, device code, or on-behalf-of authentication.</para>
+/// </summary>
+/// <remarks>
 /// <para type="description">The <c>Connect-EmailGraph</c> cmdlet creates a Microsoft Graph connection for Mailozaurr cmdlets. It supports managed identity, client secret, certificate, device code, and on-behalf-of flows, and can authenticate directly or from a prebuilt <see cref="PSCredential"/>.</para>
 /// <para type="description">For new scripts, prefer the <c>SecureString</c> or <c>SecretManagement</c> parameter sets instead of passing secrets and tokens in plain text.</para>
+/// <para type="description">A tenant in the GCC High, DoD or China cloud needs -Cloud, because its app registrations, tokens and Graph server are separate from the worldwide ones. GCC tenants use the worldwide cloud. A managed identity needs no secret. It works on Azure virtual machines, App Service, Functions, Container Apps, Automation accounts and Azure Arc-enabled servers, and the identity needs Microsoft Graph application permissions such as Mail.Send. The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.</para>
+/// </remarks>
 /// <example>
 ///   <summary>Connect to Microsoft Graph using a vault-backed client secret</summary>
 ///   <code>Connect-EmailGraph -ClientId "id" -DirectoryId "tenant" -ClientSecretSecretName "graph-client-secret" -ClientSecretVaultName "MailSecrets"</code>
@@ -22,11 +26,11 @@ namespace Mailozaurr.PowerShell;
 ///   <summary>Connect with the managed identity of the Azure resource the script runs on</summary>
 ///   <code>Connect-EmailGraph -ManagedIdentity</code>
 /// </example>
-/// <remarks>
-/// A managed identity needs no secret. It works on Azure virtual machines, App Service, Functions, Container Apps, Automation accounts and Azure Arc-enabled servers, and the identity needs Microsoft Graph application permissions such as Mail.Send.
-/// The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.
-/// </remarks>
-/// </summary>
+/// <example>
+///   <summary>Connect to a tenant in the US Government GCC High cloud</summary>
+///   <code>$connection = Connect-EmailGraph -ClientId "id" -DirectoryId "tenant" -ClientSecretSecretName "graph-client-secret" -Cloud USGov
+/// Get-EmailGraphFolder -Connection $connection -UserPrincipalName "user@contoso.us"</code>
+/// </example>
 [Cmdlet(VerbsCommunications.Connect, "EmailGraph")]
 [OutputType(typeof(GraphConnectionInfo))]
 public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
@@ -205,13 +209,20 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
     public string? OnBehalfOfTokenVaultName { get; set; }
 
     /// <summary>
-    /// Microsoft Graph permission scopes to request.
+    /// Microsoft Graph permission scopes to request. Without it, the connection gets every permission the app registration has.
     /// </summary>
     [Parameter(ParameterSetName = "DeviceCode")]
     [Parameter(ParameterSetName = "OnBehalfOf")]
     [Parameter(ParameterSetName = "OnBehalfOfSecureString")]
     [Parameter(ParameterSetName = "OnBehalfOfSecretManagement")]
-    public string[] Scopes { get; set; } = new[] { "https://graph.microsoft.com/.default" };
+    public string[]? Scopes { get; set; }
+
+    /// <summary>
+    /// <para type="description">Microsoft 365 cloud of the tenant: Global, USGov (GCC High), USGovDoD or China (21Vianet). The names are the ones Connect-MgGraph uses. GCC tenants use Global. The connection carries it, so later commands need nothing.</para>
+    /// </summary>
+    [Parameter]
+    [Alias("Environment")]
+    public MicrosoftCloud Cloud { get; set; } = MicrosoftCloud.Global;
 
     /// <summary>
     /// <para type="description">Number of connection retry attempts.</para>
@@ -250,6 +261,7 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
     protected override async Task ProcessRecordAsync() {
         // The next command must not use the mailbox before this one when the connection fails.
         DefaultSessions.GraphSession = null;
+        string[] scopes = Scopes ?? new[] { MicrosoftCloudEndpoints.For(Cloud).GraphDefaultScope };
         GraphCredential cred;
         OAuthCredential? oauth = null;
         var clientSecret = ParameterSetName == "PlainSecretManagement" || ParameterSetName == "OnBehalfOfSecretManagement"
@@ -265,6 +277,9 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
             cred = MicrosoftGraphUtils.ConvertFromGraphCredential(
                 Credential!.UserName,
                 Credential.GetNetworkCredential().Password);
+            // ConvertTo-GraphCredential puts the cloud into the credential.
+            if (!MyInvocation.BoundParameters.ContainsKey(nameof(Cloud))) Cloud = cred.Cloud;
+            else if (cred.Cloud != MicrosoftCloud.Global && cred.Cloud != Cloud) throw new PSArgumentException($"The credential is for the {cred.Cloud} cloud, not for {Cloud}.", nameof(Cloud));
         } else if (ParameterSetName == "ManagedIdentity") {
             if (!ManagedIdentity) throw new PSArgumentException("Use -ManagedIdentity without a value, or leave it out.", nameof(ManagedIdentity));
             cred = new GraphCredential { UseManagedIdentity = true, ClientId = ClientId?.Trim() ?? string.Empty };
@@ -322,9 +337,10 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
                 DirectoryId = DirectoryId!
             };
             oauth = await OAuthHelpers.AcquireO365TokenDeviceCodeAsync(
+                Cloud,
                 ClientId!,
                 DirectoryId!,
-                Scopes);
+                scopes);
             cred.AccessToken = oauth.AccessToken;
         } else if (ParameterSetName == "OnBehalfOf") {
             cred = new GraphCredential {
@@ -333,11 +349,12 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
                 DirectoryId = DirectoryId!
             };
             oauth = await OAuthHelpers.AcquireO365TokenOnBehalfOfAsync(
+                Cloud,
                 ClientId!,
                 DirectoryId!,
                 ClientSecret!,
                 OnBehalfOfToken!,
-                Scopes);
+                scopes);
             cred.AccessToken = oauth.AccessToken;
         } else if (ParameterSetName == "OnBehalfOfSecureString") {
             cred = new GraphCredential {
@@ -346,11 +363,12 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
                 DirectoryId = DirectoryId!
             };
             oauth = await OAuthHelpers.AcquireO365TokenOnBehalfOfAsync(
+                Cloud,
                 ClientId!,
                 DirectoryId!,
                 clientSecret,
                 onBehalfOfToken,
-                Scopes);
+                scopes);
             cred.AccessToken = oauth.AccessToken;
         } else if (ParameterSetName == "OnBehalfOfSecretManagement") {
             cred = new GraphCredential {
@@ -359,11 +377,12 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
                 DirectoryId = DirectoryId!
             };
             oauth = await OAuthHelpers.AcquireO365TokenOnBehalfOfAsync(
+                Cloud,
                 ClientId!,
                 DirectoryId!,
                 clientSecret,
                 onBehalfOfToken,
-                Scopes);
+                scopes);
             cred.AccessToken = oauth.AccessToken;
         } else if (ParameterSetName == "PlainSecureString") {
             cred = new GraphCredential {
@@ -385,6 +404,7 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
             };
         }
 
+        cred.Cloud = Cloud;
         MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
         MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
 
@@ -399,7 +419,7 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
                     RetryCount,
                     RetryDelayMilliseconds,
                     RetryDelayBackoff,
-                    "https://graph.microsoft.com",
+                    MicrosoftCloudEndpoints.For(Cloud).GraphResource,
                     CancelToken);
                 connected = !string.IsNullOrWhiteSpace(token);
             } catch (GraphApiException ex) {

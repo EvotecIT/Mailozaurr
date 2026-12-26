@@ -78,7 +78,7 @@ public sealed class GraphApplicationCredentialRotation {
         }
         // The certificate is registered from here on, so the caller always gets it back.
         bool verified = await VerifyAsync(new GraphCredential {
-            ClientId = current.ClientId, DirectoryId = current.DirectoryId, Certificate = newCertificate
+            ClientId = current.ClientId, DirectoryId = current.DirectoryId, Certificate = newCertificate, Cloud = current.Cloud
         }, cancellationToken).ConfigureAwait(false);
         return new GraphCertificateRotationResult {
             Certificate = newCertificate, KeyId = key.KeyId, ApplicationObjectId = objectId, Verified = verified
@@ -123,7 +123,7 @@ public sealed class GraphApplicationCredentialRotation {
             SecretText = password.SecretText!, KeyId = password.KeyId, EndDateTime = password.EndDateTime
         };
         result.Verified = await VerifyAsync(new GraphCredential {
-            ClientId = current.ClientId, DirectoryId = current.DirectoryId, ClientSecret = result.SecretText
+            ClientId = current.ClientId, DirectoryId = current.DirectoryId, ClientSecret = result.SecretText, Cloud = current.Cloud
         }, cancellationToken).ConfigureAwait(false);
         return result;
     }
@@ -228,9 +228,10 @@ public sealed class GraphApplicationCredentialRotation {
         using (GraphAuthenticationClient authentication = CreateAuthenticationClient(credential)) {
             authorization = await authentication.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
         }
-        return new GraphApiClient(_graphClient, credential: new OAuthCredential {
-            ClientId = credential.ClientId, AccessToken = authorization.AccessToken, ExpiresOn = authorization.ExpiresOn
-        });
+        // The HTTP client is shared, so it must not keep the address of the cloud that used it first.
+        return new GraphApiClient(_graphClient, new OAuthCredential {
+            ClientId = credential.ClientId, AccessToken = authorization.AccessToken, ExpiresOn = authorization.ExpiresOn, Cloud = credential.Cloud
+        }, _graphClient.BaseAddress ?? MicrosoftCloudEndpoints.For(credential.Cloud).GraphBaseAddress);
     }
 
     private GraphAuthenticationClient CreateAuthenticationClient(GraphCredential credential) =>

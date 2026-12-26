@@ -48,6 +48,9 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
     /// <summary>Provider-data key set when the machine that delivers the message signs in with its managed identity.</summary>
     internal const string ManagedIdentityKey = "ManagedIdentity";
 
+    /// <summary>Provider-data key storing the Microsoft 365 cloud. A record without it belongs to the worldwide cloud.</summary>
+    internal const string CloudKey = "Cloud";
+
     private readonly Func<OAuthCredential, GraphApiClient> clientFactory;
     private readonly Func<GraphCredential, CancellationToken, Task<string>> acquireAccessTokenAsync;
 
@@ -93,7 +96,8 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
             return new OAuthCredential {
                 UserName = userId,
                 AccessToken = await acquireAccessTokenAsync(graphCredential, cancellationToken).ConfigureAwait(false),
-                ExpiresOn = DateTimeOffset.MaxValue
+                ExpiresOn = DateTimeOffset.MaxValue,
+                Cloud = graphCredential.Cloud
             };
         }
 
@@ -122,7 +126,8 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
             ClientId = providerData.TryGetValue(ClientIdKey, out var clientId) && !string.IsNullOrWhiteSpace(clientId)
                 ? clientId
                 : null,
-            ClientSecret = ResolveProtectedString(providerData, ClientSecretProtectedKey)
+            ClientSecret = ResolveProtectedString(providerData, ClientSecretProtectedKey),
+            Cloud = ResolveCloud(providerData)
         };
     }
 
@@ -165,10 +170,18 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
         return DateTimeOffset.MaxValue;
     }
 
+    private static MicrosoftCloud ResolveCloud(Dictionary<string, string> providerData) {
+        if (!providerData.TryGetValue(CloudKey, out var value)) return MicrosoftCloud.Global;
+        return MicrosoftCloudEndpoints.TryParseCloud(value, out MicrosoftCloud cloud)
+            ? cloud
+            : throw new InvalidOperationException($"The queued Graph message names an unknown Microsoft 365 cloud '{value}'.");
+    }
+
     private static GraphCredential? BuildGraphCredential(Dictionary<string, string> providerData) {
         if (providerData.ContainsKey(ManagedIdentityKey)) {
             return new GraphCredential {
                 UseManagedIdentity = true,
+                Cloud = ResolveCloud(providerData),
                 ClientId = providerData.TryGetValue(ClientIdKey, out var identityId) ? identityId.Trim() : string.Empty
             };
         }
@@ -189,6 +202,7 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
         return new GraphCredential {
             ClientId = clientId.Trim(),
             DirectoryId = tenantId.Trim(),
+            Cloud = ResolveCloud(providerData),
             ClientSecret = string.IsNullOrWhiteSpace(clientSecret) ? null : clientSecret,
             CertificatePath = string.IsNullOrWhiteSpace(certificatePath) ? null : certificatePath.Trim(),
             CertificatePassword = string.IsNullOrWhiteSpace(certificatePassword) ? null : certificatePassword
@@ -207,11 +221,7 @@ public sealed class GraphPendingMessageSender : IPendingMessageSender {
     private static bool ShouldRefreshToken(DateTimeOffset expiresOn) => expiresOn <= DateTimeOffset.UtcNow.AddMinutes(1);
 
     private static async Task<string> DefaultAcquireAccessTokenAsync(GraphCredential credential, CancellationToken cancellationToken) {
-        var authorization = await MicrosoftGraphUtils.ConnectO365GraphAsync(
-            credential,
-            credential.DirectoryId,
-            "https://graph.microsoft.com",
-            cancellationToken).ConfigureAwait(false);
+        var authorization = await MicrosoftGraphUtils.ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
         return NormalizeAccessToken(authorization);
     }
 

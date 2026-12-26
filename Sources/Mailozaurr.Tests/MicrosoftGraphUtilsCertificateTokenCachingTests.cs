@@ -23,7 +23,7 @@ public class MicrosoftGraphUtilsCertificateTokenCachingTests : IDisposable {
             TokenType = "Bearer",
             ExpiresOn = DateTimeOffset.UtcNow.AddHours(1)
         };
-        MicrosoftGraphUtils.AcquireGraphCertificateBytesTokenAsyncFunc = (clientId, tenant, bytes, password, scopes) => {
+        MicrosoftGraphUtils.AcquireGraphCertificateBytesTokenAsyncFunc = (_, clientId, tenant, bytes, password, scopes) => {
             callCount++;
             return Task.FromResult(authorization);
         };
@@ -55,7 +55,7 @@ public class MicrosoftGraphUtilsCertificateTokenCachingTests : IDisposable {
             TokenType = "Bearer",
             ExpiresOn = DateTimeOffset.UtcNow.AddHours(1)
         };
-        MicrosoftGraphUtils.AcquireGraphCertificatePemTokenAsyncFunc = (clientId, tenant, path, scopes) => {
+        MicrosoftGraphUtils.AcquireGraphCertificatePemTokenAsyncFunc = (_, clientId, tenant, path, scopes) => {
             callCount++;
             return Task.FromResult(authorization);
         };

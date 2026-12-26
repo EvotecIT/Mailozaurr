@@ -20,21 +20,41 @@ public static class OAuthHelpers {
             .ToArray()
         ?? Array.Empty<string>();
 
-    private static string BuildO365LegacyCacheKey(string userName) => $"o365:{userName}";
+    private static string BuildO365LegacyCacheKey(string userName, MicrosoftCloud cloud) => $"o365:{userName}{CacheKeySuffix(cloud)}";
+
+    // Keys of the worldwide cloud stay as they were, so its stored tokens are still found.
+    private static string CacheKeySuffix(MicrosoftCloud cloud) => cloud == MicrosoftCloud.Global ? string.Empty : $"|{cloud}";
+
+    internal static IPublicClientApplication CreatePublicClient(MicrosoftCloud cloud, string clientId, string tenantId, string? redirectUri = null) {
+        var options = new PublicClientApplicationOptions { ClientId = clientId, TenantId = tenantId };
+        if (redirectUri != null) options.RedirectUri = redirectUri;
+        if (cloud == MicrosoftCloud.Global) return PublicClientApplicationBuilder.CreateWithApplicationOptions(options).Build();
+        options.Instance = MicrosoftCloudEndpoints.For(cloud).LoginAddress.AbsoluteUri;
+        // The host is one of Microsoft's own, so nothing has to be looked up in another cloud.
+        return PublicClientApplicationBuilder.CreateWithApplicationOptions(options).WithInstanceDiscovery(false).Build();
+    }
+
+    internal static IConfidentialClientApplication CreateOnBehalfOfClient(MicrosoftCloud cloud, string clientId, string tenantId, string clientSecret) {
+        var builder = ConfidentialClientApplicationBuilder.Create(clientId).WithClientSecret(clientSecret);
+        return cloud == MicrosoftCloud.Global
+            ? builder.WithTenantId(tenantId).Build()
+            : builder.WithAuthority($"{MicrosoftCloudEndpoints.For(cloud).LoginAddress}{Uri.EscapeDataString(tenantId)}").WithInstanceDiscovery(false).Build();
+    }
 
     private static string? BuildO365CacheKey(
         string? login,
         string clientId,
         string tenantId,
         string redirectUri,
-        IEnumerable<string> scopes) {
+        IEnumerable<string> scopes,
+        MicrosoftCloud cloud) {
         if (string.IsNullOrWhiteSpace(login)) {
             return null;
         }
 
         var normalizedScopes = NormalizeScopes(scopes);
         var scopeKey = normalizedScopes.Length == 0 ? "default" : string.Join(" ", normalizedScopes);
-        return $"o365:{login!.Trim()}|{clientId.Trim()}|{tenantId.Trim()}|{redirectUri.Trim()}|{scopeKey}";
+        return $"o365:{login!.Trim()}|{clientId.Trim()}|{tenantId.Trim()}|{redirectUri.Trim()}|{scopeKey}{CacheKeySuffix(cloud)}";
     }
 
     private static async Task PersistO365CredentialAsync(
@@ -51,9 +71,9 @@ public static class OAuthHelpers {
         }
 
         credential.ClientId = clientId;
-        await OAuthTokenCache.SetAsync(BuildO365LegacyCacheKey(credential.UserName), credential).ConfigureAwait(false);
+        await OAuthTokenCache.SetAsync(BuildO365LegacyCacheKey(credential.UserName, credential.Cloud), credential).ConfigureAwait(false);
 
-        var compositeKey = BuildO365CacheKey(credential.UserName, clientId, tenantId, redirectUri, scopes);
+        var compositeKey = BuildO365CacheKey(credential.UserName, clientId, tenantId, redirectUri, scopes, credential.Cloud);
         if (compositeKey != null) {
             await OAuthTokenCache.SetAsync(compositeKey, credential).ConfigureAwait(false);
         }
@@ -68,18 +88,30 @@ public static class OAuthHelpers {
     /// <param name="redirectUri">The redirect URI registered for the application.</param>
     /// <param name="scopes">The scopes to request for the token.</param>
     /// <returns>A credential containing the access token.</returns>
+    public static Task<OAuthCredential> AcquireO365TokenInteractiveAsync(
+        string? login,
+        string clientId,
+        string tenantId,
+        string redirectUri,
+        IEnumerable<string> scopes) =>
+        AcquireO365TokenInteractiveAsync(MicrosoftCloud.Global, login, clientId, tenantId, redirectUri, scopes);
+
+    /// <summary>Signs a user in through the browser, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="login">Optional login hint for the account.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant identifier.</param>
+    /// <param name="redirectUri">The redirect URI registered for the application.</param>
+    /// <param name="scopes">The scopes to request for the token.</param>
+    /// <returns>A credential containing the access token.</returns>
     public static async Task<OAuthCredential> AcquireO365TokenInteractiveAsync(
+        MicrosoftCloud cloud,
         string? login,
         string clientId,
         string tenantId,
         string redirectUri,
         IEnumerable<string> scopes) {
-        var options = new PublicClientApplicationOptions {
-            ClientId = clientId,
-            TenantId = tenantId,
-            RedirectUri = redirectUri
-        };
-        var app = PublicClientApplicationBuilder.CreateWithApplicationOptions(options).Build();
+        var app = CreatePublicClient(cloud, clientId, tenantId, redirectUri);
         TokenCacheHelper.RegisterCache(app.UserTokenCache);
         AuthenticationResult result;
         var accounts = await app.GetAccountsAsync();
@@ -102,7 +134,8 @@ public static class OAuthHelpers {
             UserName = result.Account.Username,
             AccessToken = result.AccessToken,
             ExpiresOn = result.ExpiresOn,
-            ClientId = clientId
+            ClientId = clientId,
+            Cloud = cloud
         };
         await PersistO365CredentialAsync(cred, clientId, tenantId, redirectUri, scopes).ConfigureAwait(false);
         return cred;
@@ -124,17 +157,13 @@ public static class OAuthHelpers {
     /// Attempts to silently acquire a new Office 365 access token using the cached refresh token.
     /// </summary>
     private static async Task<OAuthCredential?> AcquireO365TokenSilentAsync(
+        MicrosoftCloud cloud,
         string? login,
         string clientId,
         string tenantId,
         string redirectUri,
         IEnumerable<string> scopes) {
-        var options = new PublicClientApplicationOptions {
-            ClientId = clientId,
-            TenantId = tenantId,
-            RedirectUri = redirectUri
-        };
-        var app = PublicClientApplicationBuilder.CreateWithApplicationOptions(options).Build();
+        var app = CreatePublicClient(cloud, clientId, tenantId, redirectUri);
         TokenCacheHelper.RegisterCache(app.UserTokenCache);
         var accounts = await app.GetAccountsAsync();
         IAccount? account = null;
@@ -152,7 +181,8 @@ public static class OAuthHelpers {
                 UserName = result.Account.Username,
                 AccessToken = result.AccessToken,
                 ExpiresOn = result.ExpiresOn,
-                ClientId = clientId
+                ClientId = clientId,
+                Cloud = cloud
             };
         } catch (MsalUiRequiredException) {
             return null;
@@ -162,21 +192,39 @@ public static class OAuthHelpers {
     /// <summary>
     /// Attempts to retrieve a cached Office 365 token or acquire a new one if necessary.
     /// </summary>
+    public static Task<OAuthCredential> AcquireO365TokenCachedAsync(
+        string? login,
+        string clientId,
+        string tenantId,
+        string redirectUri,
+        IEnumerable<string> scopes) =>
+        AcquireO365TokenCachedAsync(MicrosoftCloud.Global, login, clientId, tenantId, redirectUri, scopes);
+
+    /// <summary>Returns a stored token of the given Microsoft 365 cloud, or signs the user in.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="login">Optional login hint for the account.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant identifier.</param>
+    /// <param name="redirectUri">The redirect URI registered for the application.</param>
+    /// <param name="scopes">The scopes to request for the token.</param>
+    /// <returns>A credential containing the access token.</returns>
     public static async Task<OAuthCredential> AcquireO365TokenCachedAsync(
+        MicrosoftCloud cloud,
         string? login,
         string clientId,
         string tenantId,
         string redirectUri,
         IEnumerable<string> scopes) {
         var normalizedScopes = NormalizeScopes(scopes);
-        var cacheKey = BuildO365CacheKey(login, clientId, tenantId, redirectUri, normalizedScopes);
+        var cacheKey = BuildO365CacheKey(login, clientId, tenantId, redirectUri, normalizedScopes, cloud);
         if (cacheKey != null) {
             var cached = await OAuthTokenCache.GetAsync(cacheKey);
             if (cached != null && cached.ExpiresOn > DateTimeOffset.UtcNow.AddMinutes(5)) {
+                cached.Cloud = cloud;
                 return cached;
             }
             if (cached != null) {
-                var refreshed = await AcquireO365TokenSilentAsync(login, clientId, tenantId, redirectUri, normalizedScopes);
+                var refreshed = await AcquireO365TokenSilentAsync(cloud, login, clientId, tenantId, redirectUri, normalizedScopes);
                 if (refreshed != null) {
                     await PersistO365CredentialAsync(refreshed, clientId, tenantId, redirectUri, normalizedScopes).ConfigureAwait(false);
                     return refreshed;
@@ -184,7 +232,7 @@ public static class OAuthHelpers {
             }
         }
 
-        var cred = await AcquireO365TokenInteractiveAsync(login, clientId, tenantId, redirectUri, normalizedScopes);
+        var cred = await AcquireO365TokenInteractiveAsync(cloud, login, clientId, tenantId, redirectUri, normalizedScopes);
         return cred;
     }
 
@@ -197,14 +245,31 @@ public static class OAuthHelpers {
     /// <param name="redirectUri">The redirect URI registered for the application.</param>
     /// <param name="scopes">The scopes to request for the token.</param>
     /// <returns>The refreshed credential when available; otherwise <c>null</c>.</returns>
+    public static Task<OAuthCredential?> TryAcquireO365TokenSilentAsync(
+        string? login,
+        string clientId,
+        string tenantId,
+        string redirectUri,
+        IEnumerable<string> scopes) =>
+        TryAcquireO365TokenSilentAsync(MicrosoftCloud.Global, login, clientId, tenantId, redirectUri, scopes);
+
+    /// <summary>Returns a token of the given Microsoft 365 cloud for a user who signed in before, without asking the user.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="login">Optional login hint for the cached account.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant identifier.</param>
+    /// <param name="redirectUri">The redirect URI registered for the application.</param>
+    /// <param name="scopes">The scopes to request for the token.</param>
+    /// <returns>The refreshed credential when available; otherwise <c>null</c>.</returns>
     public static async Task<OAuthCredential?> TryAcquireO365TokenSilentAsync(
+        MicrosoftCloud cloud,
         string? login,
         string clientId,
         string tenantId,
         string redirectUri,
         IEnumerable<string> scopes) {
         var normalizedScopes = NormalizeScopes(scopes);
-        var credential = await AcquireO365TokenSilentAsync(login, clientId, tenantId, redirectUri, normalizedScopes).ConfigureAwait(false);
+        var credential = await AcquireO365TokenSilentAsync(cloud, login, clientId, tenantId, redirectUri, normalizedScopes).ConfigureAwait(false);
         if (credential != null) {
             await PersistO365CredentialAsync(credential, clientId, tenantId, redirectUri, normalizedScopes).ConfigureAwait(false);
         }
@@ -220,16 +285,27 @@ public static class OAuthHelpers {
     /// <param name="scopes">Scopes to request for the token.</param>
     /// <param name="deviceCodeCallback">Optional callback to display the device code.</param>
     /// <returns>The acquired credential.</returns>
+    public static Task<OAuthCredential> AcquireO365TokenDeviceCodeAsync(
+        string clientId,
+        string tenantId,
+        IEnumerable<string> scopes,
+        Func<DeviceCodeResult, Task>? deviceCodeCallback = null) =>
+        AcquireO365TokenDeviceCodeAsync(MicrosoftCloud.Global, clientId, tenantId, scopes, deviceCodeCallback);
+
+    /// <summary>Signs a user in with a device code, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant (directory) identifier.</param>
+    /// <param name="scopes">Scopes to request for the token.</param>
+    /// <param name="deviceCodeCallback">Optional callback to display the device code.</param>
+    /// <returns>The acquired credential.</returns>
     public static async Task<OAuthCredential> AcquireO365TokenDeviceCodeAsync(
+        MicrosoftCloud cloud,
         string clientId,
         string tenantId,
         IEnumerable<string> scopes,
         Func<DeviceCodeResult, Task>? deviceCodeCallback = null) {
-        var options = new PublicClientApplicationOptions {
-            ClientId = clientId,
-            TenantId = tenantId
-        };
-        var app = PublicClientApplicationBuilder.CreateWithApplicationOptions(options).Build();
+        var app = CreatePublicClient(cloud, clientId, tenantId);
         TokenCacheHelper.RegisterCache(app.UserTokenCache);
         deviceCodeCallback ??= result => {
             Console.WriteLine(result.Message);
@@ -240,9 +316,10 @@ public static class OAuthHelpers {
             UserName = result.Account.Username,
             AccessToken = result.AccessToken,
             ExpiresOn = result.ExpiresOn,
-            ClientId = clientId
+            ClientId = clientId,
+            Cloud = cloud
         };
-        await OAuthTokenCache.SetAsync(BuildO365LegacyCacheKey(cred.UserName), cred).ConfigureAwait(false);
+        await OAuthTokenCache.SetAsync(BuildO365LegacyCacheKey(cred.UserName, cloud), cred).ConfigureAwait(false);
         return cred;
     }
 
@@ -255,23 +332,37 @@ public static class OAuthHelpers {
     /// <param name="userAccessToken">The user access token to exchange.</param>
     /// <param name="scopes">Scopes to request for the new token.</param>
     /// <returns>The acquired credential.</returns>
+    public static Task<OAuthCredential> AcquireO365TokenOnBehalfOfAsync(
+        string clientId,
+        string tenantId,
+        string clientSecret,
+        string userAccessToken,
+        IEnumerable<string> scopes) =>
+        AcquireO365TokenOnBehalfOfAsync(MicrosoftCloud.Global, clientId, tenantId, clientSecret, userAccessToken, scopes);
+
+    /// <summary>Exchanges the token of a user for another one, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant (directory) identifier.</param>
+    /// <param name="clientSecret">The client secret for the application.</param>
+    /// <param name="userAccessToken">The user access token to exchange.</param>
+    /// <param name="scopes">Scopes to request for the new token.</param>
+    /// <returns>The acquired credential.</returns>
     public static async Task<OAuthCredential> AcquireO365TokenOnBehalfOfAsync(
+        MicrosoftCloud cloud,
         string clientId,
         string tenantId,
         string clientSecret,
         string userAccessToken,
         IEnumerable<string> scopes) {
-        var app = ConfidentialClientApplicationBuilder
-            .Create(clientId)
-            .WithTenantId(tenantId)
-            .WithClientSecret(clientSecret)
-            .Build();
+        var app = CreateOnBehalfOfClient(cloud, clientId, tenantId, clientSecret);
         var assertion = new UserAssertion(userAccessToken);
         var result = await app.AcquireTokenOnBehalfOf(scopes, assertion).ExecuteAsync();
         return new OAuthCredential {
             UserName = result.Account.Username,
             AccessToken = result.AccessToken,
-            ExpiresOn = result.ExpiresOn
+            ExpiresOn = result.ExpiresOn,
+            Cloud = cloud
         };
     }
 
@@ -284,14 +375,31 @@ public static class OAuthHelpers {
     /// <param name="certificatePassword">Password for the certificate.</param>
     /// <param name="scopes">Optional scopes to request.</param>
     /// <returns>The authorization information including access token.</returns>
+    public static Task<GraphAuthorization> AcquireGraphCertificateTokenAsync(
+        string clientId,
+        string tenantId,
+        string certificatePath,
+        string certificatePassword,
+        IEnumerable<string>? scopes = null) =>
+        AcquireGraphCertificateTokenAsync(MicrosoftCloud.Global, clientId, tenantId, certificatePath, certificatePassword, scopes);
+
+    /// <summary>Signs an app in with a PFX file, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant identifier.</param>
+    /// <param name="certificatePath">Path to the certificate file (PFX).</param>
+    /// <param name="certificatePassword">Password for the certificate.</param>
+    /// <param name="scopes">Optional scopes to request.</param>
+    /// <returns>The authorization information including access token.</returns>
     public static async Task<GraphAuthorization> AcquireGraphCertificateTokenAsync(
+        MicrosoftCloud cloud,
         string clientId,
         string tenantId,
         string certificatePath,
         string certificatePassword,
         IEnumerable<string>? scopes = null) {
         using var certificate = CertificateDataLoader.LoadPkcs12File(certificatePath, certificatePassword, GraphCertificateStore.ImportKeyStorageFlags);
-        return await AcquireGraphCertificateTokenAsync(clientId, tenantId, certificate, scopes).ConfigureAwait(false);
+        return await AcquireGraphCertificateTokenAsync(cloud, clientId, tenantId, certificate, scopes).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -303,14 +411,31 @@ public static class OAuthHelpers {
     /// <param name="certificatePassword">Password for the certificate.</param>
     /// <param name="scopes">Optional scopes to request.</param>
     /// <returns>The authorization information including access token.</returns>
+    public static Task<GraphAuthorization> AcquireGraphCertificateTokenAsync(
+        string clientId,
+        string tenantId,
+        byte[] certificateBytes,
+        string certificatePassword,
+        IEnumerable<string>? scopes = null) =>
+        AcquireGraphCertificateTokenAsync(MicrosoftCloud.Global, clientId, tenantId, certificateBytes, certificatePassword, scopes);
+
+    /// <summary>Signs an app in with the bytes of a PFX file, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant identifier.</param>
+    /// <param name="certificateBytes">Certificate bytes in PFX format.</param>
+    /// <param name="certificatePassword">Password for the certificate.</param>
+    /// <param name="scopes">Optional scopes to request.</param>
+    /// <returns>The authorization information including access token.</returns>
     public static async Task<GraphAuthorization> AcquireGraphCertificateTokenAsync(
+        MicrosoftCloud cloud,
         string clientId,
         string tenantId,
         byte[] certificateBytes,
         string certificatePassword,
         IEnumerable<string>? scopes = null) {
         using var certificate = CertificateDataLoader.LoadPkcs12(certificateBytes, certificatePassword, GraphCertificateStore.ImportKeyStorageFlags);
-        return await AcquireGraphCertificateTokenAsync(clientId, tenantId, certificate, scopes).ConfigureAwait(false);
+        return await AcquireGraphCertificateTokenAsync(cloud, clientId, tenantId, certificate, scopes).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -321,14 +446,29 @@ public static class OAuthHelpers {
     /// <param name="pemPath">Path to the PEM certificate file.</param>
     /// <param name="scopes">Optional scopes to request.</param>
     /// <returns>The authorization information including access token.</returns>
+    public static Task<GraphAuthorization> AcquireGraphCertificatePemTokenAsync(
+        string clientId,
+        string tenantId,
+        string pemPath,
+        IEnumerable<string>? scopes = null) =>
+        AcquireGraphCertificatePemTokenAsync(MicrosoftCloud.Global, clientId, tenantId, pemPath, scopes);
+
+    /// <summary>Signs an app in with a PEM file, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="clientId">The application (client) identifier.</param>
+    /// <param name="tenantId">The tenant identifier.</param>
+    /// <param name="pemPath">Path to the PEM certificate file.</param>
+    /// <param name="scopes">Optional scopes to request.</param>
+    /// <returns>The authorization information including access token.</returns>
     public static async Task<GraphAuthorization> AcquireGraphCertificatePemTokenAsync(
+        MicrosoftCloud cloud,
         string clientId,
         string tenantId,
         string pemPath,
         IEnumerable<string>? scopes = null) {
 #if NET5_0_OR_GREATER
         using var certificate = X509Certificate2.CreateFromPemFile(pemPath);
-        return await AcquireGraphCertificateTokenAsync(clientId, tenantId, certificate, scopes).ConfigureAwait(false);
+        return await AcquireGraphCertificateTokenAsync(cloud, clientId, tenantId, certificate, scopes).ConfigureAwait(false);
 #else
         await Task.CompletedTask.ConfigureAwait(false);
         throw new NotSupportedException("PEM certificates are not supported on this framework.");
@@ -342,7 +482,24 @@ public static class OAuthHelpers {
     /// <param name="scopes">Optional application scopes.</param>
     /// <param name="cancellationToken">Cancels authentication.</param>
     /// <returns>The authorization including its expiry.</returns>
+    public static Task<GraphAuthorization> AcquireGraphCertificateTokenAsync(
+        string clientId,
+        string tenantId,
+        X509Certificate2 certificate,
+        IEnumerable<string>? scopes = null,
+        System.Threading.CancellationToken cancellationToken = default) =>
+        AcquireGraphCertificateTokenAsync(MicrosoftCloud.Global, clientId, tenantId, certificate, scopes, cancellationToken);
+
+    /// <summary>Signs an app in with a caller-owned certificate, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud of the tenant.</param>
+    /// <param name="clientId">The application identifier.</param>
+    /// <param name="tenantId">The tenant identifier.</param>
+    /// <param name="certificate">The certificate with a private key, including a non-exportable store key.</param>
+    /// <param name="scopes">Optional application scopes.</param>
+    /// <param name="cancellationToken">Cancels authentication.</param>
+    /// <returns>The authorization including its expiry.</returns>
     public static async Task<GraphAuthorization> AcquireGraphCertificateTokenAsync(
+        MicrosoftCloud cloud,
         string clientId,
         string tenantId,
         X509Certificate2 certificate,
@@ -350,12 +507,11 @@ public static class OAuthHelpers {
         System.Threading.CancellationToken cancellationToken = default) {
         if (certificate == null) throw new ArgumentNullException(nameof(certificate));
         using var client = new GraphAuthenticationClient(new GraphCredential {
-            ClientId = clientId, DirectoryId = tenantId, Certificate = certificate
+            ClientId = clientId, DirectoryId = tenantId, Certificate = certificate, Cloud = cloud
         }, scopes: scopes);
         return await client.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private const string ExchangeOnlineResource = "https://outlook.office365.com";
     private const string AppSignInFailure = "Microsoft 365 app sign-in failed.";
     private static readonly GraphTokenMemoryCache AppOnlyMailTokens = new();
 
@@ -367,7 +523,7 @@ public static class OAuthHelpers {
     /// only and is renewed five minutes before it expires.
     /// </summary>
     /// <param name="mailbox">Mailbox to open or send from. The app needs access to it in Exchange Online.</param>
-    /// <param name="credential">Client ID, tenant ID, and a client secret or certificate.</param>
+    /// <param name="credential">Client ID, tenant ID, cloud, and a client secret or certificate.</param>
     /// <param name="cancellationToken">Cancels signing in.</param>
     /// <returns>The mailbox name and access token to use with OAuth2 (XOAUTH2).</returns>
     /// <exception cref="InvalidOperationException">Sign-in failed. The message holds no secret and no text from the provider.</exception>
@@ -378,7 +534,7 @@ public static class OAuthHelpers {
             throw new InvalidOperationException("A managed identity works with Microsoft Graph only. For SMTP, IMAP and POP3, use an app registration with a client secret or certificate.");
         }
         cancellationToken.ThrowIfCancellationRequested();
-        string key = MicrosoftGraphUtils.BuildGraphTokenCacheKey(credential, credential.DirectoryId, ExchangeOnlineResource);
+        string key = MicrosoftGraphUtils.BuildGraphTokenCacheKey(credential, credential.DirectoryId, MicrosoftCloudEndpoints.For(credential.Cloud).ExchangeResource);
         GraphAuthorization authorization = await AppOnlyMailTokens.GetAsync(key, TimeSpan.FromMinutes(5), async token => {
             using GraphAuthenticationClient client = CreateAppOnlyMailClient(credential);
             return await client.GetAuthorizationAsync(token).ConfigureAwait(false);
@@ -387,13 +543,14 @@ public static class OAuthHelpers {
             UserName = mailbox.Trim(),
             AccessToken = authorization.AccessToken,
             ExpiresOn = authorization.ExpiresOn,
-            ClientId = credential.ClientId
+            ClientId = credential.ClientId,
+            Cloud = credential.Cloud
         };
     }
 
     private static GraphAuthenticationClient CreateAppOnlyMailClient(GraphCredential credential) {
         try {
-            return new GraphAuthenticationClient(credential, send: AppOnlyMailTokenTransport, scopes: new[] { ExchangeOnlineResource + "/.default" }) {
+            return new GraphAuthenticationClient(credential, send: AppOnlyMailTokenTransport, scopes: new[] { MicrosoftCloudEndpoints.For(credential.Cloud).ExchangeResource + "/.default" }) {
                 DescribeFailure = exception => exception is MsalServiceException rejected
                     ? GraphAuthenticationError.Describe(rejected.ResponseBody, AppSignInFailure)
                     : AppSignInFailure + " The Microsoft sign-in service did not give a usable answer."

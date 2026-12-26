@@ -44,11 +44,11 @@ public static partial class MicrosoftGraphUtils {
             return;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
-        var uri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "mailFolders", folderId, "move"));
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailFolders", folderId, "move"));
         var body = JsonSerializer.Serialize(new GraphDestinationRequest { DestinationId = destinationFolderId }, GraphJsonContext.Default.GraphDestinationRequest);
-        await InvokeGraphApiAsync("POST", uri, headers, body).ConfigureAwait(false);
+        await InvokeGraphApiAsync(credential.Cloud, "POST", uri, headers, body).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -79,11 +79,11 @@ public static partial class MicrosoftGraphUtils {
             return;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
-        var uri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "mailFolders", folderId));
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailFolders", folderId));
         var body = JsonSerializer.Serialize(new GraphFolderRenameRequest { DisplayName = newDisplayName }, GraphJsonContext.Default.GraphFolderRenameRequest);
-        await InvokeGraphApiAsync("PATCH", uri, headers, body).ConfigureAwait(false);
+        await InvokeGraphApiAsync(credential.Cloud, "PATCH", uri, headers, body).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -111,10 +111,10 @@ public static partial class MicrosoftGraphUtils {
             return;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
-        var uri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "mailFolders", folderId));
-        await InvokeGraphApiAsync("DELETE", uri, headers).ConfigureAwait(false);
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailFolders", folderId));
+        await InvokeGraphApiAsync(credential.Cloud, "DELETE", uri, headers).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -122,10 +122,10 @@ public static partial class MicrosoftGraphUtils {
     /// </summary>
     public static async Task<List<GraphMailboxPermission>> GetMailboxPermissionsAsync(GraphCredential credential, string userPrincipalName) {
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
-        var uri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "permissions"));
-        var doc = await InvokeGraphApiAsync("GET", uri, headers).ConfigureAwait(false);
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "permissions"));
+        var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri, headers).ConfigureAwait(false);
         var result = new List<GraphMailboxPermission>();
         if (doc.RootElement.TryGetProperty("value", out var val) && val.ValueKind == JsonValueKind.Array) {
             foreach (var item in val.EnumerateArray()) {
@@ -150,10 +150,10 @@ public static partial class MicrosoftGraphUtils {
             return;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
-        var uri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "permissions"));
-        await InvokeGraphApiAsync("POST", uri, headers, body).ConfigureAwait(false);
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "permissions"));
+        await InvokeGraphApiAsync(credential.Cloud, "POST", uri, headers, body).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -170,10 +170,10 @@ public static partial class MicrosoftGraphUtils {
             return;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
-        var uri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "permissions", permissionId));
-        await InvokeGraphApiAsync("DELETE", uri, headers).ConfigureAwait(false);
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "permissions", permissionId));
+        await InvokeGraphApiAsync(credential.Cloud, "DELETE", uri, headers).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -183,19 +183,19 @@ public static partial class MicrosoftGraphUtils {
         GraphCredential credential,
         string userPrincipalName) {
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
 
         var folderQuery = new Dictionary<string, object> {
                 { "$select", "id,displayName,wellKnownName,totalItemCount,unreadItemCount,childFolderCount" },
                 { "$top", "100" }
             };
-        var folderUri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "mailFolders"), folderQuery);
+        var folderUri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailFolders"), folderQuery);
         int messageCount = 0;
         int folderCount = 0;
         var foldersStats = new List<GraphMailboxFolderStatistics>();
         while (!string.IsNullOrWhiteSpace(folderUri)) {
-            var doc = await InvokeGraphApiAsync("GET", folderUri!, headers).ConfigureAwait(false);
+            var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", folderUri!, headers).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var folders) && folders.ValueKind == JsonValueKind.Array) {
                 foreach (var item in folders.EnumerateArray()) {
                     var stat = new GraphMailboxFolderStatistics {
@@ -223,9 +223,9 @@ public static partial class MicrosoftGraphUtils {
                 { "$select", "id,hasAttachments" },
                 { "$top", "50" }
             };
-        var msgUri = JoinUriQuery(GraphEndpoint.V1, BuildGraphPath("users", userPrincipalName, "messages"), msgQuery);
+        var msgUri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "messages"), msgQuery);
         while (!string.IsNullOrWhiteSpace(msgUri)) {
-            var doc = await InvokeGraphApiAsync("GET", msgUri!, headers).ConfigureAwait(false);
+            var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", msgUri!, headers).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("value", out var msgs) && msgs.ValueKind == JsonValueKind.Array) {
                 foreach (var msg in msgs.EnumerateArray()) {
                     if (!msg.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String) {
@@ -279,15 +279,15 @@ public static partial class MicrosoftGraphUtils {
         string userPrincipalName,
         string? filter = null) {
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         Dictionary<string, object>? qp = null;
         if (!string.IsNullOrWhiteSpace(filter)) qp = new Dictionary<string, object> { ["$filter"] = filter! };
         var uri = JoinUriQuery(
-            GraphEndpoint.V1,
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "mailFolders", "inbox", "messageRules"),
             qp);
-        var doc = await InvokeGraphApiAsync("GET", uri, headers).ConfigureAwait(false);
+        var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri, headers).ConfigureAwait(false);
         var rules = new List<GraphInboxRule>();
         if (doc.RootElement.TryGetProperty("value", out var valueElement) && valueElement.ValueKind == JsonValueKind.Array) {
             foreach (var item in valueElement.EnumerateArray()) {
@@ -323,13 +323,13 @@ public static partial class MicrosoftGraphUtils {
             return rule;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         var body = JsonSerializer.Serialize(rule, GraphJsonContext.Default.GraphInboxRule);
         var uri = JoinUriQuery(
-            GraphEndpoint.V1,
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "mailFolders", "inbox", "messageRules"));
-        var doc = await InvokeGraphApiAsync("POST", uri, headers, body).ConfigureAwait(false);
+        var doc = await InvokeGraphApiAsync(credential.Cloud, "POST", uri, headers, body).ConfigureAwait(false);
         var created = JsonSerializer.Deserialize(doc.RootElement.GetRawText(), GraphJsonContext.Default.GraphInboxRule);
         if (created is null) {
             throw new InvalidDataException("Microsoft Graph returned an invalid inbox rule response.");
@@ -360,13 +360,13 @@ public static partial class MicrosoftGraphUtils {
             return rule;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         var body = JsonSerializer.Serialize(rule, GraphJsonContext.Default.GraphInboxRule);
         var uri = JoinUriQuery(
-            GraphEndpoint.V1,
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "mailFolders", "inbox", "messageRules", ruleId));
-        var doc = await InvokeGraphApiAsync("PATCH", uri, headers, body).ConfigureAwait(false);
+        var doc = await InvokeGraphApiAsync(credential.Cloud, "PATCH", uri, headers, body).ConfigureAwait(false);
         var updated = JsonSerializer.Deserialize(doc.RootElement.GetRawText(), GraphJsonContext.Default.GraphInboxRule);
         if (updated is null) {
             throw new InvalidDataException("Microsoft Graph returned an invalid inbox rule response.");
@@ -399,12 +399,12 @@ public static partial class MicrosoftGraphUtils {
             return;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         var uri = JoinUriQuery(
-            GraphEndpoint.V1,
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "mailFolders", "inbox", "messageRules", ruleId));
-        await InvokeGraphApiAsync("DELETE", uri, headers).ConfigureAwait(false);
+        await InvokeGraphApiAsync(credential.Cloud, "DELETE", uri, headers).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -417,16 +417,16 @@ public static partial class MicrosoftGraphUtils {
         string? filter = null,
         int? limit = null) {
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         var qp = new Dictionary<string, object>();
         if (!string.IsNullOrWhiteSpace(filter)) qp["$filter"] = filter!;
         if (properties != null && properties.Any()) qp["$select"] = string.Join(",", properties);
         var uri = JoinUriQuery(
-            "https://graph.microsoft.com/v1.0",
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "events"),
             qp);
-        var doc = await InvokeGraphApiAsync("GET", uri, headers).ConfigureAwait(false);
+        var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri, headers).ConfigureAwait(false);
         var events = new List<Dictionary<string, object>>();
         if (doc.RootElement.TryGetProperty("value", out var val) && val.ValueKind == JsonValueKind.Array) {
             foreach (var item in val.EnumerateArray()) {
@@ -459,13 +459,13 @@ public static partial class MicrosoftGraphUtils {
             return ev;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         var body = JsonSerializer.Serialize(ev, GraphJsonContext.Default.GraphEvent);
         var uri = JoinUriQuery(
-            "https://graph.microsoft.com/v1.0",
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "events"));
-        var doc = await InvokeGraphApiAsync("POST", uri, headers, body).ConfigureAwait(false);
+        var doc = await InvokeGraphApiAsync(credential.Cloud, "POST", uri, headers, body).ConfigureAwait(false);
         var created = JsonSerializer.Deserialize(doc.RootElement.GetRawText(), GraphJsonContext.Default.GraphEvent);
         if (created is null) {
             throw new InvalidDataException("Microsoft Graph returned an invalid event response.");
@@ -496,18 +496,55 @@ public static partial class MicrosoftGraphUtils {
             return ev;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         var body = JsonSerializer.Serialize(ev, GraphJsonContext.Default.GraphEvent);
         var uri = JoinUriQuery(
-            "https://graph.microsoft.com/v1.0",
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "events", eventId));
-        var doc = await InvokeGraphApiAsync("PATCH", uri, headers, body).ConfigureAwait(false);
+        var doc = await InvokeGraphApiAsync(credential.Cloud, "PATCH", uri, headers, body).ConfigureAwait(false);
         var updated = JsonSerializer.Deserialize(doc.RootElement.GetRawText(), GraphJsonContext.Default.GraphEvent);
         if (updated is null) {
             throw new InvalidDataException("Microsoft Graph returned an invalid event response.");
         }
         return updated;
+    }
+
+    /// <summary>Reads the automatic replies (out of office) of a mailbox. Needs the MailboxSettings.Read permission.</summary>
+    /// <param name="credential">Credential used to authorize the request.</param>
+    /// <param name="userPrincipalName">Mailbox to read.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public static async Task<GraphAutomaticReplies> GetAutomaticRepliesAsync(
+        GraphCredential credential,
+        string userPrincipalName,
+        CancellationToken cancellationToken = default) {
+        var headers = new Dictionary<string, string> { ["Authorization"] = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false) };
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailboxSettings", "automaticRepliesSetting"));
+        using var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return GraphAutomaticReplies.Parse(userPrincipalName, doc.RootElement);
+    }
+
+    /// <summary>
+    /// Changes the automatic replies (out of office) of a mailbox and returns the result. Properties left null keep their value.
+    /// Needs the MailboxSettings.ReadWrite permission.
+    /// </summary>
+    /// <param name="credential">Credential used to authorize the request.</param>
+    /// <param name="userPrincipalName">Mailbox to change.</param>
+    /// <param name="update">Properties to change.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public static async Task<GraphAutomaticReplies> SetAutomaticRepliesAsync(
+        GraphCredential credential,
+        string userPrincipalName,
+        GraphAutomaticRepliesUpdate update,
+        CancellationToken cancellationToken = default) {
+        if (update == null) throw new ArgumentNullException(nameof(update));
+        string body = update.ToJson();
+        var headers = new Dictionary<string, string> { ["Authorization"] = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false) };
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailboxSettings"));
+        using var doc = await InvokeGraphApiAsync(credential.Cloud, "PATCH", uri, headers, body, cancellationToken).ConfigureAwait(false);
+        return doc.RootElement.TryGetProperty("automaticRepliesSetting", out var setting)
+            ? GraphAutomaticReplies.Parse(userPrincipalName, setting)
+            : throw new InvalidDataException("Microsoft Graph accepted the change but returned no automatic replies.");
     }
 
     /// <summary>
@@ -531,11 +568,11 @@ public static partial class MicrosoftGraphUtils {
             return;
         }
         var headers = new Dictionary<string, string>();
-        var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com").ConfigureAwait(false);
+        var token = await ConnectGraphAsync(credential).ConfigureAwait(false);
         headers["Authorization"] = token;
         var uri = JoinUriQuery(
-            "https://graph.microsoft.com/v1.0",
+            GraphV1(credential),
             BuildGraphPath("users", userPrincipalName, "events", eventId));
-        await InvokeGraphApiAsync("DELETE", uri, headers).ConfigureAwait(false);
+        await InvokeGraphApiAsync(credential.Cloud, "DELETE", uri, headers).ConfigureAwait(false);
     }
 }

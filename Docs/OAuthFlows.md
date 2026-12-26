@@ -43,7 +43,7 @@ Get-EmailGraphMessage -UserPrincipalName 'invoices@contoso.com' -Limit 10
 ```
 
 In .NET, set `GraphCredential.UseManagedIdentity` and pass the credential to the methods of `MicrosoftGraphUtils`. When you
-get the token yourself with `ConnectO365GraphAsync`, set `resource` to `https://graph.microsoft.com`; its default is another
+get the token yourself with `ConnectO365GraphAsync`, set `resource` to `https://graph.microsoft.com`, or to the Graph host of your cloud; its default is another
 API and is refused for a managed identity. `GraphAuthenticationClient` signs in app registrations only.
 
 Add `-ClientId` with the client ID of a user-assigned identity. Azure can take up to a day to apply a changed permission,
@@ -104,7 +104,7 @@ Set `authFlow` once and the profile gets a new token whenever it needs one, in P
 
 See [Configuration and Usage](Configuration-and-Usage.md#microsoft-365-profiles-without-a-user) for the commands.
 
-An SMTP, IMAP or POP3 profile that has stored secrets can't change `authMode`, `clientId`, `tenantId`, or switch
+An SMTP, IMAP or POP3 profile that has stored secrets can't change `authMode`, `clientId`, `tenantId`, `cloud`, or switch
 `authFlow` to or from `appOnly`. To move from a password to app sign-in, create a new profile, or remove the stored
 secrets first.
 
@@ -121,6 +121,58 @@ password. Graph profiles can queue messages.
 | `AADSTS7000215`, `AADSTS7000222` | The client secret is wrong or has expired. Use its value, not its ID. |
 | The server rejects the token (SMTP, IMAP, POP3) | The Exchange permission and consent, the object ID used for `New-ServicePrincipal`, the mailbox permission, and whether the protocol is on for the mailbox. |
 | The connection is not encrypted | Mailozaurr doesn't send an access token in clear text. Use SSL/TLS or STARTTLS. |
+
+## US Government and China clouds
+
+Tenants in GCC High, DoD and China (21Vianet) have their own sign-in and mail servers. Name the cloud when you sign in.
+The connection or credential carries it, so later commands need nothing. GCC tenants use the worldwide cloud, which is
+the default.
+
+| `-Cloud` | Microsoft Graph | Sign-in | IMAP and POP3 | SMTP |
+| --- | --- | --- | --- | --- |
+| `Global` | `graph.microsoft.com` | `login.microsoftonline.com` | `outlook.office365.com` | `smtp.office365.com` |
+| `USGov` (GCC High) | `graph.microsoft.us` | `login.microsoftonline.us` | `outlook.office365.us` | `outlook.office365.us` |
+| `USGovDoD` | `dod-graph.microsoft.us` | `login.microsoftonline.us` | `outlook-dod.office365.us` | `outlook-dod.office365.us` |
+| `China` | `microsoftgraph.chinacloudapi.cn` | `login.partner.microsoftonline.cn` | `partner.outlook.cn` | `smtp.partner.outlook.cn` |
+
+```powershell
+Connect-EmailGraph -ClientId '<app id>' -DirectoryId '<tenant id>' -ClientSecretSecretName 'graph' -Cloud USGov
+Get-EmailGraphMessage -UserPrincipalName 'invoices@contoso.us' -Limit 10
+
+$credential = ConvertTo-GraphCredential -ClientId '<app id>' -DirectoryId '<tenant id>' -SecretName 'graph' -Cloud USGov
+Send-EmailMessage -Graph -Credential $credential -From 'alerts@contoso.us' -To 'ops@contoso.us' -Subject 'Backup' -Text 'Done'
+
+$mail = Connect-OAuthO365 -Login 'alerts@contoso.us' -ClientID '<app id>' -TenantID '<tenant id>' -ClientSecretSecretName 'mail' -Cloud USGov
+$imap = Connect-IMAP -Server 'outlook.office365.us' -OAuth2 -Credential $mail
+```
+
+- `ConvertTo-GraphCredential` writes the cloud after the tenant ID in the user name, as in `<app id>@<tenant id>|USGov`.
+  A credential you make yourself can do the same.
+- The credential from `Connect-OAuthO365` holds only the mailbox and its token, so name the mail server of the same cloud.
+- `-MgGraphRequest` uses the cloud of `Connect-MgGraph -Environment`.
+- Profiles take the setting `cloud`. `mailozaurr profile graph-bootstrap` and `graph-login` have `--cloud`. Profiles
+  without the setting use the worldwide cloud. The cloud of a profile with stored secrets can't be changed.
+- In .NET, set `GraphCredential.Cloud` or `OAuthCredential.Cloud`. `MicrosoftCloudEndpoints.For` returns the hosts.
+
+Microsoft Graph requests stay in their cloud. Mailozaurr refuses page links, change cursors and upload addresses that
+lead elsewhere, and doesn't follow redirects. `Connect-IMAP`, `Connect-POP3` and `Send-EmailMessage -Server` send the token
+to the server you name, so check that name. SMTP, IMAP and POP3 profiles with `authFlow=appOnly` or a `cloud` setting are
+checked before they sign in.
+
+Earlier versions don't know the `cloud` setting and use the worldwide cloud. When several computers or programs share
+profiles or a message queue, update all of them before you add a tenant in another cloud.
+
+Microsoft lists the hosts under [national cloud deployments](https://learn.microsoft.com/graph/deployments) and
+[Microsoft Entra authentication and national clouds](https://learn.microsoft.com/entra/identity-platform/authentication-national-cloud).
+The mail servers of the US Government clouds come from its endpoint lists for
+[GCC High](https://learn.microsoft.com/microsoft-365/enterprise/microsoft-365-u-s-government-gcc-high-endpoints) and
+[DoD](https://learn.microsoft.com/microsoft-365/enterprise/microsoft-365-u-s-government-dod-endpoints), which name one host
+for IMAP, POP3 and SMTP, including port 587. They don't list `smtp.office365.us`, but you can use that name with GCC High
+if your administrator gives it to you. Microsoft's guide for sending from devices and applications names only
+`smtp.office365.com`, the server of the worldwide cloud.
+
+Microsoft documents OAuth scopes for IMAP, POP3 and SMTP only for the worldwide cloud. For the other clouds Mailozaurr asks for
+the same permissions on their Exchange Online host; `-Scopes` of `Connect-OAuthO365` replaces them when a user signs in.
 
 ## Device code authentication
 

@@ -44,7 +44,7 @@ public class GraphDraftTests {
         SetHttpClient(graph, handler);
         try {
             await Assert.ThrowsAsync<InvalidDataException>(() =>
-                graph.SendFileChunks("https://upload.test/session", path, fileSize: 2));
+                graph.SendFileChunks("https://outlook.office.com/session", path, fileSize: 2));
             Assert.Empty(handler.Requests);
         } finally {
             File.Delete(path);
@@ -114,7 +114,7 @@ public class GraphDraftTests {
         File.WriteAllBytes(path, new byte[3_100_000]);
         var handler = new RecordingHandler(
             new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft-id\"}") },
-            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://upload.test/session\"}") },
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://outlook.office.com/session\"}") },
             new HttpResponseMessage(HttpStatusCode.Created),
             new HttpResponseMessage(HttpStatusCode.Accepted));
         using var graph = new Graph {
@@ -136,7 +136,7 @@ public class GraphDraftTests {
             Assert.DoesNotContain(handler.Requests, request => request.RequestUri!.AbsolutePath.EndsWith("/sendMail", StringComparison.OrdinalIgnoreCase));
             Assert.Contains(handler.Requests, request => request.RequestUri!.AbsolutePath.Contains("/mailfolders/drafts/messages", StringComparison.OrdinalIgnoreCase));
             Assert.Contains(handler.Requests, request => request.RequestUri!.AbsolutePath.EndsWith("/createUploadSession", StringComparison.OrdinalIgnoreCase));
-            Assert.Contains(handler.Requests, request => request.Method == HttpMethod.Put && request.RequestUri!.Host == "upload.test");
+            Assert.Contains(handler.Requests, request => request.Method == HttpMethod.Put && request.RequestUri!.Host == "outlook.office.com");
             Assert.Contains(handler.Requests, request => request.RequestUri!.AbsolutePath.EndsWith("/messages/draft-id/send", StringComparison.OrdinalIgnoreCase));
         } finally {
             File.Delete(path);
@@ -151,7 +151,7 @@ public class GraphDraftTests {
         File.WriteAllBytes(attachmentPath, new byte[3_100_000]);
         var handler = new RecordingHandler(
             new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft-id\"}") },
-            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://upload.test/session\"}") },
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://outlook.office.com/session\"}") },
             new HttpResponseMessage(HttpStatusCode.Created),
             new HttpResponseMessage(HttpStatusCode.Accepted));
         using var graph = new Graph {
@@ -280,7 +280,7 @@ public class GraphDraftTests {
         var bytes = new byte[3_100_000];
         var handler = new RecordingHandler(
             new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft-id\"}") },
-            new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"uploadUrl\":\"https://upload.example/session\"}") },
+            new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"uploadUrl\":\"https://outlook.office.com/session\"}") },
             new HttpResponseMessage(HttpStatusCode.Accepted),
             new HttpResponseMessage(HttpStatusCode.Accepted));
         using var graph = new Graph {
@@ -323,7 +323,7 @@ public class GraphDraftTests {
         var source = new CountingAttachmentSource(new byte[3_100_000]);
         var handler = new RecordingHandler(
             new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft-id\"}") },
-            new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"uploadUrl\":\"https://upload.example/session\"}") },
+            new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"uploadUrl\":\"https://outlook.office.com/session\"}") },
             new HttpResponseMessage(HttpStatusCode.Accepted),
             new HttpResponseMessage(HttpStatusCode.Accepted));
         using var graph = new Graph {
@@ -610,7 +610,7 @@ public class GraphDraftTests {
         var handler = new RecordingHandler(
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"token\",\"token_type\":\"Bearer\"}") },
             new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft-id\"}") },
-            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://upload.test/session\"}") },
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://outlook.office.com/session\"}") },
             new HttpResponseMessage(HttpStatusCode.Created),
             new HttpResponseMessage(HttpStatusCode.Accepted));
         using var graph = new Graph {
@@ -691,7 +691,7 @@ public class GraphDraftTests {
         File.WriteAllBytes(attachmentPath, new byte[3_100_000]);
         var handler = new RecordingHandler(
             new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{\"id\":\"draft-id\"}") },
-            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://upload.test/session\"}") },
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"uploadUrl\":\"https://outlook.office.com/session\"}") },
             new HttpResponseMessage(HttpStatusCode.Created),
             new HttpResponseMessage(HttpStatusCode.Accepted));
         using var graph = new Graph {

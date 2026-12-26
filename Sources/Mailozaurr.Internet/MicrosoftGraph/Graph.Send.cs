@@ -68,7 +68,7 @@ public partial class Graph {
         }
 
         LogCollector.LogVerbose("Send-EmailMessage - Sending email via Graph API");
-        var uri = MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1,
+        var uri = MicrosoftGraphUtils.BuildGraphUri(GraphV1,
             MicrosoftGraphUtils.BuildGraphPath("users", MessageContainer.Message.From!.Email.Address, "sendMail"));
         return await SubmitMessageAsync(uri, MessageJson, policy, stopwatch, throwOnFailure: false, cancellationToken).ConfigureAwait(false);
     }
@@ -79,7 +79,7 @@ public partial class Graph {
         if (DryRun) return GraphDryRunResult(stopwatch);
         if (policy?.MaxConcurrency > 0) MicrosoftGraphUtils.MaxConcurrentRequests = policy.MaxConcurrency;
         LogCollector.LogVerbose("Send-EmailMessage - Sending the prepared message via Graph API");
-        var uri = MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1,
+        var uri = MicrosoftGraphUtils.BuildGraphUri(GraphV1,
             MicrosoftGraphUtils.BuildGraphPath("users", Helpers.GetEmailAddress(From!), "sendMail"));
         return await SubmitMessageAsync(uri, PreparedMimeContent, policy, stopwatch, throwOnFailure: false, cancellationToken,
             GraphMimeContent.MediaType).ConfigureAwait(false);
@@ -120,7 +120,7 @@ public partial class Graph {
         }
     }
 
-    private string DraftSendUri(GraphMessage draft) => MicrosoftGraphUtils.BuildGraphUri(GraphEndpoint.V1,
+    private string DraftSendUri(GraphMessage draft) => MicrosoftGraphUtils.BuildGraphUri(GraphV1,
         MicrosoftGraphUtils.BuildGraphPath("users", MessageContainer.Message.From!.Email.Address, "messages", draft.Id!, "send"));
 
     private GraphSmtpResult GraphDryRunResult(Stopwatch stopwatch) {
@@ -217,6 +217,7 @@ public partial class Graph {
             return new GraphSmtpResult(false, EmailAction.Send, SentTo, SentFrom, "GraphAPI", 0, operationStopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
         }
         GraphCredential credential = GraphCredential.FromUserNameParts(ApplicationID, TenantDomain, ApplicationKey);
+        credential.Cloud = Cloud;
         var request = CreateBatchSendRequest();
         if (GetBatchPayloadSize(request) > GraphPayloadLimitBytes) {
             TryRouteConvertedFileAttachmentsThroughUploadSession();
@@ -241,11 +242,10 @@ public partial class Graph {
             return await TrySmtpFallbackAsync(policy, result, cancellationToken).ConfigureAwait(false);
         }
         AttachmentDescriptorLifetime.MarkSendAttempted(Attachments?.OfType<AttachmentDescriptor>());
-        var token = await MicrosoftGraphUtils.ConnectO365GraphAsync(credential, credential.DirectoryId,
-            "https://graph.microsoft.com", cancellationToken).ConfigureAwait(false);
+        var token = await MicrosoftGraphUtils.ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<GraphBatchResult> results;
         try {
-            results = await MicrosoftGraphUtils.SendAuthorizedBatchAsync(token, new[] { request }, cancellationToken).ConfigureAwait(false);
+            results = await MicrosoftGraphUtils.SendAuthorizedBatchAsync(Cloud, token, new[] { request }, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (!cancellationToken.IsCancellationRequested && !GraphRetryHelper.IsUnsubmittedSend(ex)) {
             throw new GraphDeliveryUnknownException(ex);
         }
@@ -369,7 +369,7 @@ public partial class Graph {
         var messageJson = JsonSerializer.Serialize(MessageContainer.Message, GraphJsonContext.Default.GraphMessage);
 
         var draftRequestUri = MicrosoftGraphUtils.BuildGraphUri(
-            GraphEndpoint.V1,
+            GraphV1,
             MicrosoftGraphUtils.BuildGraphPath(
                 "users",
                 MessageContainer.Message.From!.Email.Address,

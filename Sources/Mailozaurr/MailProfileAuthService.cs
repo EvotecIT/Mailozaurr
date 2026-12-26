@@ -198,8 +198,16 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
         var mailbox = FirstNonEmpty(request.Mailbox, profile.Settings.TryGetValue(MailProfileSettingsKeys.Mailbox, out var existingMailbox) ? existingMailbox : null, profile.DefaultMailbox, login);
         var clientId = FirstNonEmpty(request.ClientId, profile.Settings.TryGetValue(MailProfileSettingsKeys.ClientId, out var clientIdSetting) ? clientIdSetting : null);
         var tenantId = FirstNonEmpty(request.TenantId, profile.Settings.TryGetValue(MailProfileSettingsKeys.TenantId, out var tenantIdSetting) ? tenantIdSetting : null);
+        MicrosoftCloud savedCloud;
+        try {
+            savedCloud = MailProfileAppSignIn.GetCloud(profile);
+        } catch (InvalidOperationException ex) {
+            return Failure("cloud_invalid", ex.Message, profile.Id, MailProfileKind.Graph);
+        }
+        var cloud = request.Cloud ?? savedCloud;
+        MailProfileAppSignIn.SetCloud(profile, cloud);
         var redirectUri = FirstNonEmpty(request.RedirectUri, profile.Settings.TryGetValue(MailProfileSettingsKeys.RedirectUri, out var redirectUriSetting) ? redirectUriSetting : null)
-            ?? MailProfileAuthDefaults.GraphRedirectUri;
+            ?? MicrosoftCloudEndpoints.For(cloud).NativeClientRedirectUri;
 
         if (string.IsNullOrWhiteSpace(clientId)) {
             return Failure("client_id_required", "Graph login requires a client id.", profile.Id, MailProfileKind.Graph);
@@ -214,8 +222,9 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
             Mailbox = mailbox,
             ClientId = clientId,
             TenantId = tenantId,
+            Cloud = cloud,
             RedirectUri = redirectUri,
-            Scopes = NormalizeScopes(request.Scopes, ResolveStoredScopes(profile, MailProfileAuthDefaults.GraphScopes))
+            Scopes = NormalizeScopes(request.Scopes, ResolveStoredScopes(profile, MailProfileAuthDefaults.GetGraphScopes(cloud)))
         };
         var credential = await _loginGraphAsync(effectiveRequest, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(credential.AccessToken)) {
@@ -329,12 +338,14 @@ public sealed class MailProfileAuthService : IMailProfileAuthService {
 
     private static Task<OAuthCredential> DefaultLoginGraphAsync(GraphProfileLoginRequest request, CancellationToken cancellationToken) {
         cancellationToken.ThrowIfCancellationRequested();
+        var cloud = request.Cloud ?? MicrosoftCloud.Global;
         return OAuthHelpers.AcquireO365TokenCachedAsync(
+            cloud,
             request.Login,
             request.ClientId!,
             request.TenantId!,
             request.RedirectUri!,
-            request.Scopes ?? MailProfileAuthDefaults.GraphScopes);
+            request.Scopes ?? MailProfileAuthDefaults.GetGraphScopes(cloud));
     }
 
     private static MailProfile CloneProfile(MailProfile profile) => new() {

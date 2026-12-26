@@ -139,7 +139,7 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "PATCH")
-            .AddParameter("Uri", uri)
+            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(uri))
             .AddParameter("Body", body)
             .AddParameter("ContentType", "application/json");
         var results = ps.Invoke();

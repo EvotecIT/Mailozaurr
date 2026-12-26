@@ -52,6 +52,7 @@ public static partial class CliRunner {
                     UseManagedIdentity = parseResult.HasFlag("managed-identity"),
                     ClientId = parseResult.GetOption("client-id"),
                     TenantId = parseResult.GetOption("tenant-id"),
+                    Cloud = ParseCloud(parseResult.GetOption("cloud")),
                     ClientSecret = await ResolveSensitiveOptionAsync(parseResult, "client-secret", input).ConfigureAwait(false),
                     ClientSecretReference = parseResult.GetOption("client-secret-ref"),
                     AccessToken = await ResolveSensitiveOptionAsync(parseResult, "access-token", input).ConfigureAwait(false),
@@ -90,6 +91,7 @@ public static partial class CliRunner {
                     Mailbox = parseResult.GetOption("mailbox"),
                     ClientId = parseResult.GetOption("client-id"),
                     TenantId = parseResult.GetOption("tenant-id"),
+                    Cloud = ParseCloud(parseResult.GetOption("cloud")),
                     RedirectUri = parseResult.GetOption("redirect-uri"),
                     Scopes = parseResult.GetOptionValues("scope")
                         .Where(value => !string.IsNullOrWhiteSpace(value))

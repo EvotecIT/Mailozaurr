@@ -136,7 +136,7 @@ public class OAuthHelpersCachedTokenTests {
         string redirectUri,
         string[] scopes) {
         var method = typeof(OAuthHelpers).GetMethod("BuildO365CacheKey", BindingFlags.Static | BindingFlags.NonPublic);
-        return (string)method!.Invoke(null, new object[] { login, clientId, tenantId, redirectUri, scopes })!;
+        return (string)method!.Invoke(null, new object[] { login, clientId, tenantId, redirectUri, scopes, MicrosoftCloud.Global })!;
     }
 
     private static async Task PersistO365CredentialAsync(

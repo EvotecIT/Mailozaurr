@@ -162,6 +162,7 @@ public sealed partial class MailMcpTools {
         [Description("Optional secret reference in the form '<profile-id>:<secret-name>' or '<secret-name>' for the certificate password.")] string? certificatePasswordReference = null,
         [Description("Compatibility parameter. Cross-profile secret references are rejected until typed audience policy is available.")] bool allowCrossProfileSecretReferences = false,
         [Description("When true, signs in with the managed identity of the Azure resource this server runs on and stores no secret. Set clientId only for a user-assigned identity.")] bool useManagedIdentity = false,
+        [Description("Optional Microsoft 365 cloud of the tenant: Global, USGov, USGovDoD or China. Defaults to the one the profile uses.")] string? cloud = null,
         CancellationToken cancellationToken = default) {
         var result = await _application.ProfileBootstrap.SaveGraphProfileAsync(new GraphProfileBootstrapRequest {
             ProfileId = profileId,
@@ -173,6 +174,7 @@ public sealed partial class MailMcpTools {
             UseManagedIdentity = useManagedIdentity,
             ClientId = clientId,
             TenantId = tenantId,
+            Cloud = cloud == null ? null : MicrosoftCloudEndpoints.ParseCloud(cloud),
             ClientSecretReference = clientSecretReference,
             AccessTokenReference = accessTokenReference,
             CertificatePath = certificatePath,
@@ -231,6 +233,7 @@ public sealed partial class MailMcpTools {
         [Description("Optional tenant/directory identifier override.")] string? tenantId = null,
         [Description("Optional redirect URI override for the interactive flow.")] string? redirectUri = null,
         [Description("Optional scopes override.")] string[]? scopes = null,
+        [Description("Optional Microsoft 365 cloud of the tenant: Global, USGov, USGovDoD or China. Defaults to the one the profile uses.")] string? cloud = null,
         CancellationToken cancellationToken = default) =>
         _application.ProfileAuth.LoginGraphAsync(new GraphProfileLoginRequest {
             ProfileId = profileId,
@@ -238,6 +241,7 @@ public sealed partial class MailMcpTools {
             Mailbox = mailbox,
             ClientId = clientId,
             TenantId = tenantId,
+            Cloud = cloud == null ? null : MicrosoftCloudEndpoints.ParseCloud(cloud),
             RedirectUri = redirectUri,
             Scopes = scopes
         }, cancellationToken);

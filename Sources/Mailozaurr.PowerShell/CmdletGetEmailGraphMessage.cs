@@ -219,7 +219,7 @@ public sealed class CmdletGetEmailGraphMessage : AsyncPSCmdlet {
             query);
 
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
-        var parameters = new Hashtable { { "Method", "GET" }, { "Uri", uri } };
+        var parameters = new Hashtable { { "Method", "GET" }, { "Uri", GraphRequestRoute.ForMgGraph(uri) } };
         ps.AddCommand("Invoke-MgGraphRequest");
         ps.AddParameters(parameters);
         var results = ps.Invoke();

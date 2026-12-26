@@ -89,7 +89,7 @@ public class CmdletGetGraphMailboxPermission : AsyncPSCmdlet {
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "GET")
-            .AddParameter("Uri", uri);
+            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(uri));
         var results = ps.Invoke();
         foreach (var res in results) WriteObject(res);
     }

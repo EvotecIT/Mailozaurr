@@ -23,6 +23,11 @@ public class OAuthCredential {
     public DateTimeOffset ExpiresOn { get; set; }
 
     /// <summary>
+    /// The Microsoft 365 cloud that issued the token. A client made from this credential sends the token to no other cloud.
+    /// </summary>
+    public MicrosoftCloud Cloud { get; set; }
+
+    /// <summary>
     /// The refresh token, if available.
     /// </summary>
     public string? RefreshToken { get; set; }

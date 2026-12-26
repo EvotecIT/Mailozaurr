@@ -59,8 +59,8 @@ public static class PreparedMailFile {
         // The loaded document does not keep the bytes of the file, so they come from the file while both still say the same.
         if (message.Format == MailFileFormat.Eml && LoadUnchangedSource(message) is { } source) return PreparedMessage.FromMimeMessage(source);
         PreparedMessage prepared = FromEmailDocument(message.OfficeDocument);
-        if (prepared.IsProtected && message.HasChangedBody) {
-            throw new MessageContentException("The body of the signed or encrypted message was changed, and its protected content can't be written again. Send the original file, or make a new message.");
+        if (prepared.IsProtected && (message.HasChangedBody || message.HasChangedAttachments)) {
+            throw new MessageContentException("The body or attachments of the signed or encrypted message were changed, and its protected content can't be written again. Send the original file, or make a new message.");
         }
         return prepared;
     }

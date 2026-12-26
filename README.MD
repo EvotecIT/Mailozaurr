@@ -704,6 +704,8 @@ This will make sure the project has required libraries.
   - [x] Save Mail Messages
   - [x] Mark messages read or unread with `Set-GraphMessage`
   - [x] Wait for new Graph messages with the `Wait-GraphMessage` cmdlet
+  - [x] Read and set automatic replies (out of office) with `Get-GraphAutomaticReply` and `Set-GraphAutomaticReply`
+  - [x] US Government (GCC High, DoD) and China clouds with [`-Cloud`](Docs/OAuthFlows.md#us-government-and-china-clouds)
   - [x] Search Graph mailboxes with `Search-GraphMailbox` returning message info (use `-Count` to limit results)
   - [x] Message cmdlets output friendly wrappers exposing From, To, Subject, Date and body text
 - Pipeline input is supported for Graph connection objects when retrieving

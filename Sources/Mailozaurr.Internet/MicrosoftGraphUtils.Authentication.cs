@@ -18,7 +18,7 @@ public static partial class MicrosoftGraphUtils {
                 ["client_id"] = credential.ClientId,
                 ["client_secret"] = credential.ClientSecret ?? string.Empty
             };
-            string url = $"https://login.microsoftonline.com/{Uri.EscapeDataString(tenant)}/oauth2/token";
+            string url = $"{MicrosoftCloudEndpoints.For(credential.Cloud).LoginAddress}{Uri.EscapeDataString(tenant)}/oauth2/token";
             await ConcurrencySemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
             HttpResponseMessage? response = null;
             try {

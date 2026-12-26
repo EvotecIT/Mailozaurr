@@ -200,6 +200,9 @@ public sealed class ImapSentFolderResolverTests {
     [InlineData("Sent.Items", "Sent.Items")]
     [InlineData("Parent/Sent.Items", "Sent.Items")]
     [InlineData("Parent/Sent", "")]
+    [InlineData("Parent/Sent.Items", "")]
+    [InlineData("Parent\\Sent.Items", "")]
+    [InlineData("INBOX.Sent", "")]
     public void ASuppliedNameIsNotSplit(string fullName, string name) =>
         Assert.Equal(fullName, ImapSentFolderResolver.ResolveSentFolderName(null, new[] { new ImapSentFolderResolver.ImapFolderInfo { FullName = fullName, Name = name } }));
 

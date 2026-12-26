@@ -28,6 +28,9 @@ public sealed class GraphProfileBootstrapRequest {
     /// </summary>
     public bool UseManagedIdentity { get; set; }
 
+    /// <summary>Optional Microsoft 365 cloud of the tenant. Defaults to the one the profile already uses, or the worldwide one.</summary>
+    public MicrosoftCloud? Cloud { get; set; }
+
     /// <summary>Optional Graph client/application identifier.</summary>
     public string? ClientId { get; set; }
 

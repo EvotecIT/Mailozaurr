@@ -113,7 +113,7 @@ public class CmdletRemoveGraphMessage : AsyncPSCmdlet {
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "DELETE")
-            .AddParameter("Uri", uri)
+            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(uri))
             .AddParameter("ContentType", "application/json");
         ps.Invoke();
     }

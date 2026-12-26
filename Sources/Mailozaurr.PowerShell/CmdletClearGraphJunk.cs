@@ -222,7 +222,7 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "GET")
-            .AddParameter("Uri", listUri);
+            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(listUri));
         var results = ps.Invoke();
         var dict = results
             .OfType<PSObject>()
@@ -239,10 +239,10 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
                         .AddParameter("Method", "GET")
                         .AddParameter(
                             "Uri",
-                            MicrosoftGraphUtils.JoinUriQuery(
+                            GraphRequestRoute.ForMgGraph(MicrosoftGraphUtils.JoinUriQuery(
                                 GraphEndpoint.V1,
                                 MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id, "attachments"),
-                                new Dictionary<string, object> { ["$select"] = "name" }));
+                                new Dictionary<string, object> { ["$select"] = "name" })));
                     var attRes = attPs.Invoke();
                     var names = attRes
                         .OfType<PSObject>()
@@ -267,9 +267,9 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
                 .AddParameter("Method", "DELETE")
                 .AddParameter(
                     "Uri",
-                    MicrosoftGraphUtils.BuildGraphUri(
+                    GraphRequestRoute.ForMgGraph(MicrosoftGraphUtils.BuildGraphUri(
                         GraphEndpoint.V1,
-                        MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id!)))
+                        MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id!))))
                 .AddParameter("ContentType", "application/json");
             delPs.Invoke();
         }
@@ -290,7 +290,7 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "GET")
-            .AddParameter("Uri", listUri);
+            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(listUri));
         var results = ps.Invoke();
         var dict = results
             .OfType<PSObject>()
@@ -307,10 +307,10 @@ public sealed class CmdletClearGraphJunk : AsyncPSCmdlet {
                         .AddParameter("Method", "GET")
                         .AddParameter(
                             "Uri",
-                            MicrosoftGraphUtils.JoinUriQuery(
+                            GraphRequestRoute.ForMgGraph(MicrosoftGraphUtils.JoinUriQuery(
                                 GraphEndpoint.V1,
                                 MicrosoftGraphUtils.BuildGraphPath("users", UserPrincipalName!, "messages", id, "attachments"),
-                                new Dictionary<string, object> { ["$select"] = "name" }));
+                                new Dictionary<string, object> { ["$select"] = "name" })));
                     var attRes = attPs.Invoke();
                     var names = attRes
                         .OfType<PSObject>()

@@ -159,7 +159,7 @@ public class GraphApiClientMailboxTests {
 
     [Fact]
     public async System.Threading.Tasks.Task CreateAttachmentUploadSessionAsync_UsesAttachmentItemEnvelope() {
-        var json = "{\"uploadUrl\":\"https://upload.example/session\"}";
+        var json = "{\"uploadUrl\":\"https://outlook.office.com/session\"}";
         var handler = new RecordingHandler(new HttpResponseMessage(HttpStatusCode.OK) {
             Content = new StringContent(json)
         });
@@ -171,7 +171,7 @@ public class GraphApiClientMailboxTests {
             "m123",
             new GraphAttachmentItem("file", "a.txt", 10));
 
-        Assert.Equal("https://upload.example/session", session.UploadUrl);
+        Assert.Equal("https://outlook.office.com/session", session.UploadUrl);
         Assert.Single(handler.Requests);
         var body = await handler.Requests[0].Content!.ReadAsStringAsync();
         Assert.Contains("\"attachmentItem\"", body);

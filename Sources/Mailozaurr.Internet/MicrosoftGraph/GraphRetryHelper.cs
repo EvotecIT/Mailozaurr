@@ -62,6 +62,12 @@ internal static class GraphRetryHelper {
         }
     }
 
+    /// <summary>Returns the wait before a command repeats a request: the configured one, or a longer one the server asked for.</summary>
+    internal static TimeSpan GetRetryDelay(Exception exception, int configuredMilliseconds) {
+        TimeSpan configured = TimeSpan.FromMilliseconds(Math.Max(0, configuredMilliseconds));
+        return exception is GraphApiException { RetryAfter: { } requested } && requested > configured ? requested : configured;
+    }
+
     internal static bool IsThrottled(Exception ex) {
         if (ex is GraphApiException gex) {
             if ((int)gex.StatusCode == StatusTooManyRequests) {

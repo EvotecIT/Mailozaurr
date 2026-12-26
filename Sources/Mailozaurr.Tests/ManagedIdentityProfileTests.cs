@@ -21,7 +21,7 @@ public sealed class ManagedIdentityProfileTests {
     public async Task QueuedMessage_HoldsNoAppTokenAndSignsInAgainWhenDelivered(bool managedIdentity) {
         string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var application = managedIdentity
-            ? new GraphCredential { UseManagedIdentity = true, ClientId = Guid.NewGuid().ToString() }
+            ? new GraphCredential { UseManagedIdentity = true, ClientId = Guid.NewGuid().ToString(), Cloud = MicrosoftCloud.USGov }
             : new GraphCredential { ClientId = "client", DirectoryId = "tenant", ClientSecret = "secret" };
         try {
             var repository = new FilePendingMessageRepository(new PendingMessageRepositoryOptions { DirectoryPath = directory });
@@ -41,6 +41,7 @@ public sealed class ManagedIdentityProfileTests {
             await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendAsync(record, CancellationToken.None));
 
             Assert.Equal(managedIdentity, used!.UseManagedIdentity);
+            Assert.Equal(application.Cloud, used.Cloud);
             Assert.Equal(application.ClientId, used.ClientId);
             Assert.Equal(application.ClientSecret, used.ClientSecret);
             // A failed attempt saves the record again, so the new token must not be in it.
@@ -97,6 +98,9 @@ public sealed class ManagedIdentityProfileTests {
     [InlineData(MailProfileKind.Pop3, MailProfileAuthFlowNames.AppOnly, MailProfileSettingsKeys.AuthMode, "basic", "signs in with OAuth2")]
     [InlineData(MailProfileKind.Graph, MailProfileAuthFlowNames.ManagedIdentity, MailProfileSettingsKeys.ClientId, "my-identity", "must be a GUID")]
     [InlineData(MailProfileKind.Graph, MailProfileAuthFlowNames.ManagedIdentity, MailProfileSettingsKeys.CertificatePath, "a.pfx", "needs no certificate")]
+    [InlineData(MailProfileKind.Graph, MailProfileAuthFlowNames.ManagedIdentity, MailProfileSettingsKeys.Cloud, "Moon", "unknown value 'Moon'")]
+    [InlineData(MailProfileKind.Imap, MailProfileAuthFlowNames.AppOnly, MailProfileSettingsKeys.Cloud, "USGov", "'outlook.example.test' is not part of the USGov cloud")]
+    [InlineData(MailProfileKind.Imap, MailProfileAuthFlowNames.AppOnly, MailProfileSettingsKeys.Server, "outlook.office365.us", "not part of the Global cloud")]
     public void SettingsThatCannotWork_AreRejectedWhenTheProfileIsSaved(MailProfileKind kind, string flow, string? key, string? value, string expected) {
         MailProfile profile = AppOnlyMailTokenTests.Profile(kind, Guid.NewGuid().ToString(), flow);
         if (key != null && value == null) profile.Settings.Remove(key);

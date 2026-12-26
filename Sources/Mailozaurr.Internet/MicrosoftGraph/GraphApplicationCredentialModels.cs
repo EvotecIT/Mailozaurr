@@ -72,10 +72,10 @@ public enum GraphApplicationCredentialKind {
 
 /// <summary>Settings shared by application credential rotation.</summary>
 public sealed class GraphApplicationCredentialRotationOptions {
-    /// <summary>Entra authority host; defaults to the global authority.</summary>
+    /// <summary>Entra authority host; defaults to the one of <see cref="GraphCredential.Cloud"/>.</summary>
     public Uri? AuthorityHost { get; set; }
 
-    /// <summary>Token scopes; defaults to <c>https://graph.microsoft.com/.default</c>.</summary>
+    /// <summary>Token scopes; defaults to the Graph application scope of <see cref="GraphCredential.Cloud"/>.</summary>
     public IEnumerable<string>? Scopes { get; set; }
 
     /// <summary>Optional HTTP pipeline for token requests, passed to <see cref="GraphAuthenticationClient"/>.</summary>

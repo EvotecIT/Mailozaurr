@@ -9,6 +9,7 @@ internal static class MailProfileCredentialContextGuard {
         MailProfileSettingsKeys.AuthMode,
         MailProfileSettingsKeys.ClientId,
         MailProfileSettingsKeys.TenantId,
+        MailProfileSettingsKeys.Cloud,
         MailProfileSettingsKeys.AuthenticationEnabled,
         MailProfileSettingsKeys.SkipCertificateRevocation,
         MailProfileSettingsKeys.SkipCertificateValidation
@@ -22,7 +23,8 @@ internal static class MailProfileCredentialContextGuard {
 
     private static readonly string[] GraphCredentialContextKeys = {
         MailProfileSettingsKeys.ClientId,
-        MailProfileSettingsKeys.TenantId
+        MailProfileSettingsKeys.TenantId,
+        MailProfileSettingsKeys.Cloud
     };
 
     private static readonly string[] GmailCredentialContextKeys = {
@@ -119,6 +121,10 @@ internal static class MailProfileCredentialContextGuard {
         if (string.Equals(key, MailProfileSettingsKeys.Region, StringComparison.OrdinalIgnoreCase)) {
             normalizedFirst ??= "us-east-1";
             normalizedSecond ??= "us-east-1";
+        }
+        if (string.Equals(key, MailProfileSettingsKeys.Cloud, StringComparison.OrdinalIgnoreCase)) {
+            normalizedFirst ??= nameof(MicrosoftCloud.Global);
+            normalizedSecond ??= nameof(MicrosoftCloud.Global);
         }
         if (normalizedFirst == null || normalizedSecond == null) {
             return normalizedFirst == normalizedSecond;

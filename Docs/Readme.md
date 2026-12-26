@@ -38,11 +38,7 @@ Compares two email documents by their semantic content.
 Returns the native OfficeIMO.Email difference report. Import both artifacts first and keep their results open until comparison finishes.
 
 ### [Connect-EmailGraph](Connect-EmailGraph.md)
-Connects to Microsoft Graph using application credentials, certificates, device code, or on-behalf-of authentication.
-
-The Connect-EmailGraph cmdlet creates a Microsoft Graph connection for Mailozaurr cmdlets. It supports client secret, certificate, device code, and on-behalf-of flows, and can authenticate directly or from a prebuilt PSCredential.
-
-For new scripts, prefer the SecureString or SecretManagement parameter sets instead of passing secrets and tokens in plain text.
+Connects to Microsoft Graph using a managed identity, application credentials, certificates, device code, or on-behalf-of authentication.
 
 ### [Connect-IMAP](Connect-IMAP.md)
 Connects to an IMAP server and authenticates using credentials, OAuth2, or clear text.
@@ -59,9 +55,7 @@ The Connect-OAuthGoogle cmdlet initiates an interactive OAuth2 authentication fl
 For new scripts, prefer -ClientSecretSecureString or -ClientSecretSecretName rather than passing the client secret as plain text.
 
 ### [Connect-OAuthO365](Connect-OAuthO365.md)
-Obtains an OAuth2 access token for an Office 365 (Microsoft 365) account for use with IMAP, SMTP, or Microsoft Graph.
-
-The Connect-OAuthO365 cmdlet initiates an interactive OAuth2 authentication flow for an Office 365 account, returning a PSCredential object containing the access token. This credential can be used with other cmdlets (such as Connect-IMAP or Send-EmailMessage) that support OAuth2 authentication.
+Obtains an OAuth2 access token for a Microsoft 365 mailbox for use with IMAP, POP3 or SMTP.
 
 ### [Connect-POP3](Connect-POP3.md)
 Connects to a POP3 server and authenticates using credentials, OAuth2, or clear text.
@@ -90,16 +84,8 @@ The ConvertFrom-OAuth2Credential cmdlet converts a PSCredential containing an OA
 ### [ConvertTo-GraphCertificateCredential](ConvertTo-GraphCertificateCredential.md)
 Creates a PSCredential containing a Microsoft Graph access token obtained using certificate authentication.
 
-The ConvertTo-GraphCertificateCredential cmdlet authenticates with Microsoft Graph using a client certificate and returns a PSCredential with the access token. Pass it to Send-EmailMessage -Graph -Credential and acquire a new credential when the token expires.
-
-For new scripts, prefer -CertificatePasswordSecureString or -SecretName rather than passing the certificate password as plain text.
-
 ### [ConvertTo-GraphCredential](ConvertTo-GraphCredential.md)
 Creates a PSCredential object for Microsoft Graph authentication from client ID, secret, and directory ID.
-
-The ConvertTo-GraphCredential cmdlet creates a PSCredential object suitable for Microsoft Graph authentication, using the provided client ID, client secret, and directory (tenant) ID. The resulting credential can be used with cmdlets that require Graph authentication.
-
-For new scripts, prefer -ClientSecretSecureString or -SecretName instead of passing the client secret in plain text.
 
 ### [ConvertTo-MailgunCredential](ConvertTo-MailgunCredential.md)
 Creates a PSCredential object for Mailgun API authentication from an API key.
@@ -206,6 +192,9 @@ Retrieves messages using the Gmail API.
 
 ### [Get-GmailThread](Get-GmailThread.md)
 Retrieves Gmail threads using the Gmail API.
+
+### [Get-GraphAutomaticReply](Get-GraphAutomaticReply.md)
+Reads the automatic replies (out of office) of a mailbox via Microsoft Graph.
 
 ### [Get-GraphEvent](Get-GraphEvent.md)
 Retrieves calendar events using Microsoft Graph.
@@ -504,6 +493,9 @@ Sends an email using the Gmail API.
 
 ### [Send-JMAPEmail](Send-JMAPEmail.md)
 Sends an email through a JMAP profile.
+
+### [Set-GraphAutomaticReply](Set-GraphAutomaticReply.md)
+Changes the automatic replies (out of office) of a mailbox via Microsoft Graph.
 
 ### [Set-GraphEvent](Set-GraphEvent.md)
 Updates an existing calendar event via Microsoft Graph.

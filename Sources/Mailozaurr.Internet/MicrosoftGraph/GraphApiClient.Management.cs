@@ -33,7 +33,7 @@ public sealed partial class GraphApiClient {
         var output = new List<GraphInboxRule>();
         var resultLimit = ClampInt(top, 1, 999);
         var next = url.ToString();
-        var expectedPath = new Uri(_client.BaseAddress ?? new Uri("https://graph.microsoft.com/v1.0/"), userSegment + "/mailFolders/inbox/messageRules").AbsolutePath;
+        var expectedPath = new Uri(BaseAddress, userSegment + "/mailFolders/inbox/messageRules").AbsolutePath;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var page = 0; page < ClampInt(maxPages, 1, 500) && !string.IsNullOrWhiteSpace(next); page++) {
             if (!seen.Add(next!)) throw new InvalidDataException("Graph inbox-rule pagination returned a repeated continuation URL.");
@@ -107,7 +107,7 @@ public sealed partial class GraphApiClient {
         var output = new List<GraphEvent>();
         var resultLimit = ClampInt(top, 1, 999);
         var next = url.ToString();
-        var expectedPath = new Uri(_client.BaseAddress ?? new Uri("https://graph.microsoft.com/v1.0/"), BuildUserSegment(userId) + "/events").AbsolutePath;
+        var expectedPath = new Uri(BaseAddress, BuildUserSegment(userId) + "/events").AbsolutePath;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var page = 0; page < ClampInt(maxPages, 1, 500) && !string.IsNullOrWhiteSpace(next); page++) {
             if (!seen.Add(next!)) throw new InvalidDataException("Graph event pagination returned a repeated continuation URL.");
@@ -233,12 +233,9 @@ public sealed partial class GraphApiClient {
         if (!Uri.TryCreate(trimmed, UriKind.RelativeOrAbsolute, out var uri)) {
             throw new InvalidDataException("Graph returned an invalid continuation URL.");
         }
-        var origin = _client.BaseAddress ?? new Uri("https://graph.microsoft.com/v1.0/");
+        var origin = BaseAddress;
         var absolute = uri.IsAbsoluteUri ? uri : new Uri(origin, uri);
-        if (!string.Equals(absolute.Scheme, origin.Scheme, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(absolute.Host, origin.Host, StringComparison.OrdinalIgnoreCase) ||
-            absolute.Port != origin.Port ||
-            !string.IsNullOrEmpty(absolute.UserInfo) ||
+        if (!IsSameOrigin(absolute, origin) ||
             !string.IsNullOrEmpty(absolute.Fragment) ||
             !string.Equals(absolute.AbsolutePath, expectedPath, StringComparison.Ordinal)) {
             throw new InvalidDataException("Graph returned a continuation URL outside the configured Graph origin.");

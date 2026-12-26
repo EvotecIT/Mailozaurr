@@ -127,6 +127,7 @@ public sealed class MailProfileBootstrapService : IMailProfileBootstrapService {
 
         UpsertSetting(profile.Settings, MailProfileSettingsKeys.ClientId, effectiveClientId);
         UpsertSetting(profile.Settings, MailProfileSettingsKeys.TenantId, effectiveTenantId);
+        if (request.Cloud is { } cloud) MailProfileAppSignIn.SetCloud(profile, cloud);
         UpsertSetting(profile.Settings, MailProfileSettingsKeys.CertificatePath, effectiveCertificatePath);
         if (request.UseManagedIdentity) {
             profile.Settings[MailProfileSettingsKeys.AuthFlow] = MailProfileAuthFlowNames.ManagedIdentity;

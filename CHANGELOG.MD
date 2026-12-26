@@ -1,4 +1,13 @@
-﻿#### 3.1.0 - 2026.11.15
+﻿#### Unreleased
+
+- Microsoft 365 tenants in the US Government GCC High and DoD clouds and in China (21Vianet) work with `-Cloud USGov`, `USGovDoD` or `China` on `Connect-EmailGraph`, `Connect-OAuthO365`, `ConvertTo-GraphCredential` and `ConvertTo-GraphCertificateCredential`, with the profile setting `cloud`, and with `GraphCredential.Cloud` in .NET. The connection, credential or profile carries the cloud to later commands. The default is still the worldwide cloud, and saved profiles keep working. `-MgGraphRequest` follows the environment of `Connect-MgGraph`.
+- Microsoft Graph tokens stay in their cloud. Page links, change cursors and upload addresses that lead to another host are refused, and redirects are no longer followed.
+- `Get-GraphAutomaticReply` and `Set-GraphAutomaticReply` read and set automatic replies (out of office) with their schedule, the internal and external text and the external audience. Only the settings you give are changed. They need the `MailboxSettings.Read` or `MailboxSettings.ReadWrite` permission.
+- Deleting something through Microsoft Graph no longer reports an error after the deletion succeeded, when the answer has no content.
+- A signed Outlook message (`.msg`) with an added or removed attachment or a changed RTF body is refused instead of being sent without the change.
+- An IMAP folder given as `Parent/Sent.Items` without a separate name is recognized as the Sent folder.
+
+#### 3.1.0 - 2026.11.15
 
 I've added a shared delivery engine so applications can configure mail routes once and apply the same provider selection, retry and failover policy across SMTP, Microsoft Graph, Gmail, SendGrid, Mailgun and Amazon SES.
 
