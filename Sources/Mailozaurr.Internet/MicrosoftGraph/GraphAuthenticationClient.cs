@@ -53,9 +53,11 @@ public sealed class GraphAuthenticationClient : IDisposable {
                 builder = builder.WithHttpClientFactory(new ClientFactory(_httpClient), retryOnceOn5xx: false);
             }
             _application = builder.Build();
-        } catch (Exception) {
+        } catch (Exception exception) {
             _ownedCertificate?.Dispose();
             _httpClient?.Dispose();
+            // PlatformNotSupportedException is one of these. Its text names no secret, but the message stays our own.
+            if (exception is NotSupportedException) throw new CertificateNotSupportedException();
             throw new InvalidOperationException(MicrosoftGraphUtils.AuthenticationFailure);
         }
     }
@@ -100,6 +102,10 @@ public sealed class GraphAuthenticationClient : IDisposable {
         }
         return null;
     }
+
+    /// <summary>The certificate may be fine, but this platform or .NET version can't load it in this form.</summary>
+    internal sealed class CertificateNotSupportedException() : InvalidOperationException(
+        "This platform or .NET version can't load the certificate in this form. A PEM file needs .NET 5 or later (PowerShell 7); use a PFX file instead.");
 
     private sealed class ClientFactory(HttpClient client) : IMsalHttpClientFactory {
         public HttpClient GetHttpClient() => client;

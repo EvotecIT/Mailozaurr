@@ -398,6 +398,8 @@ public static class OAuthHelpers {
                     ? GraphAuthenticationError.Describe(rejected.ResponseBody, AppSignInFailure)
                     : AppSignInFailure + " The Microsoft sign-in service did not give a usable answer."
             };
+        } catch (GraphAuthenticationClient.CertificateNotSupportedException exception) {
+            throw new InvalidOperationException($"{AppSignInFailure} {exception.Message}");
         } catch (InvalidOperationException) {
             throw new InvalidOperationException(AppSignInFailure +
                 " Give a client secret, or a certificate file that can be read with this password and holds the private key.");

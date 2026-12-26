@@ -83,6 +83,18 @@ public sealed class AppOnlyMailTokenTests : IDisposable {
         }
     }
 
+#if NETFRAMEWORK
+    [Fact]
+    public async Task PemFileOnNetFramework_SaysThatTheFormatIsTheProblem() {
+        GraphCredential credential = App();
+        credential.CertificatePemPath = "app.pem";
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => TokenAsync(credential));
+
+        Assert.Contains("use a PFX file instead", error.Message);
+    }
+#endif
+
     [Fact]
     public async Task Rejection_NamesTheReasonWithoutProviderTextOrSecret() {
         Use(new GraphAuthenticationClientTests.TokenTransport {
