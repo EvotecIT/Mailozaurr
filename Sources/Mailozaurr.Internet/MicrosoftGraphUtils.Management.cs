@@ -510,6 +510,43 @@ public static partial class MicrosoftGraphUtils {
         return updated;
     }
 
+    /// <summary>Reads the automatic replies (out of office) of a mailbox. Needs the MailboxSettings.Read permission.</summary>
+    /// <param name="credential">Credential used to authorize the request.</param>
+    /// <param name="userPrincipalName">Mailbox to read.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public static async Task<GraphAutomaticReplies> GetAutomaticRepliesAsync(
+        GraphCredential credential,
+        string userPrincipalName,
+        CancellationToken cancellationToken = default) {
+        var headers = new Dictionary<string, string> { ["Authorization"] = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false) };
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailboxSettings", "automaticRepliesSetting"));
+        using var doc = await InvokeGraphApiAsync(credential.Cloud, "GET", uri, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return GraphAutomaticReplies.Parse(userPrincipalName, doc.RootElement);
+    }
+
+    /// <summary>
+    /// Changes the automatic replies (out of office) of a mailbox and returns the result. Properties left null keep their value.
+    /// Needs the MailboxSettings.ReadWrite permission.
+    /// </summary>
+    /// <param name="credential">Credential used to authorize the request.</param>
+    /// <param name="userPrincipalName">Mailbox to change.</param>
+    /// <param name="update">Properties to change.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public static async Task<GraphAutomaticReplies> SetAutomaticRepliesAsync(
+        GraphCredential credential,
+        string userPrincipalName,
+        GraphAutomaticRepliesUpdate update,
+        CancellationToken cancellationToken = default) {
+        if (update == null) throw new ArgumentNullException(nameof(update));
+        string body = update.ToJson();
+        var headers = new Dictionary<string, string> { ["Authorization"] = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false) };
+        var uri = JoinUriQuery(GraphV1(credential), BuildGraphPath("users", userPrincipalName, "mailboxSettings"));
+        using var doc = await InvokeGraphApiAsync(credential.Cloud, "PATCH", uri, headers, body, cancellationToken).ConfigureAwait(false);
+        return doc.RootElement.TryGetProperty("automaticRepliesSetting", out var setting)
+            ? GraphAutomaticReplies.Parse(userPrincipalName, setting)
+            : throw new InvalidDataException("Microsoft Graph accepted the change but returned no automatic replies.");
+    }
+
     /// <summary>
     /// Removes the specified calendar event.
     /// </summary>
