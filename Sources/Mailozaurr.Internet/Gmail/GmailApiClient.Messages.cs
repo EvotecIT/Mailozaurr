@@ -426,6 +426,56 @@ public sealed partial class GmailApiClient {
         return message;
     }
 
+    /// <summary>Adds a complete message to a mailbox, like an IMAP append. Nothing is sent, and Gmail does not filter or classify the message.</summary>
+    /// <remarks>
+    /// This calls <c>users.messages.insert</c> and uploads the bytes as they are. The largest message Gmail accepts is 150 MB.
+    /// </remarks>
+    /// <param name="userId">Mailbox address, or <c>me</c>.</param>
+    /// <param name="message">MIME bytes of the message.</param>
+    /// <param name="labelIds">Ids of the labels to apply.</param>
+    /// <param name="internalDateSource"><c>dateHeader</c> dates the message by its Date header, <c>receivedTime</c> by the time of the upload.</param>
+    /// <param name="cancellationToken">Token used to cancel the operation.</param>
+    /// <returns>The id, thread and labels of the new message.</returns>
+    /// <exception cref="GmailApiException">Gmail refused the message.</exception>
+    public async Task<GmailMessage> InsertAsync(
+        string userId,
+        byte[] message,
+        IReadOnlyCollection<string>? labelIds = null,
+        string internalDateSource = "dateHeader",
+        CancellationToken cancellationToken = default) {
+        ThrowIfDisposed();
+        if (message is null || message.Length == 0) throw new ArgumentException("A message is required.", nameof(message));
+        if (DryRun) return new GmailMessage { Id = string.Empty, ThreadId = string.Empty };
+
+        var baseAddress = _client.BaseAddress!;
+        var uri = new Uri(baseAddress, $"/upload{baseAddress.AbsolutePath}{BuildGmailUserSegment(userId)}/messages?uploadType=multipart&internalDateSource={Uri.EscapeDataString(internalDateSource)}");
+        var metadata = JsonSerializer.Serialize(
+            new GmailMessage { LabelIds = labelIds is null || labelIds.Count == 0 ? null : new List<string>(labelIds) },
+            GmailJsonContext.Default.GmailMessage);
+        using var content = new MultipartContent("related", "mail-" + Guid.NewGuid().ToString("N"));
+        content.Add(new StringContent(metadata, Encoding.UTF8, "application/json"));
+        var media = new ByteArrayContent(message);
+        media.Headers.ContentType = new MediaTypeHeaderValue("message/rfc822");
+        content.Add(media);
+
+        using var response = await PostAuthorizedAsync(uri.AbsoluteUri, content, cancellationToken).ConfigureAwait(false);
+        await ThrowIfAuthErrorAsync(response, cancellationToken).ConfigureAwait(false);
+#if NET5_0_OR_GREATER
+        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+#else
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+#endif
+        if (!response.IsSuccessStatusCode) {
+            throw new GmailApiException(response.StatusCode, $"Gmail users.messages.insert failed ({(int)response.StatusCode}).", json);
+        }
+        try {
+            return JsonSerializer.Deserialize(json, GmailJsonContext.Default.GmailMessage)
+                ?? throw new InvalidDataException("Gmail API returned an invalid insert response.");
+        } catch (JsonException ex) {
+            throw new GmailApiException("Failed to parse Gmail API insert response.", json, ex);
+        }
+    }
+
     /// <summary>
     /// Deletes a message by id.
     /// </summary>

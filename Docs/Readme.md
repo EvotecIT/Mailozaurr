@@ -129,6 +129,9 @@ The ConvertTo-SendGridCredential cmdlet creates a PSCredential object suitable f
 
 For new scripts, prefer -ApiKeySecureString or -SecretName instead of passing the API key as plain text.
 
+### [Copy-MailToMailbox](Copy-MailToMailbox.md)
+Uploads saved mail into an IMAP or Gmail mailbox, for example to move old PST files to a new server.
+
 ### [Disconnect-EmailGraph](Disconnect-EmailGraph.md)
 Clears Microsoft Graph credentials created by Connect-EmailGraph.
 

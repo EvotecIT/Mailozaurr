@@ -7844,6 +7844,525 @@ or server settings.</maml:para>
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
     <command:details>
+      <command:name>Copy-MailToMailbox</command:name>
+      <command:verb>Copy</command:verb>
+      <command:noun>MailToMailbox</command:noun>
+      <maml:description>
+        <maml:para>Uploads saved mail into an IMAP or Gmail mailbox, for example to move old PST files to a new server.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Reads EML, MSG, OFT, TNEF and EMLX files, mbox files, PST, OST, OLM and DBX stores, and mailbox directories such as Maildir. One message is read at a time, the source is not changed, and no mail is sent.</maml:para>
+      <maml:para>EML, EMLX, Maildir and mbox messages go up as they are stored, so their signatures stay valid. Only LF line ends become CRLF, as mail protocols require, and over IMAP a message without a line end at its end gets one. Outlook items are converted to MIME, and the report lists what the conversion did not keep. Contacts, appointments, tasks, notes and messages marked as deleted are skipped and counted.</maml:para>
+      <maml:para>Inbox, Sent, Drafts, Trash, Junk and Archive go to the folders the mailbox uses for them. Other folders are created. Single message files go to the Inbox. With TargetFolder, everything goes below that folder instead.</maml:para>
+      <maml:para>An IMAP server keeps the received date, the read, flagged, answered and draft state, and categories when the folder accepts keywords. Gmail keeps the read and flagged state, turns folders and categories into labels and dates a message by its Date header. A message without a read state is uploaded as read.</maml:para>
+      <maml:para>The journal file records every message, so the same command continues after an interruption without uploading a message twice. When the connection ends during an upload, the command looks for the message on the server before it tries again. The message counts as uploaded only when a new message in the target folder has the same content. If the command can't tell, for example because the server changes messages when it stores them, it reports the message as uncertain and does not upload it again. Keep the journal until the migration is finished, and run it with the same source paths, server and port. Do not change the sources between the runs: when messages are removed from an mbox file, the ones after them count as new.</maml:para>
+      <maml:para>Use WhatIf to see the folders and message counts first. It reads the sources and the folder list of the mailbox, and writes nothing.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="IMAP">
+        <maml:name>Copy-MailToMailbox</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Client</maml:name>
+          <maml:description>
+            <maml:para>IMAP connection from Connect-IMAP. Defaults to the current session.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">ImapConnectionInfo</command:parameterValue>
+          <dev:type>
+            <maml:name>ImapConnectionInfo</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>EndDate</maml:name>
+          <maml:description>
+            <maml:para>Uploads messages received before this time.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">DateTime</command:parameterValue>
+          <dev:type>
+            <maml:name>DateTime</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="true" pipelineInput="False" position="named" aliases="none">
+          <maml:name>ExcludeFolder</maml:name>
+          <maml:description>
+            <maml:para>Folder path patterns of a store to leave out, such as 'Deleted Items'. A matching folder's subfolders are left out too.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="true" pipelineInput="False" position="named" aliases="none">
+          <maml:name>IncludeFolder</maml:name>
+          <maml:description>
+            <maml:para>Folder path patterns of a store to upload, such as 'Inbox' or 'Inbox\Projects*'. A matching folder's subfolders are included. Messages outside any folder, such as those at the top of a Maildir, count as 'Inbox'.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>JournalPath</maml:name>
+          <maml:description>
+            <maml:para>File that records what was uploaded. Defaults to mailbox-upload.ACCOUNT.journal next to the first source.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="true" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="FullName">
+          <maml:name>Path</maml:name>
+          <maml:description>
+            <maml:para>Message files, mbox files, stores or mailbox directories. File names can have wildcards.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>SkipExisting</maml:name>
+          <maml:description>
+            <maml:para>Leaves out messages whose Message-ID is already in the target folder. The server is asked about every message, so this is slower. WhatIf counts these messages too.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>StartDate</maml:name>
+          <maml:description>
+            <maml:para>Uploads messages received on or after this time. The sent date counts when a message has no received date.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">DateTime</command:parameterValue>
+          <dev:type>
+            <maml:name>DateTime</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>StopOnItemError</maml:name>
+          <maml:description>
+            <maml:para>Stops at the first message that can't be read or uploaded instead of listing it in the report.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>TargetFolder</maml:name>
+          <maml:description>
+            <maml:para>Folder or label that receives everything, such as 'Old mail\2019'. The folders of the source are created below it.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the command runs.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts for confirmation before running the command.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+      <command:syntaxItem parameterSetName="Gmail">
+        <maml:name>Copy-MailToMailbox</maml:name>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Credential with the access token as the password, from Connect-OAuthGoogle. The token needs the scope gmail.modify or https://mail.google.com/.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>EndDate</maml:name>
+          <maml:description>
+            <maml:para>Uploads messages received before this time.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">DateTime</command:parameterValue>
+          <dev:type>
+            <maml:name>DateTime</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="true" pipelineInput="False" position="named" aliases="none">
+          <maml:name>ExcludeFolder</maml:name>
+          <maml:description>
+            <maml:para>Folder path patterns of a store to leave out, such as 'Deleted Items'. A matching folder's subfolders are left out too.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>GmailAccount</maml:name>
+          <maml:description>
+            <maml:para>Gmail account that receives the messages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="true" pipelineInput="False" position="named" aliases="none">
+          <maml:name>IncludeFolder</maml:name>
+          <maml:description>
+            <maml:para>Folder path patterns of a store to upload, such as 'Inbox' or 'Inbox\Projects*'. A matching folder's subfolders are included. Messages outside any folder, such as those at the top of a Maildir, count as 'Inbox'.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>JournalPath</maml:name>
+          <maml:description>
+            <maml:para>File that records what was uploaded. Defaults to mailbox-upload.ACCOUNT.journal next to the first source.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="true" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="FullName">
+          <maml:name>Path</maml:name>
+          <maml:description>
+            <maml:para>Message files, mbox files, stores or mailbox directories. File names can have wildcards.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>SkipExisting</maml:name>
+          <maml:description>
+            <maml:para>Leaves out messages whose Message-ID is already in the target folder. The server is asked about every message, so this is slower. WhatIf counts these messages too.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>StartDate</maml:name>
+          <maml:description>
+            <maml:para>Uploads messages received on or after this time. The sent date counts when a message has no received date.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">DateTime</command:parameterValue>
+          <dev:type>
+            <maml:name>DateTime</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>StopOnItemError</maml:name>
+          <maml:description>
+            <maml:para>Stops at the first message that can't be read or uploaded instead of listing it in the report.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>TargetFolder</maml:name>
+          <maml:description>
+            <maml:para>Folder or label that receives everything, such as 'Old mail\2019'. The folders of the source are created below it.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the command runs.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts for confirmation before running the command.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Client</maml:name>
+        <maml:description>
+          <maml:para>IMAP connection from Connect-IMAP. Defaults to the current session.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">ImapConnectionInfo</command:parameterValue>
+        <dev:type>
+          <maml:name>ImapConnectionInfo</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Credential</maml:name>
+        <maml:description>
+          <maml:para>Credential with the access token as the password, from Connect-OAuthGoogle. The token needs the scope gmail.modify or https://mail.google.com/.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">PSCredential</command:parameterValue>
+        <dev:type>
+          <maml:name>PSCredential</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>EndDate</maml:name>
+        <maml:description>
+          <maml:para>Uploads messages received before this time.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">DateTime</command:parameterValue>
+        <dev:type>
+          <maml:name>DateTime</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="true" pipelineInput="False" position="named" aliases="none">
+        <maml:name>ExcludeFolder</maml:name>
+        <maml:description>
+          <maml:para>Folder path patterns of a store to leave out, such as 'Deleted Items'. A matching folder's subfolders are left out too.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>GmailAccount</maml:name>
+        <maml:description>
+          <maml:para>Gmail account that receives the messages.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="true" pipelineInput="False" position="named" aliases="none">
+        <maml:name>IncludeFolder</maml:name>
+        <maml:description>
+          <maml:para>Folder path patterns of a store to upload, such as 'Inbox' or 'Inbox\Projects*'. A matching folder's subfolders are included. Messages outside any folder, such as those at the top of a Maildir, count as 'Inbox'.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>JournalPath</maml:name>
+        <maml:description>
+          <maml:para>File that records what was uploaded. Defaults to mailbox-upload.ACCOUNT.journal next to the first source.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="true" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="FullName">
+        <maml:name>Path</maml:name>
+        <maml:description>
+          <maml:para>Message files, mbox files, stores or mailbox directories. File names can have wildcards.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>SkipExisting</maml:name>
+        <maml:description>
+          <maml:para>Leaves out messages whose Message-ID is already in the target folder. The server is asked about every message, so this is slower. WhatIf counts these messages too.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>StartDate</maml:name>
+        <maml:description>
+          <maml:para>Uploads messages received on or after this time. The sent date counts when a message has no received date.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">DateTime</command:parameterValue>
+        <dev:type>
+          <maml:name>DateTime</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>StopOnItemError</maml:name>
+        <maml:description>
+          <maml:para>Stops at the first message that can't be read or uploaded instead of listing it in the report.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>TargetFolder</maml:name>
+        <maml:description>
+          <maml:para>Folder or label that receives everything, such as 'Old mail\2019'. The folders of the source are created below it.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>Mailozaurr.MailboxUpload.MailboxUploadReport</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Show what would be uploaded</maml:title>
+        <dev:code>$imap = Connect-IMAP -Server 'imap.example.com' -Port 993 -Options SslOnConnect -Credential $credential&#xD;
+            (Copy-MailToMailbox -Path 'C:\Mail\archive.pst' -Client $imap -WhatIf).Folders</dev:code>
+        <dev:remarks>
+          <maml:para>Lists each folder of the PST with its target folder and the number of messages.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Upload a PST and continue after an interruption</maml:title>
+        <dev:code>Copy-MailToMailbox -Path 'C:\Mail\archive.pst' -Client $imap -JournalPath 'C:\Mail\archive.journal'</dev:code>
+        <dev:remarks>
+          <maml:para>Run the same command again to continue. It skips the messages the journal has.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Upload one year of an mbox file into one Gmail label</maml:title>
+        <dev:code>Copy-MailToMailbox -Path './Archive.mbox' -GmailAccount 'user@example.com' -Credential $token -TargetFolder 'Old mail' -StartDate '2024-01-01' -EndDate '2025-01-01'</dev:code>
+        <dev:remarks>
+          <maml:para>The credential has the account name and an access token with the scope gmail.modify.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Upload a folder of EML files</maml:title>
+        <dev:code>Get-ChildItem 'C:\Mail' -Filter *.eml | Copy-MailToMailbox -Client $imap -TargetFolder 'Imported' -SkipExisting</dev:code>
+        <dev:remarks>
+          <maml:para>Leaves out messages whose Message-ID is already in the folder Imported.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
       <command:name>Disconnect-EmailGraph</command:name>
       <command:verb>Disconnect</command:verb>
       <command:noun>EmailGraph</command:noun>

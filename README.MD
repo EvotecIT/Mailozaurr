@@ -398,6 +398,18 @@ The report lists items written, skipped and failed, and the size and SHA-256 has
 
 Both write commands accept `-StoreReaderOptions` for custom safety bounds and password-protected PST input. `Merge-MailStore` accepts one shared options object or one object per input path, so archives with different passwords or limits remain explicit.
 
+### Move old mail into a mailbox
+
+`Copy-MailToMailbox` uploads PST, OST, mbox, Maildir, EML and MSG files into an IMAP or Gmail mailbox with their folders, dates and read state. EML and mbox messages keep their bytes, so signatures stay valid. A journal lets an interrupted upload continue without duplicates:
+
+```powershell
+$imap = Connect-IMAP -Server 'imap.example.com' -Port 993 -Options SslOnConnect -Credential $credential
+Copy-MailToMailbox -Path 'C:\Mail\archive.pst' -Client $imap -WhatIf    # shows folders and counts
+Copy-MailToMailbox -Path 'C:\Mail\archive.pst' -Client $imap -TargetFolder 'Old mail'
+```
+
+See [Move old mail into a mailbox](Docs/Move-Old-Mail.md) for Microsoft 365, Gmail and what each server keeps.
+
 Use `-Flatten` for directory exports when preserving a deep archive hierarchy would exceed the host's path limit, especially under Windows PowerShell 5.1.
 
 OST input is read-only: Mailozaurr does not pretend to reconstruct server-only content or write an OST. OfficeIMO.Email also provides Unicode PST mutation, recovery export, compaction, splitting, associated Outlook data, reminder queues, and category/view/rule inspection. PowerShell callers can use those specialized APIs through the native `$data.Store` session; Mailozaurr does not duplicate their implementation.
@@ -1024,6 +1036,7 @@ You can also utilize Examples which should help to understand use cases. Of cour
 - [Example-Pop3FilterScenarios.ps1](Examples/Example-Pop3FilterScenarios.ps1) - ten filtering techniques for POP3.
 - [ImapIdleListenerExample.cs](Sources/Mailozaurr.Examples/ImapIdleListenerExample.cs) - C# sample listening for new mail.
 - [Moving from Send-MailMessage](Docs/Send-MailMessage-Migration.md) - what to change in existing scripts, with a parameter table.
+- [Move old mail into a mailbox](Docs/Move-Old-Mail.md) - upload PST, mbox and EML files to IMAP, Microsoft 365 or Gmail.
 - [PGP documentation](Docs/PGP.md) - overview of OpenPGP support.
 - [OAuth flow documentation](Docs/OAuthFlows.md) - Microsoft 365 without a user password, device code and on-behalf-of usage.
 - [Graph credential rotation](Docs/GraphCredentialRotation.md) - renewing an application's certificate or client secret.

@@ -460,9 +460,58 @@ public sealed class PowerShellSmtpDeliveryTests {
         Assert.All(smtp.RecipientCommands, command => Assert.Contains("ann@example.test", command));
     }
 
+    [Fact]
+    public async Task CopyMailToMailboxUploadsThroughAConnectionThatIsLost() {
+        string folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
+        try {
+            MailboxUploadSamples.CreatePst(Path.Combine(folder, "archive.pst"));
+            foreach (int number in new[] { 1, 2 }) File.WriteAllText(Path.Combine(folder, number + ".eml"), $"Subject: File {number}\r\nMessage-ID: <{number}@example.test>\r\n\r\n");
+            await using var server = new LoopbackImapMailbox();
+            server.AddFolder("Sent", "\\Sent");
+            server.OnAppend = (number, _) => number switch {
+                2 => LoopbackImapMailbox.DropAfterStoring,
+                9 => "NO [OVERQUOTA] full",
+                _ => null
+            };
+
+            RunWithMailFiles($$"""
+                $imap = Connect-IMAP -Server 127.0.0.1 -Port {{server.Port}} -Options None -UserName joe -Password test-only
+                $folder = '{{Quote(folder)}}'
+                $plan = Copy-MailToMailbox -Path "$folder\archive.pst" -Client $imap -WhatIf
+                if (-not $plan.IsPlan -or $plan.ItemsPlanned -ne 6 -or $plan.Folders.Count -ne 6) { throw "Unexpected plan: $($plan | Out-String)" }
+                if (@(Get-ChildItem $folder).Count -ne 3) { throw 'WhatIf wrote a file' }
+
+                $first = Copy-MailToMailbox -Path "$folder\archive.pst" -Client $imap -TargetFolder Old
+                if ($first.ItemsUploaded -ne 6 -or -not $first.IsSuccessful) { throw "Unexpected result: $($first | Out-String)" }
+                if (-not (Test-Path -LiteralPath "$folder\mailbox-upload.joe.journal")) { throw 'No journal next to the source' }
+
+                # The connection object still works after the reconnect.
+                $files = Get-ChildItem $folder -Filter *.eml | Copy-MailToMailbox -Client $imap -ErrorAction SilentlyContinue -ErrorVariable problem -WarningVariable warning -WarningAction SilentlyContinue
+                if ($files.ItemsUploaded -ne 2 -or $problem) { throw "Unexpected result: $($files | Out-String) $problem" }
+                Remove-Item -LiteralPath "$folder\mailbox-upload.joe.journal"
+                $full = Copy-MailToMailbox -Path "$folder\*.eml" -Client $imap -TargetFolder Full -ErrorAction SilentlyContinue -ErrorVariable problem -WarningVariable warning -WarningAction SilentlyContinue
+                if ($full.ItemsFailed -ne 1 -or $problem.Count -ne 1 -or $problem[0].FullyQualifiedErrorId -notlike 'MailboxUploadStopped*' -or -not $warning) { throw "Unexpected result: $($full | Out-String) $problem" }
+
+                # Tab completion escapes the brackets of a folder name.
+                foreach ($name in 'cur', 'new', 'tmp') { $null = [IO.Directory]::CreateDirectory("$folder/Mail[1]/$name") }
+                [IO.File]::WriteAllText("$folder/Mail[1]/cur/1.host", "Subject: Maildir`n`nx`n")
+                $escaped = Copy-MailToMailbox -Path "$folder\Mail``[1``]" -Client $imap -WhatIf
+                if ($escaped.ItemsPlanned -ne 1) { throw "Unexpected plan: $($escaped | Out-String)" }
+                # Two servers on one host are two mailboxes.
+                if ($escaped.Mailbox -ne 'joe on 127.0.0.1:{{server.Port}}') { throw "Unexpected mailbox: $($escaped.Mailbox)" }
+                Write-Output 'COMMAND_PROOF_PASSED'
+                """);
+
+            Assert.Equal(new[] { "INBOX: File 1", "INBOX: File 2", "Old/A.B/Sent: Not the sent folder", "Old/A.B: Nested", "Old/Inbox: Flagged", "Old/Inbox: Plain", "Old/Sent Items: Sent", "Old/Trash: Deleted" },
+                server.Folders.SelectMany(item => item.Messages.Select(message => $"{item.Name}: {message.Subject}")).OrderBy(text => text, StringComparer.Ordinal).ToArray());
+        } finally {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // The development build keeps the module next to its libraries, so PowerShell 7 needs them in one load context.
     private static void RunWithMailFiles(string body) => RunCommand($$"""
-        if ($PSEdition -eq 'Core') { Add-Type -Path '{{Quote(typeof(MailFileMessage).Assembly.Location)}}', '{{Quote(typeof(OfficeIMO.Email.EmailDocument).Assembly.Location)}}' }
+        if ($PSEdition -eq 'Core') { Get-ChildItem '{{Quote(Path.GetDirectoryName(typeof(CmdletSendEmailMessage).Assembly.Location)!)}}\*' -Include 'Mailozaurr*.dll', 'OfficeIMO.Email.dll', 'MimeKit*.dll' -Exclude '*PowerShell*', '*Tests*' | ForEach-Object { Add-Type -Path $_.FullName } }
         Import-Module '{{Quote(typeof(CmdletSendEmailMessage).Assembly.Location)}}'
         """ + "\n" + body, importModule: false);
 

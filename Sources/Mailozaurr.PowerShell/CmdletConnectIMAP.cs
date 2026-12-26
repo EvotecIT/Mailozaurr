@@ -179,22 +179,24 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
             }
         }
 
-        ImapClient client;
         var proxy = MailProxyCmdletSupport.Create(Proxy, ProxyCredential);
+        Task<ImapClient> Connect(CancellationToken ct) => ImapConnector.ConnectAsync(
+            Server,
+            Port,
+            Options,
+            TimeOut,
+            SkipCertificateRevocation.IsPresent,
+            SkipCertificateValidation.IsPresent,
+            Authenticate,
+            RetryCount,
+            RetryDelayMilliseconds,
+            RetryDelayBackoff,
+            proxy,
+            ct);
+
+        ImapClient client;
         try {
-            client = await ImapConnector.ConnectAsync(
-                Server,
-                Port,
-                Options,
-                TimeOut,
-                SkipCertificateRevocation.IsPresent,
-                SkipCertificateValidation.IsPresent,
-                Authenticate,
-                RetryCount,
-                RetryDelayMilliseconds,
-                RetryDelayBackoff,
-                proxy,
-                CancelToken);
+            client = await Connect(CancelToken);
         } catch (Exception ex) {
             WriteWarning($"Connect-IMAP - {ex.Message}");
             return;
@@ -220,6 +222,8 @@ public sealed class CmdletConnectIMAP : AsyncPSCmdlet {
             }
             var info = new ImapConnectionInfo {
                 Uri = $"imaps://{Server}:{Port}/",
+                UserName = ParameterSetName == "ClearText" ? UserName : Credential?.UserName,
+                Reconnect = Connect,
                 AuthenticationMechanisms = client.AuthenticationMechanisms,
                 Capabilities = client.Capabilities,
                 Stream = null, // Not exposed

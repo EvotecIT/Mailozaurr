@@ -392,7 +392,7 @@ public sealed partial class GraphMailboxPstExporter {
     private static bool IsCancellation(Exception exception, CancellationToken cancellationToken) =>
         exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
 
-    private static bool MatchesSelfOrParent(string path, IList<string> patterns) {
+    internal static bool MatchesSelfOrParent(string path, IList<string> patterns) {
         if (patterns.Count == 0) return false;
         string current = path;
         while (true) {

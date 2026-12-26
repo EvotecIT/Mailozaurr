@@ -10,6 +10,9 @@ internal static class MimeTransport {
     /// <summary>Writes the message with CRLF line ends and without Bcc, whose recipients belong to the envelope.</summary>
     internal static byte[] WriteWithoutBcc(MimeMessage message) => Write(message, hideBcc: true);
 
+    /// <summary>Writes the complete message with CRLF line ends.</summary>
+    internal static byte[] Serialize(MimeMessage message) => Write(message, hideBcc: false);
+
     /// <summary>Envelope addresses from To, Cc and Bcc, with international domains in their ASCII form.</summary>
     internal static IReadOnlyList<string> GetRecipients(MimeMessage message) =>
         message.GetRecipients(onlyUnique: true).Select(mailbox => mailbox.GetAddress(idnEncode: true)).ToArray();

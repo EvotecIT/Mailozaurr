@@ -104,6 +104,24 @@ public static class PreparedMailFile {
         return PreparedMessage.FromMimeMessage(conversion.Message ?? throw new MessageContentException(failure + "."));
     }
 
+    /// <summary>Converts a document for storage in a mailbox. What can't be kept is listed, not refused.</summary>
+    internal static MimeMessage ConvertForStorage(EmailDocument document, out IReadOnlyList<string> losses) {
+        MailFileMimeMessageConversionResult conversion = Convert(document, OfficeLossPolicy.Report);
+        if (conversion.Message == null) {
+            ThrowIfErrors(conversion.Diagnostics, "The message can't be converted");
+            throw new MessageContentException("The message can't be converted.");
+        }
+        IEnumerable<EmailDiagnostic> lost = conversion.Diagnostics.Where(item => item.Severity != OfficeDiagnosticSeverity.Information &&
+            item.Code != EmailArtifactDiagnosticCodes.SourceMetadataNotRepresentedInEml);
+        if (conversion.Diagnostics.Any(item => item.Code == EmailArtifactDiagnosticCodes.ProtectedContentRewrite) &&
+            MailFileMimeAdapter.TryGetProtectedMimeEntity(document, out MimeEntity? payload) && IsComplete(payload)) {
+            SetProtectedPayload(conversion.Message, payload!);
+            lost = lost.Where(item => item.Code != EmailArtifactDiagnosticCodes.ProtectedContentRewrite);
+        }
+        losses = lost.Select(item => item.Message).Distinct().ToArray();
+        return conversion.Message;
+    }
+
     // An Outlook file keeps the protected MIME part whole, so only the headers have to be written around it.
     private static PreparedMessage FromProtectedPayload(EmailDocument document, MimeEntity payload) {
         MailFileMimeMessageConversionResult conversion = Convert(document, OfficeLossPolicy.Report);
@@ -111,13 +129,17 @@ public static class PreparedMailFile {
             ThrowIfErrors(conversion.Diagnostics, "The protected message can't be sent");
             throw new MessageContentException("The protected message can't be sent. Use its .eml file.");
         }
+        SetProtectedPayload(conversion.Message, payload);
+        return PreparedMessage.FromMimeMessage(conversion.Message);
+    }
+
+    private static void SetProtectedPayload(MimeMessage message, MimeEntity payload) {
         if (payload is MimePart part) {
             // The file holds the decoded content.
             part.ContentTransferEncoding = ContentEncoding.Base64;
             part.FileName ??= "smime.p7m";
         }
-        conversion.Message.Body = payload;
-        return PreparedMessage.FromMimeMessage(conversion.Message);
+        message.Body = payload;
     }
 
     private static MailFileMimeMessageConversionResult Convert(EmailDocument document, OfficeLossPolicy lossPolicy) =>
