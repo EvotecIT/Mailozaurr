@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Email.Store;
 
@@ -117,7 +118,9 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
             } else {
                 WriteObject(report.Results, enumerateCollection: true);
             }
-            WriteEmailDiagnostics(report.Diagnostics, InputObject);
+            // The report only has findings of the search. What the store left out when it was opened can't be found either.
+            WriteEmailDiagnostics(store.Diagnostics.Where(finding => finding.LossKind is OfficeConversionLossKind.Omission or OfficeConversionLossKind.Failure)
+                .Concat(report.Diagnostics), InputObject);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {

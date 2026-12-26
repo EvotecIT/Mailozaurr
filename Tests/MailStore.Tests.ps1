@@ -229,6 +229,25 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         }
     }
 
+    It 'says which files of a directory were left out' {
+        $folder = Join-Path $TestDrive 'outlook-files'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        Import-MailFile (Join-Path $script:sourceOne 'invoice.eml') | Export-MailFile -OutputPath (Join-Path $folder 'invoice.msg') -AllowLoss -WarningAction SilentlyContinue
+        $data = Import-MailData $folder -ErrorAction Stop
+        try {
+            $null = ConvertTo-MailPst $folder (Join-Path $TestDrive 'left-out.pst') -SkipVerification -WarningVariable convertWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+            $null = Merge-MailStore $folder (Join-Path $TestDrive 'left-out-merged.pst') -WarningVariable mergeWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+            $null = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive 'left-out-export') -Format Eml -AllowLoss -WarningVariable exportWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+            $null = $data | Search-MailStore -WarningVariable searchWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+
+        foreach ($warnings in $convertWarnings, $mergeWarnings, $exportWarnings, $searchWarnings) {
+            $warnings -join "`n" | Should -Match 'EMAIL_STORE_DIRECTORY_MAIL_FILES_NOT_READ.*1 \.msg'
+        }
+    }
+
     It 'merges multiple read-only stores into one PST' {
         $mergedPath = Join-Path $TestDrive 'merged.pst'
         $report = Merge-MailStore $script:pstOne, $script:pstTwo $mergedPath -ErrorAction Stop

@@ -125,6 +125,8 @@ internal static class MailboxUploadSource {
 
     private static IEnumerable<MailboxUploadItem> ReadStore(EmailStore store, string path, Func<string, bool> isSelected, CancellationToken cancellationToken) {
         bool holdsMime = store.Format is EmailStoreFormat.MailboxDirectory or EmailStoreFormat.Emlx or EmailStoreFormat.Mbox or EmailStoreFormat.Dbx or EmailStoreFormat.ZimbraTgz;
+        string[] leftOut = store.Diagnostics.Where(IsMailLeftOut)
+            .Select(finding => finding.Location == null ? finding.Message : $"{finding.Message} ({finding.Location})").ToArray();
         foreach (EmailStoreFolderInfo info in store.Folders) {
             // Search folders list messages of other folders.
             if (info.IsSearchFolder || IsRoot(info) && info.ItemCount == 0) continue;
@@ -135,7 +137,14 @@ internal static class MailboxUploadSource {
                 yield return ReadStoreItem(store, folder, reference, holdsMime, cancellationToken);
             }
         }
+        // Last, so that StopOnItemError still uploads what can be read.
+        var root = new MailboxUploadSourceFolder(path, Array.Empty<string>(), new MailboxUploadFolderPath(MailboxUploadFolderRole.None, Array.Empty<string>()));
+        foreach (string message in leftOut) yield return new MailboxUploadItem(root, null, null) { Error = message };
     }
+
+    // Documents and other items of a Zimbra export that aren't mail don't make an upload incomplete.
+    private static bool IsMailLeftOut(EmailDiagnostic finding) =>
+        finding.LossKind is OfficeConversionLossKind.Omission or OfficeConversionLossKind.Failure && finding.Code != "EMAIL_STORE_ZIMBRA_ITEMS_UNSUPPORTED";
 
     private static MailboxUploadItem ReadStoreItem(EmailStore store, MailboxUploadSourceFolder folder, EmailStoreItemReference reference, bool holdsMime,
         CancellationToken cancellationToken) {

@@ -50,6 +50,23 @@ public sealed class MailboxUploadTests : IDisposable {
         Assert.Equal(Encoding.ASCII.GetBytes(Signed.Replace("\n", "\r\n")), Assert.Single(server.Folders.SelectMany(folder => folder.Messages)).Content);
     }
 
+    [Theory]
+    [InlineData(0, "a.msg", "b.oft")]
+    [InlineData(1, "a.msg", "read.eml")]
+    [InlineData(0, "notes.txt")]
+    public async Task FilesThatADirectoryLeavesOutAreAFailure(int uploaded, params string[] files) {
+        string source = Directory.CreateDirectory(Path.Combine(_folder, "source")).FullName;
+        foreach (string file in files) File.WriteAllText(Path.Combine(source, file), "Subject: Message\r\n\r\nBody");
+        await using var server = new LoopbackImapMailbox();
+
+        var report = await UploadAsync(server, null, source);
+
+        Assert.False(report.IsSuccessful);
+        Assert.Equal(uploaded, report.ItemsUploaded);
+        Assert.Equal(1, report.ItemsFailed);
+        Assert.Equal(source, Assert.Single(report.Issues).SourcePath);
+    }
+
     [Fact]
     public async Task ZimbraExportSkipsItsContacts() {
         string archive = Path.Combine(_folder, "export.tgz");

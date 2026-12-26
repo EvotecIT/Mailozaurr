@@ -44,6 +44,8 @@
 - `Export-MailStore` returns the same report for every format, with the target in `DestinationPath`. It was `DestinationDirectory`, and Mbox had a report of its own. The report of `ConvertTo-MailPst` has `HasLoss` instead of `Disposition`, and diagnostics have `LossKind` instead of `DataLossRisk`.
 - Reader options have shorter names, such as `MaxItems`, `MaxFolders` and `MaxAttachments`. The [OfficeIMO upgrade guide](https://github.com/EvotecIT/OfficeIMO/blob/master/MIGRATION.md) lists all of them.
 - `Export-MailStore` keeps the signature of signed messages from mbox, Maildir, EMLX, DBX and Zimbra sources, for every format except MSG, OFT and TNEF. It broke the signature before, or refused the message without `-AllowLoss`.
+- **Data loss in earlier versions:** a folder with Outlook files (`.msg`, `.oft`) gave an empty PST, export or search result without a warning. The folder reader only reads EML, MIME, EMLX and Maildir messages. `ConvertTo-MailPst`, `Export-MailStore`, `Merge-MailStore` and `Search-MailStore` now warn with the number of files they left out, also when other files in the folder were read, and when a folder has files but no messages. `Copy-MailToMailbox` counts it as failed. Check PST files that you made from such folders before you delete the originals.
+- `Copy-MailToMailbox` also reports a failure when a damaged store can't list all of its messages, and `Search-MailStore` writes a warning. Both only used the messages they found before, without a word about the rest.
 - In .NET, the split settings of a mailbox export to PST no longer have `PerItemOverheadBytes`.
 
 #### 3.1.0 - 2026.11.15
