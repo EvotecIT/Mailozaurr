@@ -89,13 +89,18 @@ public sealed class MailProfileBootstrapService : IMailProfileBootstrapService {
                               await HasStoredSecretAsync(profileId, MailSecretNames.ClientSecret, cancellationToken).ConfigureAwait(false);
         var hasCertificate = !string.IsNullOrWhiteSpace(effectiveCertificatePath);
 
+        var appOnly = existing != null && MailProfileAppSignIn.UsesAppOnly(existing);
         if (request.UseManagedIdentity) {
             if (hasAccessToken || hasClientSecret || hasCertificate || !string.IsNullOrWhiteSpace(certificatePassword)) {
                 return OperationResult.Failure(
                     "managed_identity_conflict",
                     "A managed identity needs no access token, client secret or certificate. Leave them out, or delete the existing profile first when it stores one.");
             }
-        } else if (!hasAccessToken &&
+        } else if (appOnly && !string.IsNullOrWhiteSpace(accessToken)) {
+            return OperationResult.Failure(
+                "access_token_conflict",
+                "This profile signs in as an app and would ignore the access token. Leave the token out, or create another profile for it.");
+        } else if ((!hasAccessToken || appOnly) &&
             (string.IsNullOrWhiteSpace(effectiveClientId) || string.IsNullOrWhiteSpace(effectiveTenantId) || (!hasClientSecret && !hasCertificate))) {
             return OperationResult.Failure(
                 "graph_auth_required",

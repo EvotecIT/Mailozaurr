@@ -87,8 +87,9 @@ $imap = Connect-IMAP -Server 'outlook.office365.com' -OAuth2 -Credential $creden
 hour. Call `Connect-OAuthO365` again before each connection in a long-running script; it returns the same token until
 shortly before that expires.
 
-In .NET, `OAuthHelpers.AcquireO365AppOnlyTokenAsync` does the same, and `GraphCredential.UseManagedIdentity` selects the
-managed identity wherever a `GraphCredential` is accepted.
+In .NET, `OAuthHelpers.AcquireO365AppOnlyTokenAsync` does the same. For a managed identity, set
+`GraphCredential.UseManagedIdentity` and pass the credential to the methods of `MicrosoftGraphUtils`.
+`GraphAuthenticationClient` signs in app registrations only.
 
 ### Profiles
 
@@ -99,8 +100,13 @@ Set `authFlow` once and the profile gets a new token whenever it needs one, in P
 | `managedIdentity` | `graph` | optional `clientId` of a user-assigned identity | none |
 | `appOnly` | `graph`, `smtp`, `imap`, `pop3` | `clientId`, `tenantId`, optional `certificatePath` | `clientSecret`, or `certificatePassword` if the certificate has one |
 
-See [Configuration and Usage](Configuration-and-Usage.md#microsoft-365-profiles-without-a-user) for the commands. An
-`appOnly` SMTP profile can't queue failed messages, because the SMTP queue signs in with a password. Graph profiles can.
+See [Configuration and Usage](Configuration-and-Usage.md#microsoft-365-profiles-without-a-user) for the commands.
+
+An existing SMTP, IMAP or POP3 profile can't change its sign-in, client ID or tenant ID. To move from a password to app
+sign-in, create a new profile and delete the old one.
+
+Failed SMTP messages can't be queued when the connection uses an access token, because the SMTP queue signs in with a
+password. Graph profiles can queue messages.
 
 ### When it doesn't work
 
