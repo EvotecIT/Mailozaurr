@@ -30,7 +30,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -151,7 +151,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -260,7 +260,7 @@
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -381,7 +381,7 @@
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>MgGraphRequest</maml:name>
         <maml:description>
-          <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.</maml:para>
+          <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -482,7 +482,7 @@
       </command:example>
       <command:example>
         <maml:title>EXAMPLE 2</maml:title>
-        <dev:code>Add-GraphMailboxPermission -UserPrincipalName 'Name' -Permission @{ roles = @('read') }</dev:code>
+        <dev:code>Add-GraphMailboxPermission -UserPrincipalName 'Name' -Permission @{ roles = @('read'); grantedTo = @{ user = 'Value' } }</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -19132,7 +19132,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Use Invoke-MgGraphRequest instead of built-in logic.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -19253,7 +19253,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Use Invoke-MgGraphRequest instead of built-in logic.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -19398,7 +19398,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>MgGraphRequest</maml:name>
         <maml:description>
-          <maml:para>Use Invoke-MgGraphRequest instead of built-in logic.</maml:para>
+          <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -21263,7 +21263,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Use Invoke-MgGraphRequest for sending requests.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -21480,7 +21480,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Use Invoke-MgGraphRequest for sending requests.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -21733,7 +21733,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>MgGraphRequest</maml:name>
         <maml:description>
-          <maml:para>Use Invoke-MgGraphRequest for sending requests.</maml:para>
+          <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -25628,7 +25628,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Switch to use Invoke-MgGraphRequest instead of built-in logic.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -25749,7 +25749,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Switch to use Invoke-MgGraphRequest instead of built-in logic.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -25846,7 +25846,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>GrantedToUser</maml:name>
           <maml:description>
-            <maml:para>Filters permissions by assigned users.</maml:para>
+            <maml:para>Removes the permissions of these users. Use this, -Role or both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -25882,7 +25882,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Role</maml:name>
           <maml:description>
-            <maml:para>Filters permissions by mailbox role.</maml:para>
+            <maml:para>Removes the permissions with these roles. Use this, -GrantedToUser or both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">GraphMailboxRole[]</command:parameterValue>
           <command:parameterValueGroup>
@@ -25973,7 +25973,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>Switch to use Invoke-MgGraphRequest instead of built-in logic.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -26082,7 +26082,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>GrantedToUser</maml:name>
         <maml:description>
-          <maml:para>Filters permissions by assigned users.</maml:para>
+          <maml:para>Removes the permissions of these users. Use this, -Role or both.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
         <dev:type>
@@ -26106,7 +26106,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>MgGraphRequest</maml:name>
         <maml:description>
-          <maml:para>Switch to use Invoke-MgGraphRequest instead of built-in logic.</maml:para>
+          <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -26154,7 +26154,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Role</maml:name>
         <maml:description>
-          <maml:para>Filters permissions by mailbox role.</maml:para>
+          <maml:para>Removes the permissions with these roles. Use this, -GrantedToUser or both.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">GraphMailboxRole[]</command:parameterValue>
         <command:parameterValueGroup>
@@ -40572,7 +40572,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>MgGraphRequest</maml:name>
           <maml:description>
-            <maml:para>When set, uses Invoke-MgGraphRequest for the update instead of the SDK.</maml:para>
+            <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -40705,7 +40705,7 @@ The error's TargetObject has the ProviderMessageId of the created message. A cop
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>MgGraphRequest</maml:name>
         <maml:description>
-          <maml:para>When set, uses Invoke-MgGraphRequest for the update instead of the SDK.</maml:para>
+          <maml:para>Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>

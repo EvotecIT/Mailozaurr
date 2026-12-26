@@ -131,11 +131,7 @@ public sealed class CmdletExportGraphMailboxToPst : MailStoreCmdletBase {
     /// <summary>Runs the export.</summary>
     protected override async Task ProcessRecordAsync() {
         string identity = Identity!;
-        GraphConnectionInfo? connection = Connection ?? DefaultSessions.GraphSession;
-        if (connection == null) {
-            WriteWarning("Export-GraphMailboxToPst - Connection not provided and no default session available.");
-            return;
-        }
+        GraphConnectionInfo connection = DefaultSessions.RequireGraph(this, Connection);
         string destination = ResolveDestination(identity);
         if (!ShouldProcess(destination, $"Export mailbox '{identity}' to PST")) return;
 

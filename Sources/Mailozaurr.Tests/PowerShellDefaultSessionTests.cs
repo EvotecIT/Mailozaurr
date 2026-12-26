@@ -45,6 +45,11 @@ public sealed class PowerShellDefaultSessionTests {
             $b = Connect-Test {{second.Port}}
             $null = Connect-Test 1 3>$null
             Assert-Session $null 'A command after a failed connection'
+
+            # Also when the settings are refused before connecting.
+            $b = Connect-Test {{second.Port}}
+            try { $null = Connect-IMAP -Server 127.0.0.1 -Port {{first.Port}} -UserName joe -Password test-only -Proxy 'not a proxy'; throw 'Connected' } catch { if ("$_" -eq 'Connected') { throw } }
+            Assert-Session $null 'A command after a refused proxy'
             Write-Output 'COMMAND_PROOF_PASSED'
             """);
     }
@@ -69,6 +74,9 @@ public sealed class PowerShellDefaultSessionTests {
             $b = Connect-Test {{second.Port}}
             $null = Connect-Test 1 3>$null
             Assert-Session '' 'A command after a failed connection'
+            $b = Connect-Test {{second.Port}}
+            try { $null = Connect-POP3 -Server 127.0.0.1 -Port {{first.Port}} -UserName joe -Password test-only -Proxy 'not a proxy'; throw 'Connected' } catch { if ("$_" -eq 'Connected') { throw } }
+            Assert-Session '' 'A command after a refused proxy'
             Write-Output 'COMMAND_PROOF_PASSED'
             """);
     }
@@ -83,8 +91,8 @@ public sealed class PowerShellDefaultSessionTests {
             $env:IDENTITY_ENDPOINT = '{{endpoint.Address}}'
             $env:IDENTITY_HEADER = 'test-only'
             function Assert-Session([bool] $Expected, $Step) {
-                Export-GraphMailboxToPst -Identity joe@example.test -OutputPath ([IO.Path]::GetTempPath()) -WhatIf -WarningVariable missing 3>$null
-                if ([bool] $missing -eq $Expected) { throw "$Step should have a session: $Expected" }
+                $found = try { Export-GraphMailboxToPst -Identity joe@example.test -OutputPath ([IO.Path]::GetTempPath()) -WhatIf; $true } catch { if ($_.FullyQualifiedErrorId -notlike 'ClientNotConnected*') { throw }; $false }
+                if ($found -ne $Expected) { throw "$Step should have a session: $Expected" }
             }
             $a = Connect-EmailGraph -ManagedIdentity
             Assert-Session $true 'The next command'
@@ -99,6 +107,88 @@ public sealed class PowerShellDefaultSessionTests {
             Write-Output 'COMMAND_PROOF_PASSED'
             """);
     }
+
+    [Fact]
+    public void AStoppedGraphConnectionDoesNotReplaceANewerOne() {
+        using var stopped = new ManualResetEventSlim();
+        using var waiting = new ManualResetEventSlim();
+        using var endpoint = new LoopbackIdentityEndpoint(_ => {
+            waiting.Set();
+            stopped.Wait(TimeSpan.FromSeconds(20));
+            return LoopbackIdentityEndpoint.Token("late");
+        });
+        // Tells the script when the sign-in has started, then lets it finish.
+        using var control = new LoopbackIdentityEndpoint(request => {
+            if (request.StartsWith("GET /started", StringComparison.Ordinal)) waiting.Wait(TimeSpan.FromSeconds(20));
+            else stopped.Set();
+            return LoopbackIdentityEndpoint.Response("200 OK", "{}");
+        });
+        string controlAddress = new Uri(control.Address).GetLeftPart(UriPartial.Authority);
+        PowerShellSmtpDeliveryTests.RunWithMailFiles($$"""
+            $env:IDENTITY_ENDPOINT = '{{endpoint.Address}}'
+            $env:IDENTITY_HEADER = 'test-only'
+            $web = [Net.WebClient]::new()
+            $runspace = [runspacefactory]::CreateRunspace()
+            $runspace.Open()
+            function Invoke-There($Script) {
+                $shell = [powershell]::Create()
+                $shell.Runspace = $runspace
+                $shell.AddScript($Script).Invoke()
+            }
+            $null = Invoke-There "Import-Module '{{typeof(CmdletSendEmailMessage).Assembly.Location.Replace("'", "''")}}'"
+            $first = [powershell]::Create()
+            $first.Runspace = $runspace
+            $null = $first.AddScript('Connect-EmailGraph -ManagedIdentity').BeginInvoke()
+            $null = $web.DownloadString('{{controlAddress}}/started')
+            $first.Stop()
+            $newer = [Mailozaurr.PowerShell.GraphConnectionInfo]::new()
+            $runspace.SessionStateProxy.SetVariable('newer', $newer)
+            $null = Invoke-There '[Mailozaurr.PowerShell.DefaultSessions]::GraphSession = $newer'
+            $null = $web.DownloadString('{{controlAddress}}/finish')
+            # Time for the late answer to do harm. Too short a time could only hide a failure.
+            Start-Sleep -Milliseconds 1500
+            $same = Invoke-There '[object]::ReferenceEquals([Mailozaurr.PowerShell.DefaultSessions]::GraphSession, $newer)'
+            if (-not $same[0]) { throw 'The stopped connection replaced the newer one' }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+    }
+
+    [Fact]
+    public void EveryGraphCommandFailsWithoutAConnection() => PowerShellSmtpDeliveryTests.RunWithMailFiles("""
+        function Get-Sample([type] $Type) {
+            if ($Type.IsArray) { return , @(Get-Sample $Type.GetElementType()) }
+            if ($Type -eq [string]) { return 'x' }
+            if ($Type -eq [scriptblock]) { return {} }
+            if ($Type.IsEnum) { return [Enum]::GetValues($Type).GetValue(0) }
+            if ($Type -eq [switch]) { return $true }
+            [Activator]::CreateInstance($Type)
+        }
+        $tested = 0
+        $commands = Get-Command -CommandType Cmdlet | Where-Object { $_.Verb -ne 'Disconnect' -and $_.ImplementingType.Namespace -like 'Mailozaurr*' -and $_.Parameters['Connection'].ParameterType.Name -eq 'GraphConnectionInfo' }
+        foreach ($command in $commands) {
+            foreach ($set in $command.ParameterSets | Where-Object { $_.Parameters.Name -contains 'Connection' }) {
+                $arguments = @{}
+                foreach ($parameter in $set.Parameters | Where-Object IsMandatory) { $arguments[$parameter.Name] = Get-Sample $parameter.ParameterType }
+                if ($set.Name -eq 'Filter') { $arguments['Role'] = 'Owner' }
+                foreach ($simulate in $false, $true) {
+                    if ($simulate) { if (-not $command.Parameters.ContainsKey('WhatIf')) { continue }; $arguments['WhatIf'] = $true }
+                    $failure = $null
+                    try { $output = & $command @arguments 3>&1 } catch { $failure = $_ }
+                    $name = "$($command.Name) ($($set.Name), WhatIf $simulate)"
+                    if (-not $failure) { throw "$name returned: $output" }
+                    if ($failure.FullyQualifiedErrorId -notlike 'ClientNotConnected,*' -or $failure.Exception -isnot [InvalidOperationException]) { throw "$name failed with: $($failure.FullyQualifiedErrorId) $failure" }
+                    if ("$failure" -notlike "$($command.Name) - *Connect-EmailGraph*-Connection*") { throw "$name says: $failure" }
+                }
+            }
+            $tested++
+        }
+        if ($tested -lt 26) { throw "Only $tested commands were found" }
+        # The upload needs an IMAP connection.
+        $failure = $null
+        try { Copy-MailToMailbox -Path x -WhatIf } catch { $failure = $_ }
+        if ($failure.FullyQualifiedErrorId -notlike 'ClientNotConnected,*') { throw "Copy-MailToMailbox: $failure" }
+        Write-Output 'COMMAND_PROOF_PASSED'
+        """);
 
     [Fact]
     public void PipedFilesAreReadFromTheirFolder() {

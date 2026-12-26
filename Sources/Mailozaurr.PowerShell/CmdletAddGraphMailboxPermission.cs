@@ -50,7 +50,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>
-    /// Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.
+    /// Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
     /// </summary>
     [Parameter]
     public SwitchParameter MgGraphRequest { get; set; }
@@ -82,11 +82,7 @@ public class CmdletAddGraphMailboxPermission : AsyncPSCmdlet {
             return;
         }
 
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Add-GraphMailboxPermission - Connection not provided and no default session available.");
-            return;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
 
         if (ParameterSetName == "Csv") {
             await ProcessCsvAsync(conn.Credential);

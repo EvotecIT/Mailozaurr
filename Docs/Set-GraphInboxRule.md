@@ -50,7 +50,7 @@ Accept wildcard characters: False
 ```
 
 ### -MgGraphRequest
-When set, uses Invoke-MgGraphRequest for the update instead of the SDK.
+Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
 
 ```yaml
 Type: SwitchParameter

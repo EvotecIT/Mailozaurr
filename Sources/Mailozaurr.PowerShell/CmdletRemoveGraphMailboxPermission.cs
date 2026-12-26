@@ -34,13 +34,13 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
     public GraphMailboxPermission[]? MailboxPermission { get; set; }
 
     /// <summary>
-    /// Filters permissions by mailbox role.
+    /// Removes the permissions with these roles. Use this, -GrantedToUser or both.
     /// </summary>
     [Parameter(ParameterSetName = "Filter")]
     public GraphMailboxRole[]? Role { get; set; }
 
     /// <summary>
-    /// Filters permissions by assigned users.
+    /// Removes the permissions of these users. Use this, -Role or both.
     /// </summary>
     [Parameter(ParameterSetName = "Filter")]
     public string[]? GrantedToUser { get; set; }
@@ -63,7 +63,7 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>
-    /// Switch to use <c>Invoke-MgGraphRequest</c> instead of built-in logic.
+    /// Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
     /// </summary>
     [Parameter(ParameterSetName = "Graph")]
     [Parameter(ParameterSetName = "Object")]
@@ -105,11 +105,7 @@ public class CmdletRemoveGraphMailboxPermission : AsyncPSCmdlet {
             return;
         }
 
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Remove-GraphMailboxPermission - Connection not provided and no default session available.");
-            return;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
         if (filter) {
             await ProcessFilterAsync(conn.Credential);
             return;

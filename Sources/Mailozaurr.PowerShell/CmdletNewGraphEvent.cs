@@ -60,11 +60,7 @@ public sealed class CmdletNewGraphEvent : AsyncPSCmdlet {
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected override Task ProcessRecordAsync() {
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("New-GraphEvent - Connection not provided and no default session available.");
-            return Task.CompletedTask;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
         return ProcessGraphAsync(conn.Credential);
     }
 

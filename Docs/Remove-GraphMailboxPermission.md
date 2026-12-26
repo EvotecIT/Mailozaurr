@@ -87,7 +87,7 @@ Accept wildcard characters: False
 ```
 
 ### -GrantedToUser
-Filters permissions by assigned users.
+Removes the permissions of these users. Use this, -Role or both.
 
 ```yaml
 Type: String[]
@@ -119,7 +119,7 @@ Accept wildcard characters: False
 ```
 
 ### -MgGraphRequest
-Switch to use Invoke-MgGraphRequest instead of built-in logic.
+Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
 
 ```yaml
 Type: SwitchParameter
@@ -183,7 +183,7 @@ Accept wildcard characters: False
 ```
 
 ### -Role
-Filters permissions by mailbox role.
+Removes the permissions with these roles. Use this, -GrantedToUser or both.
 
 ```yaml
 Type: GraphMailboxRole[]

@@ -127,7 +127,11 @@ public sealed class CmdletCopyMailToMailbox : MailStoreCmdletBase {
         } else {
             ImapConnectionInfo? connection = Client ?? DefaultSessions.ImapSession;
             if (connection?.Data == null) {
-                WriteWarning("Copy-MailToMailbox - Client not provided and no default session available.");
+                ThrowTerminatingError(new ErrorRecord(
+                    new InvalidOperationException("Copy-MailToMailbox - IMAP client not provided or not connected."),
+                    "ClientNotConnected",
+                    ErrorCategory.InvalidOperation,
+                    null));
                 return;
             }
             if (string.IsNullOrWhiteSpace(connection.UserName)) {

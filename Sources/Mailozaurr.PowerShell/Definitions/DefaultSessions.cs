@@ -34,6 +34,22 @@ public static class DefaultSessions {
         set => Get().Pop3 = value;
     }
 
+    /// <summary>The given connection or the last one of the runspace. Without one, the command ends with an error.</summary>
+    /// <param name="cmdlet">Command that needs the connection.</param>
+    /// <param name="connection">Connection given to the command.</param>
+    /// <param name="withCredential">Whether a connection without a credential counts as missing.</param>
+    internal static GraphConnectionInfo RequireGraph(AsyncPSCmdlet cmdlet, GraphConnectionInfo? connection, bool withCredential = false) {
+        connection ??= GraphSession;
+        if (connection == null || withCredential && connection.Credential == null) {
+            cmdlet.ThrowTerminatingError(new ErrorRecord(
+                new InvalidOperationException($"{cmdlet.MyInvocation.MyCommand.Name} - Graph connection not provided or not connected. Run Connect-EmailGraph first or use -Connection."),
+                "ClientNotConnected",
+                ErrorCategory.InvalidOperation,
+                null));
+        }
+        return connection!;
+    }
+
     /// <summary>Keeps the sessions of the current runspace available to the asynchronous work that starts before the result is disposed.</summary>
     internal static CommandScope EnterCommand() => new(Runspace.DefaultRunspace);
 

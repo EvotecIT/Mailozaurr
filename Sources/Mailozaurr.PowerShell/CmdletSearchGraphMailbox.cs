@@ -56,11 +56,7 @@ public class CmdletSearchGraphMailbox : AsyncPSCmdlet {
     /// Executes the cmdlet logic asynchronously.
     /// </summary>
     protected override async Task ProcessRecordAsync() {
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Search-GraphMailbox - Connection not provided and no default session available.");
-            return;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
 
         MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
         try {

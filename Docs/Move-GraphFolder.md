@@ -109,7 +109,7 @@ Accept wildcard characters: False
 ```
 
 ### -MgGraphRequest
-Use Invoke-MgGraphRequest instead of built-in logic.
+Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
 
 ```yaml
 Type: SwitchParameter

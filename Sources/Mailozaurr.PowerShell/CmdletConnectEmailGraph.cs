@@ -399,13 +399,16 @@ public sealed class CmdletConnectEmailGraph : AsyncPSCmdlet {
                     RetryCount,
                     RetryDelayMilliseconds,
                     RetryDelayBackoff,
-                    "https://graph.microsoft.com");
+                    "https://graph.microsoft.com",
+                    CancelToken);
                 connected = !string.IsNullOrWhiteSpace(token);
             } catch (GraphApiException ex) {
                 WriteError(new ErrorRecord(ex, "GraphApiError", ErrorCategory.InvalidOperation, null));
             }
         }
 
+        // A stopped command must not replace a newer connection.
+        CancelToken.ThrowIfCancellationRequested();
         var info = new GraphConnectionInfo { Credential = cred, IsConnected = connected, OAuthCredential = oauth };
         if (connected) DefaultSessions.GraphSession = info;
         WriteObject(info);

@@ -135,12 +135,29 @@ public sealed class PowerShellGraphRequestTests {
         $rule.DisplayName = 'x'
         $table = @{ displayName = 'x'; sequence = 2; conditions = @{ senderContains = @('boss') } }
         Assert-Requests 'New from a table' { param($route) New-GraphInboxRule @user @route -Rule $table } "POST $rules *`"displayName`":`"x`",`"sequence`":2*`"senderContains`":[[]`"boss`"]*"
+        # The type can be the one of PowerShell or the one of the module.
+        $copies = @([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq 'System.Text.Json' })
+        if ($copies.Count -lt $(if ($PSEdition -eq 'Core') { 2 } else { 1 })) { throw "Copies of System.Text.Json: $copies" }
+        foreach ($copy in $copies) {
+            $type = $copy.GetType('System.Text.Json.JsonDocument')
+            $parse = $type.GetMethods() | Where-Object { $_.Name -eq 'Parse' -and $_.GetParameters()[0].ParameterType -eq [string] }
+            $element = $type.GetProperty('RootElement').GetValue($parse.Invoke($null, @('{"senderContains":["boss"]}', $parse.GetParameters()[1].ParameterType::new())))
+            Assert-Requests 'New with a JSON value' { param($route) New-GraphInboxRule @user @route -Rule @{ displayName = 'x'; conditions = $element } } "POST $rules *`"senderContains`":[[]`"boss`"]*"
+        }
+        Assert-Requests 'New with an object in the table' { param($route) New-GraphInboxRule @user @route -Rule @{ displayName = 'x'; conditions = [pscustomobject] @{ senderContains = @('boss') } } } "POST $rules *`"senderContains`":[[]`"boss`"]*"
+        $endless = @{ displayName = 'x' }
+        $endless.conditions = $endless
+        $list = [Collections.ArrayList]::new()
+        $null = $list.Add($list)
         Assert-Requests 'New from an object' { param($route) New-GraphInboxRule @user @route -RuleObject $rule } "POST $rules *`"displayName`":`"x`"*"
         Assert-Requests 'New from parameters' { param($route) New-GraphInboxRule @user @route -DisplayName x } "POST $rules *`"displayName`":`"x`"*"
         Assert-Requests 'Set from a table' { param($route) Set-GraphInboxRule @user @route -RuleId r -Rule $table } "PATCH $rules/r *`"displayName`":`"x`",`"sequence`":2*`"senderContains`":[[]`"boss`"]*"
         Assert-Requests 'Set from an object' { param($route) Set-GraphInboxRule @user @route -RuleId r -RuleObject $rule } "PATCH $rules/r *`"displayName`":`"x`"*"
         foreach ($route in @{ Connection = $connection }, @{ MgGraphRequest = $true }) {
             Assert-Error 'No new rule' { New-GraphInboxRule @user @route }
+            Assert-Error 'A table that contains itself' { New-GraphInboxRule @user @route -Rule $endless }
+            Assert-Error 'A list that contains itself' { New-GraphInboxRule @user @route -Rule @{ displayName = 'x'; conditions = $list } }
+            Assert-Error 'A value JSON has no form for' { New-GraphInboxRule @user @route -Rule @{ displayName = [Threading.Thread]::CurrentThread } }
             Assert-Error 'No change' { Set-GraphInboxRule @user @route -RuleId r }
         }
         """);

@@ -37,7 +37,7 @@ Add-GraphMailboxPermission -UserPrincipalName 'Name' -CsvPath 'C:\Path'
 
 ### EXAMPLE 2
 ```powershell
-Add-GraphMailboxPermission -UserPrincipalName 'Name' -Permission @{ roles = @('read') }
+Add-GraphMailboxPermission -UserPrincipalName 'Name' -Permission @{ roles = @('read'); grantedTo = @{ user = 'Value' } }
 ```
 
 
@@ -98,7 +98,7 @@ Accept wildcard characters: False
 ```
 
 ### -MgGraphRequest
-Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph instead of a Mailozaurr connection.
+Uses Invoke-MgGraphRequest with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
 
 ```yaml
 Type: SwitchParameter

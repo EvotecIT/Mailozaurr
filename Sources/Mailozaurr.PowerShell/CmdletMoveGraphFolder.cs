@@ -37,7 +37,7 @@ public class CmdletMoveGraphFolder : AsyncPSCmdlet {
     [ValidateNotNull]
     public GraphConnectionInfo? Connection { get; set; }
 
-    /// <summary>Use <c>Invoke-MgGraphRequest</c> instead of built-in logic.</summary>
+    /// <summary>Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.</summary>
     [Parameter]
     public SwitchParameter MgGraphRequest { get; set; }
 
@@ -68,11 +68,7 @@ public class CmdletMoveGraphFolder : AsyncPSCmdlet {
             ProcessMgGraph();
             return Task.CompletedTask;
         }
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Move-GraphFolder - Connection not provided and no default session available.");
-            return Task.CompletedTask;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
         return ProcessGraphAsync(conn.Credential);
     }
 

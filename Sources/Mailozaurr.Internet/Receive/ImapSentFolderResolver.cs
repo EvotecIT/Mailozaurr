@@ -280,7 +280,7 @@ public static class ImapSentFolderResolver {
                 !output.Exists(x => string.Equals(x.FullName, full, StringComparison.OrdinalIgnoreCase))) {
                 output.Add(new ImapFolderInfo {
                     FullName = full,
-                    Name = folder.Name ?? full,
+                    Name = folder.Name is { Length: > 0 } name ? name : full.Split(folder.DirectorySeparator).Last(),
                     IsSent = folder.Attributes.HasFlag(FolderAttributes.Sent),
                     IsTrash = folder.Attributes.HasFlag(FolderAttributes.Trash),
                     IsArchive = folder.Attributes.HasFlag(FolderAttributes.Archive),
@@ -313,7 +313,8 @@ public static class ImapSentFolderResolver {
 
     /// <summary>Position of the folder's own name in the known names, or -1. A part of a name doesn't count: "Presentations" is not "Sent".</summary>
     private static int GetNameRank(ImapFolderInfo folder, string[] knownNames) {
-        string name = folder.Name.Length == 0 || folder.Name == folder.FullName
+        // A supplied name can contain a dot of its own, as in "Sent.Items".
+        string name = folder.Name.Length == 0
             ? folder.FullName.Split('/', '.', '\\').Last()
             : folder.Name;
         return Array.IndexOf(knownNames, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());

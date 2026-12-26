@@ -50,7 +50,7 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
     public GraphConnectionInfo? Connection { get; set; }
 
     /// <summary>
-    /// When set, uses <c>Invoke-MgGraphRequest</c> for the update instead of the SDK.
+    /// Uses <c>Invoke-MgGraphRequest</c> with the sign-in of Connect-MgGraph. Use either this or -Connection, not both.
     /// </summary>
     [Parameter]
     public SwitchParameter MgGraphRequest { get; set; }
@@ -82,11 +82,7 @@ public sealed class CmdletSetGraphInboxRule : AsyncPSCmdlet {
             return Task.CompletedTask;
         }
 
-        var conn = Connection ?? DefaultSessions.GraphSession;
-        if (conn == null) {
-            WriteWarning("Set-GraphInboxRule - Connection not provided and no default session available.");
-            return Task.CompletedTask;
-        }
+        var conn = DefaultSessions.RequireGraph(this, Connection);
 
         return ProcessGraphAsync(conn.Credential);
     }

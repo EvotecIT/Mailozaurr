@@ -196,5 +196,12 @@ public sealed class ImapSentFolderResolverTests {
         Assert.Equal(junk, ImapSentFolderResolver.ResolveJunkFolderName(null, null, folders));
     }
 
+    [Theory]
+    [InlineData("Sent.Items", "Sent.Items")]
+    [InlineData("Parent/Sent.Items", "Sent.Items")]
+    [InlineData("Parent/Sent", "")]
+    public void ASuppliedNameIsNotSplit(string fullName, string name) =>
+        Assert.Equal(fullName, ImapSentFolderResolver.ResolveSentFolderName(null, new[] { new ImapSentFolderResolver.ImapFolderInfo { FullName = fullName, Name = name } }));
+
     private static ImapSentFolderResolver.ImapFolderInfo Folder(string name) => new() { FullName = name, Name = name.Split('/', '.').Last() };
 }

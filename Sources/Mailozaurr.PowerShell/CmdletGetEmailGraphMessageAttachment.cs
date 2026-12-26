@@ -84,11 +84,7 @@ public class CmdletGetEmailGraphMessageAttachment : AsyncPSCmdlet {
     /// </summary>
     protected override async Task ProcessRecordAsync() {
         if (ParameterSetName == "Graph") {
-            var conn = Connection ?? DefaultSessions.GraphSession;
-            if (conn == null) {
-                WriteWarning("Get-EmailGraphMessageAttachment - Connection not provided and no default session available.");
-                return;
-            }
+            var conn = DefaultSessions.RequireGraph(this, Connection);
             MicrosoftGraphUtils.TimeoutSeconds = TimeoutSeconds;
             MicrosoftGraphUtils.MaxConcurrentRequests = MaxConcurrentRequests;
             int attempts = 0;
