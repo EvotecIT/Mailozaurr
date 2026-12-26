@@ -78,7 +78,7 @@ public sealed class GraphApplicationCredentialRotation {
         }
         // The certificate is registered from here on, so the caller always gets it back.
         bool verified = await VerifyAsync(new GraphCredential {
-            ClientId = current.ClientId, DirectoryId = current.DirectoryId, Certificate = newCertificate
+            ClientId = current.ClientId, DirectoryId = current.DirectoryId, Certificate = newCertificate, Cloud = current.Cloud
         }, cancellationToken).ConfigureAwait(false);
         return new GraphCertificateRotationResult {
             Certificate = newCertificate, KeyId = key.KeyId, ApplicationObjectId = objectId, Verified = verified
@@ -123,7 +123,7 @@ public sealed class GraphApplicationCredentialRotation {
             SecretText = password.SecretText!, KeyId = password.KeyId, EndDateTime = password.EndDateTime
         };
         result.Verified = await VerifyAsync(new GraphCredential {
-            ClientId = current.ClientId, DirectoryId = current.DirectoryId, ClientSecret = result.SecretText
+            ClientId = current.ClientId, DirectoryId = current.DirectoryId, ClientSecret = result.SecretText, Cloud = current.Cloud
         }, cancellationToken).ConfigureAwait(false);
         return result;
     }
@@ -229,7 +229,7 @@ public sealed class GraphApplicationCredentialRotation {
             authorization = await authentication.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
         }
         return new GraphApiClient(_graphClient, credential: new OAuthCredential {
-            ClientId = credential.ClientId, AccessToken = authorization.AccessToken, ExpiresOn = authorization.ExpiresOn
+            ClientId = credential.ClientId, AccessToken = authorization.AccessToken, ExpiresOn = authorization.ExpiresOn, Cloud = credential.Cloud
         });
     }
 

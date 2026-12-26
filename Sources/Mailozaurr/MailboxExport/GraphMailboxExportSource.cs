@@ -219,7 +219,7 @@ public sealed class GraphMailboxExportSource : IGraphMailboxExportSource {
     private async Task<string?> TryGetIdAsync(string relativeUri, CancellationToken cancellationToken) {
         try {
             using JsonDocument document = await GetJsonAsync(
-                MicrosoftGraphUtils.JoinUriQuery(GraphEndpoint.V1, relativeUri), cancellationToken).ConfigureAwait(false);
+                MicrosoftGraphUtils.JoinUriQuery(GraphV1, relativeUri), cancellationToken).ConfigureAwait(false);
             return GetString(document.RootElement, "id");
         } catch (GraphApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound) {
             return null;
@@ -228,10 +228,9 @@ public sealed class GraphMailboxExportSource : IGraphMailboxExportSource {
 
     private Task<JsonDocument> GetJsonAsync(string uri, CancellationToken cancellationToken) =>
         WithRetryAsync(async () => {
-            string token = await MicrosoftGraphUtils.ConnectO365GraphAsync(
-                _credential, _credential.DirectoryId, "https://graph.microsoft.com", cancellationToken).ConfigureAwait(false);
+            string token = await MicrosoftGraphUtils.ConnectGraphAsync(_credential, cancellationToken).ConfigureAwait(false);
             var headers = new Dictionary<string, string> { ["Authorization"] = token };
-            return await MicrosoftGraphUtils.InvokeGraphApiAsync("GET", uri, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await MicrosoftGraphUtils.InvokeGraphApiAsync(_credential.Cloud, "GET", uri, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
     private async Task<T> WithRetryAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken) {
@@ -266,7 +265,9 @@ public sealed class GraphMailboxExportSource : IGraphMailboxExportSource {
     }
 
     private string MailboxUri(IDictionary<string, object>? query, params string[] segments) =>
-        MicrosoftGraphUtils.JoinUriQuery(GraphEndpoint.V1, MailboxPath(segments), query);
+        MicrosoftGraphUtils.JoinUriQuery(GraphV1, MailboxPath(segments), query);
+
+    private string GraphV1 => MicrosoftCloudEndpoints.For(_credential.Cloud).GetGraphAddress();
 
     private static Dictionary<string, object> FolderQuery() => new Dictionary<string, object> {
         ["$select"] = "id,displayName,parentFolderId,totalItemCount,childFolderCount",

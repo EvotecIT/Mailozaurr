@@ -6,112 +6,121 @@ schema: 2.0.0
 ---
 # Connect-EmailGraph
 ## SYNOPSIS
-Connects to Microsoft Graph using application credentials, certificates, device code, or on-behalf-of authentication.
-
-The Connect-EmailGraph cmdlet creates a Microsoft Graph connection for Mailozaurr cmdlets. It supports client secret, certificate, device code, and on-behalf-of flows, and can authenticate directly or from a prebuilt PSCredential.
-
-For new scripts, prefer the SecureString or SecretManagement parameter sets instead of passing secrets and tokens in plain text.
+Connects to Microsoft Graph using a managed identity, application credentials, certificates, device code, or on-behalf-of authentication.
 
 ## SYNTAX
 ### Credential
 ```powershell
-Connect-EmailGraph -Credential <pscredential> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -Credential <pscredential> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+```
+
+### ManagedIdentity
+```powershell
+Connect-EmailGraph -ManagedIdentity [-ClientId <string>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### Plain
 ```powershell
-Connect-EmailGraph -ClientId <string> -ClientSecret <string> -DirectoryId <string> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -ClientSecret <string> -DirectoryId <string> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### Certificate
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePath <string> -CertificatePassword <string> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePath <string> -CertificatePassword <string> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### CertificateBytes
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificateBytes <byte[]> -CertificatePassword <string> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificateBytes <byte[]> -CertificatePassword <string> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### CertificatePem
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePemPath <string> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePemPath <string> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### DeviceCode
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -DeviceCode [-Scopes <string[]>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -DeviceCode [-Scopes <string[]>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### OnBehalfOf
 ```powershell
-Connect-EmailGraph -ClientId <string> -ClientSecret <string> -DirectoryId <string> -OnBehalfOfToken <string> [-Scopes <string[]>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -ClientSecret <string> -DirectoryId <string> -OnBehalfOfToken <string> [-Scopes <string[]>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### PlainSecureString
 ```powershell
-Connect-EmailGraph -ClientId <string> -ClientSecretSecureString <securestring> -DirectoryId <string> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -ClientSecretSecureString <securestring> -DirectoryId <string> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### CertificateSecureString
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePath <string> -CertificatePasswordSecureString <securestring> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePath <string> -CertificatePasswordSecureString <securestring> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### CertificateBytesSecureString
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificateBytes <byte[]> -CertificatePasswordSecureString <securestring> [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificateBytes <byte[]> -CertificatePasswordSecureString <securestring> [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### OnBehalfOfSecureString
 ```powershell
-Connect-EmailGraph -ClientId <string> -ClientSecretSecureString <securestring> -DirectoryId <string> -OnBehalfOfTokenSecureString <securestring> [-Scopes <string[]>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -ClientSecretSecureString <securestring> -DirectoryId <string> -OnBehalfOfTokenSecureString <securestring> [-Scopes <string[]>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### PlainSecretManagement
 ```powershell
-Connect-EmailGraph -ClientId <string> -ClientSecretSecretName <string> -DirectoryId <string> [-ClientSecretVaultName <string>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -ClientSecretSecretName <string> -DirectoryId <string> [-ClientSecretVaultName <string>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### CertificateSecretManagement
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePath <string> -CertificatePasswordSecretName <string> [-CertificatePasswordVaultName <string>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificatePath <string> -CertificatePasswordSecretName <string> [-CertificatePasswordVaultName <string>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### CertificateBytesSecretManagement
 ```powershell
-Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificateBytes <byte[]> -CertificatePasswordSecretName <string> [-CertificatePasswordVaultName <string>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -DirectoryId <string> -CertificateBytes <byte[]> -CertificatePasswordSecretName <string> [-CertificatePasswordVaultName <string>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ### OnBehalfOfSecretManagement
 ```powershell
-Connect-EmailGraph -ClientId <string> -ClientSecretSecretName <string> -DirectoryId <string> -OnBehalfOfTokenSecretName <string> [-ClientSecretVaultName <string>] [-OnBehalfOfTokenVaultName <string>] [-Scopes <string[]>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
+Connect-EmailGraph -ClientId <string> -ClientSecretSecretName <string> -DirectoryId <string> -OnBehalfOfTokenSecretName <string> [-ClientSecretVaultName <string>] [-OnBehalfOfTokenVaultName <string>] [-Scopes <string[]>] [-Cloud <MicrosoftCloud>] [-RetryCount <int>] [-RetryDelayMilliseconds <int>] [-RetryDelayBackoff <double>] [-TimeoutSeconds <int>] [-MaxConcurrentRequests <int>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
-Connects to Microsoft Graph using application credentials, certificates, device code, or on-behalf-of authentication.
-
-The Connect-EmailGraph cmdlet creates a Microsoft Graph connection for Mailozaurr cmdlets. It supports client secret, certificate, device code, and on-behalf-of flows, and can authenticate directly or from a prebuilt PSCredential.
+The Connect-EmailGraph cmdlet creates a Microsoft Graph connection for Mailozaurr cmdlets. It supports managed identity, client secret, certificate, device code, and on-behalf-of flows, and can authenticate directly or from a prebuilt PSCredential.
 
 For new scripts, prefer the SecureString or SecretManagement parameter sets instead of passing secrets and tokens in plain text.
+
+A tenant in the GCC High, DoD or China cloud needs -Cloud, because its app registrations, tokens and Graph server are separate from the worldwide ones. GCC tenants use the worldwide cloud. A managed identity needs no secret. It works on Azure virtual machines, App Service, Functions, Container Apps, Automation accounts and Azure Arc-enabled servers, and the identity needs Microsoft Graph application permissions such as Mail.Send. The vault example requires a Get-Secret implementation such as Microsoft.PowerShell.SecretManagement.
 
 ## EXAMPLES
 
 ### EXAMPLE 1
 ```powershell
-Connect-EmailGraph -ClientId 'Value' -DirectoryId 'Value' -CertificatePath 'C:\Path' -CertificatePassword 'Value'
+Connect-EmailGraph -ClientId "id" -DirectoryId "tenant" -ClientSecretSecretName "graph-client-secret" -ClientSecretVaultName "MailSecrets"
 ```
 
 
 ### EXAMPLE 2
 ```powershell
-Connect-EmailGraph -ClientId 'Value' -DirectoryId 'Value' -CertificateBytes @('Value') -CertificatePassword 'Value'
+$certificatePassword = Read-Host "Certificate password" -AsSecureString
+Connect-EmailGraph -ClientId "id" -DirectoryId "tenant" -CertificatePath "cert.pfx" -CertificatePasswordSecureString $certificatePassword
 ```
 
 
 ### EXAMPLE 3
 ```powershell
-Connect-EmailGraph -ClientId 'Value' -DirectoryId 'Value' -CertificateBytes @('Value') -CertificatePasswordSecretName 'Name'
+Connect-EmailGraph -ManagedIdentity
+```
+
+
+### EXAMPLE 4
+```powershell
+$connection = Connect-EmailGraph -ClientId "id" -DirectoryId "tenant" -ClientSecretSecretName "graph-client-secret" -Cloud USGov
+Get-EmailGraphFolder -Connection $connection -UserPrincipalName "user@contoso.us"
 ```
 
 
@@ -230,15 +239,15 @@ Accept wildcard characters: False
 ```
 
 ### -ClientId
-Client (application) identifier.
+Client (application) identifier. With ManagedIdentity, the client ID of a user-assigned identity.
 
 ```yaml
 Type: String
-Parameter Sets: Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
+Parameter Sets: ManagedIdentity, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -309,6 +318,22 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -Cloud
+Microsoft 365 cloud of the tenant: Global, USGov (GCC High), USGovDoD or China (21Vianet). The names are the ones Connect-MgGraph uses. GCC tenants use Global. The connection carries it, so later commands need nothing.
+
+```yaml
+Type: MicrosoftCloud
+Parameter Sets: Credential, ManagedIdentity, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
+Aliases: Environment
+Possible values: Global, USGov, USGovDoD, China
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -Credential
 Credential object containing client ID and secret.
 
@@ -357,12 +382,28 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -ManagedIdentity
+Signs in with the managed identity of the Azure resource the script runs on. Add ClientId to use a user-assigned identity.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: ManagedIdentity
+Aliases: None
+Possible values:
+
+Required: True
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -MaxConcurrentRequests
 Maximum number of concurrent Microsoft Graph requests.
 
 ```yaml
 Type: Int32
-Parameter Sets: Credential, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
+Parameter Sets: Credential, ManagedIdentity, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
 Aliases: None
 Possible values:
 
@@ -442,7 +483,7 @@ Number of connection retry attempts.
 
 ```yaml
 Type: Int32
-Parameter Sets: Credential, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
+Parameter Sets: Credential, ManagedIdentity, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
 Aliases: None
 Possible values:
 
@@ -458,7 +499,7 @@ Multiplier for increasing retry delay.
 
 ```yaml
 Type: Double
-Parameter Sets: Credential, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
+Parameter Sets: Credential, ManagedIdentity, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
 Aliases: None
 Possible values:
 
@@ -474,7 +515,7 @@ Delay in milliseconds between retries.
 
 ```yaml
 Type: Int32
-Parameter Sets: Credential, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
+Parameter Sets: Credential, ManagedIdentity, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
 Aliases: None
 Possible values:
 
@@ -486,7 +527,7 @@ Accept wildcard characters: False
 ```
 
 ### -Scopes
-Microsoft Graph permission scopes to request.
+Microsoft Graph permission scopes to request. Without it, the connection gets every permission the app registration has.
 
 ```yaml
 Type: String[]
@@ -506,7 +547,7 @@ Request timeout for Microsoft Graph operations in seconds.
 
 ```yaml
 Type: Int32
-Parameter Sets: Credential, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
+Parameter Sets: Credential, ManagedIdentity, Plain, Certificate, CertificateBytes, CertificatePem, DeviceCode, OnBehalfOf, PlainSecureString, CertificateSecureString, CertificateBytesSecureString, OnBehalfOfSecureString, PlainSecretManagement, CertificateSecretManagement, CertificateBytesSecretManagement, OnBehalfOfSecretManagement
 Aliases: None
 Possible values:
 

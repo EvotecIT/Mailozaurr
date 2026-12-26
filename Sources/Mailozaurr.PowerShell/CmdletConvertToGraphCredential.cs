@@ -5,8 +5,13 @@ using System.Security;
 
 /// <summary>
 /// <para type="synopsis">Creates a PSCredential object for Microsoft Graph authentication from client ID, secret, and directory ID.</para>
+/// </summary>
+/// <remarks>
 /// <para type="description">The <c>ConvertTo-GraphCredential</c> cmdlet creates a <see cref="PSCredential"/> object suitable for Microsoft Graph authentication, using the provided client ID, client secret, and directory (tenant) ID. The resulting credential can be used with cmdlets that require Graph authentication.</para>
 /// <para type="description">For new scripts, prefer <c>-ClientSecretSecureString</c> or <c>-SecretName</c> instead of passing the client secret in plain text.</para>
+/// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
+/// <para type="description">Use this cmdlet to prepare credentials for use with Microsoft Graph cmdlets in automation scenarios. The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.</para>
+/// </remarks>
 /// <example>
 ///   <summary>Create a Graph credential from a SecureString secret</summary>
 ///   <code>$secret = Read-Host "Graph client secret" -AsSecureString
@@ -21,11 +26,11 @@ using System.Security;
 ///   <code>$credential = ConvertTo-GraphCredential -ManagedIdentity
 /// Send-EmailMessage -Graph -Credential $credential -From "alerts@contoso.com" -To "ops@contoso.com" -Subject "Backup" -Text "Done"</code>
 /// </example>
-/// <remarks>
-/// Use this cmdlet to prepare credentials for use with Microsoft Graph cmdlets in automation scenarios. The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.
-/// </remarks>
-/// <seealso href="https://github.com/EvotecIT/Mailozaurr">Mailozaurr Documentation</seealso>
-/// </summary>
+/// <example>
+///   <summary>Send from a mailbox in the US Government GCC High cloud</summary>
+///   <code>$credential = ConvertTo-GraphCredential -ClientId "id" -SecretName "graph-client-secret" -DirectoryId "tenant" -Cloud USGov
+/// Send-EmailMessage -Graph -Credential $credential -From "alerts@contoso.us" -To "ops@contoso.us" -Subject "Backup" -Text "Done"</code>
+/// </example>
 [Cmdlet(VerbsData.ConvertTo, "GraphCredential", DefaultParameterSetName = "ClearText")]
 [OutputType(typeof(PSCredential))]
 public class CmdletConvertToGraphCredential : PSCmdlet {
@@ -91,13 +96,20 @@ public class CmdletConvertToGraphCredential : PSCmdlet {
     public string? DirectoryId { get; set; }
 
     /// <summary>
+    /// <para type="description">Microsoft 365 cloud of the tenant: Global, USGov (GCC High), USGovDoD or China (21Vianet). The names are the ones Connect-MgGraph uses. GCC tenants use Global. The credential carries it, so Send-EmailMessage and Connect-EmailGraph need nothing else.</para>
+    /// </summary>
+    [Parameter]
+    [Alias("Environment")]
+    public MicrosoftCloud Cloud { get; set; } = MicrosoftCloud.Global;
+
+    /// <summary>
     /// Creates a PSCredential object for Microsoft Graph authentication.
     /// </summary>
     protected override void ProcessRecord() {
         if (ParameterSetName == "ManagedIdentity") {
             if (!ManagedIdentity) throw new PSArgumentException("Use -ManagedIdentity without a value, or leave it out.", nameof(ManagedIdentity));
             // Cmdlets that take the credential expect a password, so it carries a placeholder.
-            WriteObject(new PSCredential(GraphCredential.GetManagedIdentityUserName(ClientId), CredentialHelpers.ToSecureString(GraphCredential.ManagedIdentityDirectory)));
+            WriteObject(new PSCredential(GraphCredential.AddCloud(GraphCredential.GetManagedIdentityUserName(ClientId), Cloud), CredentialHelpers.ToSecureString(GraphCredential.ManagedIdentityDirectory)));
             return;
         }
         SecureString secret = this.ParameterSetName == "Encrypted"
@@ -107,7 +119,7 @@ public class CmdletConvertToGraphCredential : PSCmdlet {
                 : this.ParameterSetName == "SecretManagement"
                     ? CredentialHelpers.ResolveSecretFromVault(SecretName!, VaultName)
                 : CredentialHelpers.ToSecureString(ClientSecret);
-        var username = $"{ClientId}@{DirectoryId}";
+        var username = GraphCredential.AddCloud($"{ClientId}@{DirectoryId}", Cloud);
         var credential = new PSCredential(username, secret);
         WriteObject(credential);
     }

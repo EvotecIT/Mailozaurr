@@ -4,13 +4,25 @@ namespace Mailozaurr;
 public static class GraphLargeAttachmentUploader {
     /// <summary>Uploads decoded attachments to an existing draft message.</summary>
     /// <returns>Error text when Graph rejects the upload or its session response is invalid; otherwise null.</returns>
-    public static async Task<string?> UploadAsync(HttpClient client, string accessToken, string messageId,
+    public static Task<string?> UploadAsync(HttpClient client, string accessToken, string messageId,
+        IReadOnlyList<DecodedMimeAttachment> attachments, CancellationToken cancellationToken = default) =>
+        UploadAsync(MicrosoftCloud.Global, client, accessToken, messageId, attachments, cancellationToken);
+
+    /// <summary>Uploads decoded attachments to an existing draft message, in the given Microsoft 365 cloud.</summary>
+    /// <param name="cloud">Cloud that issued the token.</param>
+    /// <param name="client">HTTP client for the requests. It stays open.</param>
+    /// <param name="accessToken">Microsoft Graph access token.</param>
+    /// <param name="messageId">Identifier of the draft in the signed-in mailbox.</param>
+    /// <param name="attachments">Attachments to upload.</param>
+    /// <param name="cancellationToken">Cancels the upload.</param>
+    /// <returns>Error text when Graph rejects the upload or its session response is invalid; otherwise null.</returns>
+    public static async Task<string?> UploadAsync(MicrosoftCloud cloud, HttpClient client, string accessToken, string messageId,
         IReadOnlyList<DecodedMimeAttachment> attachments, CancellationToken cancellationToken = default) {
         if (client == null) throw new ArgumentNullException(nameof(client));
         if (string.IsNullOrWhiteSpace(accessToken)) throw new ArgumentException("accessToken is required.", nameof(accessToken));
         if (string.IsNullOrWhiteSpace(messageId)) throw new ArgumentException("messageId is required.", nameof(messageId));
         if (attachments == null) throw new ArgumentNullException(nameof(attachments));
-        using var graph = new GraphApiClient(client, new OAuthCredential { AccessToken = accessToken }, new Uri("https://graph.microsoft.com/v1.0/"));
+        using var graph = new GraphApiClient(client, new OAuthCredential { AccessToken = accessToken, Cloud = cloud }, MicrosoftCloudEndpoints.For(cloud).GraphBaseAddress);
         foreach (var attachment in attachments) {
             if (attachment == null) continue;
             cancellationToken.ThrowIfCancellationRequested();

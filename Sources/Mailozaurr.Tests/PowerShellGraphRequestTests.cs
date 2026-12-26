@@ -3,7 +3,7 @@ namespace Mailozaurr.Tests;
 [Collection("GraphCollection")]
 public sealed class PowerShellGraphRequestTests {
     /// <summary>Runs Graph commands with a connection and with a fake Invoke-MgGraphRequest. Both record their requests, and nothing is sent.</summary>
-    private static void Run(string body) {
+    private static void Run(string body, MicrosoftCloud cloud = MicrosoftCloud.Global) {
         using var endpoint = new LoopbackIdentityEndpoint();
         string module = typeof(Mailozaurr.PowerShell.CmdletMoveGraphFolder).Assembly.Location.Replace("'", "''");
         PowerShellSmtpDeliveryTests.RunCommand($$"""
@@ -17,6 +17,9 @@ public sealed class PowerShellGraphRequestTests {
             }
             $env:IDENTITY_ENDPOINT = '{{endpoint.Address}}'
             $env:IDENTITY_HEADER = 'test-only'
+            # Nothing listens here, so a request that misses the handler can't leave the machine.
+            $env:HTTPS_PROXY = 'http://127.0.0.1:9'
+            [Net.WebRequest]::DefaultWebProxy = [Net.WebProxy]::new('http://127.0.0.1:9')
             $references = if ($PSEdition -eq 'Core') { @{} } else { @{ ReferencedAssemblies = 'System.Net.Http' } }
             Add-Type @references -TypeDefinition @'
             using System.Collections.Generic;
@@ -25,8 +28,10 @@ public sealed class PowerShellGraphRequestTests {
             using System.Threading.Tasks;
             public class RecordingHandler : HttpMessageHandler {
                 public static readonly List<string> Requests = new List<string>();
+                public static readonly List<string> Hosts = new List<string>();
                 protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
                     string body = request.Content == null ? "" : await request.Content.ReadAsStringAsync();
+                    Hosts.Add(request.RequestUri.Host);
                     if (request.Method.Method != "GET") Requests.Add((request.Method + " " + request.RequestUri + " " + body).Trim());
                     string answer = "{\"value\":[{\"id\":\"owner\",\"roles\":[\"owner\"]},{\"id\":\"reader\",\"roles\":[\"read\"]}]}";
                     return new HttpResponseMessage { Content = new StringContent(answer) };
@@ -34,7 +39,7 @@ public sealed class PowerShellGraphRequestTests {
             }
             '@
             # Connecting also loads the library in Windows PowerShell.
-            $connection = Connect-EmailGraph -ManagedIdentity
+            $connection = Connect-EmailGraph -ManagedIdentity -Cloud {{cloud}}
             $library = $connection.Credential.GetType().Assembly
             $flags = [Reflection.BindingFlags] 'NonPublic, Static, Instance'
             $client = $library.GetType('Mailozaurr.MicrosoftGraphUtils').GetField('HttpClient', $flags).GetValue($null)
@@ -42,7 +47,11 @@ public sealed class PowerShellGraphRequestTests {
             $field = $invoker.GetField('_handler', $flags)
             if (-not $field) { $field = $invoker.GetField('handler', $flags) }
             $field.SetValue($client, [RecordingHandler]::new())
-            function Invoke-MgGraphRequest($Method, $Uri, $Body, $ContentType) { [RecordingHandler]::Requests.Add("$Method $Uri $Body".Trim()) }
+            function Invoke-MgGraphRequest($Method, $Uri, $Body, $ContentType) {
+                # Without a host, the address belongs to the cloud Connect-MgGraph signed in to.
+                if ($Uri -like '*://*') { throw "Invoke-MgGraphRequest got the host of one cloud: $Uri" }
+                [RecordingHandler]::Requests.Add("$Method https://graph.microsoft.com/$Uri $Body".Trim())
+            }
             function Get-Requests([scriptblock] $Action) {
                 [RecordingHandler]::Requests.Clear()
                 $null = & $Action
@@ -85,6 +94,84 @@ public sealed class PowerShellGraphRequestTests {
             silent.Stop();
         }
     }
+
+    [Theory]
+    [InlineData(MicrosoftCloud.Global, "graph.microsoft.com")]
+    [InlineData(MicrosoftCloud.USGovDoD, "dod-graph.microsoft.us")]
+    public void EveryCommandAsksTheCloudOfItsConnection(MicrosoftCloud cloud, string host) => Run($$"""
+        function Get-Sample([type] $Type) {
+            if ($Type.IsArray) { return , @(Get-Sample $Type.GetElementType()) }
+            if ($Type -eq [string]) { return 'x' }
+            if ($Type -eq [scriptblock]) { return {} }
+            if ($Type.IsEnum) { return [Enum]::GetValues($Type).GetValue(0) }
+            if ($Type -eq [switch]) { return $true }
+            $sample = [Activator]::CreateInstance($Type)
+            foreach ($property in $Type.GetProperties() | Where-Object { $_.CanWrite -and $_.PropertyType -eq [string] }) { $property.SetValue($sample, 'x') }
+            $sample
+        }
+        $csv = [IO.Path]::GetTempFileName()
+        $pst = Join-Path ([IO.Path]::GetTempPath()) "$([guid]::NewGuid()).pst"
+        try {
+            Set-Content -LiteralPath $csv -Value 'PermissionId,Role', 'one,read'
+            $special = @{ CsvPath = $csv; Path = $pst; OutputPath = $pst; FilePath = $pst; PermissionId = 'one'; Permission = @{ roles = @('read') }; Role = 'Owner'; Status = 'Disabled'; DestinationFolderId = 'd'; Confirm = $false; RuleObject = $library.GetType('Mailozaurr.GraphInboxRule')::new() }
+            $commands = (Get-Command Connect-EmailGraph).Module.ExportedCmdlets.Values | Where-Object { $_.Verb -ne 'Disconnect' -and $_.Parameters['Connection'].ParameterType.Name -eq 'GraphConnectionInfo' }
+            if (@($commands).Count -lt 28) { throw "Only $(@($commands).Count) commands were found" }
+            foreach ($command in $commands) {
+                foreach ($set in $command.ParameterSets | Where-Object { $_.Parameters.Name -contains 'Connection' }) {
+                    $name = "$($command.Name) ($($set.Name))"
+                    [Console]::WriteLine($name)
+                    $arguments = @{}
+                    foreach ($parameter in $set.Parameters) {
+                        if ($special.ContainsKey($parameter.Name)) { $arguments[$parameter.Name] = $special[$parameter.Name] }
+                        elseif ($parameter.IsMandatory) { $arguments[$parameter.Name] = Get-Sample $parameter.ParameterType }
+                    }
+                    if ($command.Name -eq 'Wait-GraphMessage') { $arguments['TimeoutSeconds'] = 1 }
+                    [RecordingHandler]::Hosts.Clear()
+                    # The answers fit no command in particular, so only the requests count. The connection is the last one.
+                    try { $null = & $command @arguments 3>$null 2>$null } catch { $failure = $_ }
+                    $hosts = @([RecordingHandler]::Hosts | Select-Object -Unique)
+                    if ($hosts.Count -ne 1 -or $hosts[0] -ne '{{host}}') { throw "$name asked: '$hosts' $failure" }
+                }
+            }
+        } finally {
+            Remove-Item -LiteralPath $csv, $pst -ErrorAction SilentlyContinue
+        }
+        """, cloud);
+
+    [Fact]
+    public void AutomaticReplyChangesOnlyWhatIsGiven() => Run("""
+        $path = 'PATCH https://graph.microsoft.com/v1.0/users/joe%40example.test/mailboxSettings '
+        function Assert-Change($Name, $Change, $Expected) {
+            # The fake answer has no mailbox settings, which is reported after the change was sent.
+            $actual = (Get-Requests { Set-GraphAutomaticReply @user @Change -ErrorAction SilentlyContinue 3>$null }).Replace('joe@', 'joe%40')
+            if ($actual -cne "$path{`"automaticRepliesSetting`":{$Expected}}") { throw "$Name sent: $actual" }
+        }
+        Assert-Change 'Status' @{ Status = 'Disabled' } '"status":"disabled"'
+        Assert-Change 'Texts' @{ InternalMessage = 'In'; ExternalMessage = ''; ExternalAudience = 'ContactsOnly' } '"externalAudience":"contactsOnly","internalReplyMessage":"In","externalReplyMessage":""'
+        $winter = '"scheduledStartDateTime":{"dateTime":"2026-12-24T11:00:00","timeZone":"UTC"}'
+        $utc = [datetime]::SpecifyKind('2026-12-24 11:00', 'Utc')
+        # Tokyo has no summer time. Warsaw does, so its offset differs between the two dates.
+        Assert-Change 'A plain time in another zone' @{ Start = '2026-12-24 20:00'; TimeZone = 'Tokyo Standard Time' } $winter
+        Assert-Change 'A summer time' @{ Status = 'Scheduled'; Start = '2026-12-24 12:00'; End = '2027-07-01 12:00'; TimeZone = 'Central European Standard Time' } "`"status`":`"scheduled`",$winter,`"scheduledEndDateTime`":{`"dateTime`":`"2027-07-01T10:00:00`",`"timeZone`":`"UTC`"}"
+        Assert-Change 'A time with an offset' @{ Start = '2026-12-24T06:00:00-05:00' } $winter
+        Assert-Change 'A time in UTC' @{ Start = $utc } $winter
+        Assert-Change 'A time of this computer' @{ Start = $utc.ToLocalTime() } $winter
+        Assert-Change 'A plain time of this computer' @{ Start = [datetime]::SpecifyKind($utc.ToLocalTime(), 'Unspecified') } $winter
+        if (Get-Requests { Set-GraphAutomaticReply @user -Status Disabled -WhatIf }) { throw 'WhatIf changed the mailbox' }
+        Assert-Error 'Nothing to change' { Set-GraphAutomaticReply @user }
+        Assert-Error 'An end before the start' { Set-GraphAutomaticReply @user -Start '2026-12-24' -End '2026-12-23' }
+        Assert-Error 'Two time zones for one time' { Set-GraphAutomaticReply @user -Start ([datetime]::UtcNow) -TimeZone 'Tokyo Standard Time' }
+        Assert-Error 'An unknown time zone' { Set-GraphAutomaticReply @user -Start '2026-12-24' -TimeZone 'Nowhere' }
+        Assert-Error 'A time the clocks skip' { Set-GraphAutomaticReply @user -Start '2026-03-29 02:30' -TimeZone 'Central European Standard Time' }
+        """);
+
+    [Fact]
+    public void ACredentialCarriesItsCloudToTheCommandThatSignsIn() => Run("""
+        $credential = ConvertTo-GraphCredential -ManagedIdentity -Cloud China
+        $connection = Connect-EmailGraph -Credential $credential
+        if ($connection.Cloud -ne 'China') { throw "Connected to $($connection.Cloud)" }
+        try { $null = Connect-EmailGraph -Credential $credential -Cloud USGov; throw 'No error' } catch { if ("$_" -notlike '*for the China cloud, not for USGov*') { throw } }
+        """);
 
     [Fact]
     public void MoveFolderSendsItsDestinationOnBothRoutes() => Run("""

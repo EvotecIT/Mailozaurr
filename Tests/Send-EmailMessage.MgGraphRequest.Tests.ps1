@@ -98,7 +98,7 @@ Describe 'Send-EmailMessage - MgGraphRequest attachments' {
                 return @{ id = 'draft-id' }
             }
             if ($Method -eq 'POST' -and $Uri -like '*/attachments/createUploadSession') {
-                return @{ uploadUrl = 'https://upload.example/session' }
+                return @{ uploadUrl = 'https://outlook.office.com/session' }
             }
             if ($Method -eq 'POST' -and $Uri -like '*/messages/draft-id/send') {
                 return @{}
@@ -116,11 +116,35 @@ Describe 'Send-EmailMessage - MgGraphRequest attachments' {
 
         $script:mgGraphRequestCalls.Count | Should -Be 4
         $script:mgGraphRequestCalls[0].Uri | Should -Be 'v1.0/users/from@example.com/mailfolders/drafts/messages'
-        $script:mgGraphRequestCalls[1].Uri | Should -Be 'https://graph.microsoft.com/v1.0/users/from%40example.com/messages/draft-id/attachments/createUploadSession'
+        $script:mgGraphRequestCalls[1].Uri | Should -Be 'v1.0/users/from%40example.com/messages/draft-id/attachments/createUploadSession'
         $script:mgGraphRequestCalls[2].Method | Should -Be 'PUT'
-        $script:mgGraphRequestCalls[2].Uri | Should -Be 'https://upload.example/session'
+        $script:mgGraphRequestCalls[2].Uri | Should -Be 'https://outlook.office.com/session'
         $script:mgGraphRequestCalls[2].Headers['Content-Range'].ToString() | Should -Match '^bytes 0-'
-        $script:mgGraphRequestCalls[3].Uri | Should -Be 'https://graph.microsoft.com/v1.0/users/from%40example.com/messages/draft-id/send'
+        $script:mgGraphRequestCalls[3].Uri | Should -Be 'v1.0/users/from%40example.com/messages/draft-id/send'
+    }
+
+    It 'uploads nothing to an address outside Microsoft 365' {
+        $script:mgGraphRequestCalls = [System.Collections.Generic.List[string]]::new()
+
+        function global:Invoke-MgGraphRequest {
+            param($Method, $Uri, $ContentType, $Body, $Headers)
+
+            $script:mgGraphRequestCalls.Add("$Method $Uri")
+            if ($Uri -like '*/createUploadSession') { return @{ uploadUrl = 'https://upload.example/session' } }
+            @{ id = 'draft-id' }
+        }
+
+        $file = Join-Path $TestDrive 'elsewhere.bin'
+        [System.IO.File]::WriteAllBytes($file, (New-Object byte[] 4000001))
+
+        try {
+            $result = Send-EmailMessage -From 'from@example.com' -To 'to@example.com' -Subject 's' -Body 'b' -MgGraphRequest -Attachment $file -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+        } finally {
+            Remove-Item -Path function:global:Invoke-MgGraphRequest -ErrorAction SilentlyContinue
+        }
+
+        $result.Status | Should -BeFalse
+        $script:mgGraphRequestCalls | Where-Object { $_ -like 'PUT *' -or $_ -like '*/send' } | Should -BeNullOrEmpty
     }
 
     It 'adds a sub-3MB file directly when the complete request requires a draft' {
@@ -157,11 +181,11 @@ Describe 'Send-EmailMessage - MgGraphRequest attachments' {
         }
 
         $script:mgGraphRequestCalls.Count | Should -Be 3
-        $script:mgGraphRequestCalls.Uri | Should -Not -Contain 'https://graph.microsoft.com/v1.0/users/from%40example.com/messages/draft-id/attachments/createUploadSession'
+        $script:mgGraphRequestCalls.Uri | Should -Not -Contain 'v1.0/users/from%40example.com/messages/draft-id/attachments/createUploadSession'
         $script:mgGraphRequestCalls[0].Body | Should -Not -Match '"attachments"'
-        $script:mgGraphRequestCalls[1].Uri | Should -Be 'https://graph.microsoft.com/v1.0/users/from%40example.com/messages/draft-id/attachments'
+        $script:mgGraphRequestCalls[1].Uri | Should -Be 'v1.0/users/from%40example.com/messages/draft-id/attachments'
         $script:mgGraphRequestCalls[1].Body | Should -Match '"contentBytes"'
-        $script:mgGraphRequestCalls[2].Uri | Should -Be 'https://graph.microsoft.com/v1.0/users/from%40example.com/messages/draft-id/send'
+        $script:mgGraphRequestCalls[2].Uri | Should -Be 'v1.0/users/from%40example.com/messages/draft-id/send'
     }
 
     It 'maps PSCustomObject text-only content to a Graph text body' {

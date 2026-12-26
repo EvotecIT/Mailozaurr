@@ -6,8 +6,12 @@ using System.Threading.Tasks;
 
 /// <summary>
 /// <para type="synopsis">Creates a PSCredential containing a Microsoft Graph access token obtained using certificate authentication.</para>
+/// </summary>
+/// <remarks>
 /// <para type="description">The <c>ConvertTo-GraphCertificateCredential</c> cmdlet authenticates with Microsoft Graph using a client certificate and returns a <see cref="PSCredential"/> with the access token. Pass it to <c>Send-EmailMessage -Graph -Credential</c> and acquire a new credential when the token expires.</para>
 /// <para type="description">For new scripts, prefer <c>-CertificatePasswordSecureString</c> or <c>-SecretName</c> rather than passing the certificate password as plain text.</para>
+/// <para type="description">This cmdlet simplifies obtaining an app-only token for Microsoft Graph when using certificate authentication. The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.</para>
+/// </remarks>
 /// <example>
 ///   <summary>Acquire a token using a certificate and SecureString password</summary>
 ///   <code>$certificatePassword = Read-Host "Certificate password" -AsSecureString
@@ -17,10 +21,6 @@ using System.Threading.Tasks;
 ///   <summary>Acquire a token using a certificate password from a vault secret</summary>
 ///   <code>ConvertTo-GraphCertificateCredential -ClientId "id" -TenantId "tenant" -CertificatePath "cert.pfx" -SecretName "graph-certificate-password" -VaultName "MailSecrets"</code>
 /// </example>
-/// <remarks>
-/// This cmdlet simplifies obtaining an app-only token for Microsoft Graph when using certificate authentication. The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.
-/// </remarks>
-/// </summary>
 [Cmdlet(VerbsData.ConvertTo, "GraphCertificateCredential", DefaultParameterSetName = "PlainText")]
 [OutputType(typeof(PSCredential))]
 public class CmdletConvertToGraphCertificateCredential : AsyncPSCmdlet {
@@ -81,6 +81,13 @@ public class CmdletConvertToGraphCertificateCredential : AsyncPSCmdlet {
     public string[]? Scopes { get; set; }
 
     /// <summary>
+    /// <para type="description">Microsoft 365 cloud of the tenant: Global, USGov (GCC High), USGovDoD or China (21Vianet). The names are the ones Connect-MgGraph uses. GCC tenants use Global. The credential carries it, so Send-EmailMessage needs nothing else.</para>
+    /// </summary>
+    [Parameter]
+    [Alias("Environment")]
+    public MicrosoftCloud Cloud { get; set; } = MicrosoftCloud.Global;
+
+    /// <summary>
     /// Acquires an app-only access token using certificate authentication and returns it as a credential.
     /// </summary>
     protected override async Task ProcessRecordAsync() {
@@ -93,6 +100,7 @@ public class CmdletConvertToGraphCertificateCredential : AsyncPSCmdlet {
         GraphAuthorization token;
         try {
             token = await Mailozaurr.OAuthHelpers.AcquireGraphCertificateTokenAsync(
+                    Cloud,
                     ClientId!,
                     TenantId!,
                     PowerShellFileSystemPath.Resolve(SessionState, CertificatePath!),
@@ -104,7 +112,7 @@ public class CmdletConvertToGraphCertificateCredential : AsyncPSCmdlet {
         }
         SecureString secure = new();
         foreach (var ch in token.AccessToken) secure.AppendChar(ch);
-        var credential = new PSCredential(AccessTokenCredentialUserName, secure);
+        var credential = new PSCredential(GraphCredential.AddCloud(AccessTokenCredentialUserName, Cloud), secure);
         WriteObject(credential);
     }
 }

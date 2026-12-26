@@ -313,12 +313,15 @@ public static class ImapSentFolderResolver {
 
     /// <summary>Position of the folder's own name in the known names, or -1. A part of a name doesn't count: "Presentations" is not "Sent".</summary>
     private static int GetNameRank(ImapFolderInfo folder, string[] knownNames) {
-        // A supplied name can contain a dot of its own, as in "Sent.Items".
-        string name = folder.Name.Length == 0
-            ? folder.FullName.Split('/', '.', '\\').Last()
-            : folder.Name;
-        return Array.IndexOf(knownNames, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
+        if (folder.Name.Length > 0) return GetRank(folder.Name, knownNames);
+        // The dot can be part of the name, as in "Parent/Sent.Items", or separate folders, as in "INBOX.Sent".
+        string leaf = folder.FullName.Split('/', '\\').Last();
+        int rank = GetRank(leaf, knownNames);
+        return rank >= 0 ? rank : GetRank(leaf.Split('.').Last(), knownNames);
     }
+
+    private static int GetRank(string name, string[] knownNames) =>
+        Array.IndexOf(knownNames, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
 
     private static string? ResolveSpecialFolderName(
         string? requestedFolder,

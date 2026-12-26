@@ -222,7 +222,7 @@ public sealed class TransportReliabilityTests {
             if (request.Method == HttpMethod.Post) {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
                     Content = new StringContent(request.RequestUri!.AbsolutePath.EndsWith("createUploadSession", StringComparison.Ordinal) ?
-                        "{\"uploadUrl\":\"https://upload.example.test/session\"}" : "{\"id\":\"draft\"}")
+                        "{\"uploadUrl\":\"https://outlook.office.com/session\"}" : "{\"id\":\"draft\"}")
                 });
             }
             var length = request.Content!.Headers.ContentLength!.Value;

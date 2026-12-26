@@ -8,6 +8,9 @@ namespace Mailozaurr;
 /// and passed to the <c>Graph</c> helper class.
 /// </remarks>
 public class GraphCredential {
+    /// <summary>Gets or sets the Microsoft 365 cloud of the tenant. It decides where to sign in and which hosts get the token.</summary>
+    public MicrosoftCloud Cloud { get; set; }
+
     /// <summary>Directory part that marks a <c>clientid@directoryid</c> user name as a managed identity.</summary>
     internal const string ManagedIdentityDirectory = "managed-identity";
 
@@ -73,6 +76,20 @@ public class GraphCredential {
     /// Gets or sets the PEM certificate path, if applicable.
     /// </summary>
     public string? CertificatePemPath { get; set; }
+
+    /// <summary>Adds the cloud to a <c>clientid@directoryid</c> user name, as in <c>clientid@directoryid|USGov</c>. The worldwide cloud adds nothing.</summary>
+    internal static string AddCloud(string userName, MicrosoftCloud cloud) =>
+        cloud == MicrosoftCloud.Global ? userName : $"{userName}|{cloud}";
+
+    /// <summary>Takes the cloud off a user name, or returns null when it has none.</summary>
+    /// <exception cref="ArgumentException">The user name ends with an unknown cloud.</exception>
+    internal static MicrosoftCloud? TakeCloud(ref string userName) {
+        int separator = userName.LastIndexOf('|');
+        if (separator < 0) return null;
+        MicrosoftCloud cloud = MicrosoftCloudEndpoints.ParseCloud(userName.Substring(separator + 1));
+        userName = userName.Substring(0, separator);
+        return cloud;
+    }
 
     /// <summary>User name that carries a managed identity through a user name and password pair.</summary>
     internal static string GetManagedIdentityUserName(string? clientId) =>

@@ -253,6 +253,10 @@ Then choose one auth story:
 - `clientId` + `tenantId` + `certificatePath`
 - `authFlow=managedIdentity` on an Azure resource, with no secret
 
+Add `cloud=USGov`, `cloud=USGovDoD` or `cloud=China` for a tenant in one of those clouds. Without it, the profile uses the
+worldwide cloud. SMTP, IMAP and POP3 profiles with `authFlow=appOnly` take the same setting and need the
+[mail server of that cloud](OAuthFlows.md#us-government-and-china-clouds).
+
 ### Gmail
 
 Usually define:

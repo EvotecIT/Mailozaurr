@@ -233,7 +233,7 @@ public sealed partial class GraphApiClient {
         if (offset < 0 || count < 0 || offset > chunk.Length - count) throw new ArgumentOutOfRangeException(nameof(count));
         if (endInclusive - startInclusive + 1 != count) throw new ArgumentException("Content range must match the chunk length.", nameof(endInclusive));
 
-        using var req = new HttpRequestMessage(HttpMethod.Put, uploadUrl);
+        using var req = new HttpRequestMessage(HttpMethod.Put, RequireUploadAddress(uploadUrl));
         req.Content = new ByteArrayContent(chunk, offset, count);
         req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         req.Content.Headers.ContentRange = new ContentRangeHeaderValue(startInclusive, endInclusive, totalLength);

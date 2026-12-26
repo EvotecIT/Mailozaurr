@@ -20,13 +20,14 @@ namespace Mailozaurr {
     /// Utility helpers for working with the Microsoft Graph API.
     /// </summary>
     public static partial class MicrosoftGraphUtils {
-        private static readonly HttpClientHandler HttpHandler = new();
+        // Following a redirect could take a secret or a token to another host. Graph and Entra answer these requests themselves.
+        private static readonly HttpClientHandler HttpHandler = new() { AllowAutoRedirect = false };
         private static volatile HttpClient HttpClient = CreateHttpClient(100);
         private static readonly ConcurrentDictionary<string, GraphAuthorization> TokenCache = new();
         internal static readonly GraphTokenMemoryCache MemoryTokenCache = new(TokenCache);
-        internal static Func<string, string, string, string, IEnumerable<string>?, Task<GraphAuthorization>> AcquireGraphCertificateTokenAsyncFunc { get; set; } = AcquireGraphCertificateTokenAsyncDefault;
-        internal static Func<string, string, byte[], string, IEnumerable<string>?, Task<GraphAuthorization>> AcquireGraphCertificateBytesTokenAsyncFunc { get; set; } = AcquireGraphCertificateBytesTokenAsyncDefault;
-        internal static Func<string, string, string, IEnumerable<string>?, Task<GraphAuthorization>> AcquireGraphCertificatePemTokenAsyncFunc { get; set; } = AcquireGraphCertificatePemTokenAsyncDefault;
+        internal static Func<MicrosoftCloud, string, string, string, string, IEnumerable<string>?, Task<GraphAuthorization>> AcquireGraphCertificateTokenAsyncFunc { get; set; } = AcquireGraphCertificateTokenAsyncDefault;
+        internal static Func<MicrosoftCloud, string, string, byte[], string, IEnumerable<string>?, Task<GraphAuthorization>> AcquireGraphCertificateBytesTokenAsyncFunc { get; set; } = AcquireGraphCertificateBytesTokenAsyncDefault;
+        internal static Func<MicrosoftCloud, string, string, string, IEnumerable<string>?, Task<GraphAuthorization>> AcquireGraphCertificatePemTokenAsyncFunc { get; set; } = AcquireGraphCertificatePemTokenAsyncDefault;
         private static readonly GraphRequestLimiter RequestLimiter = new(5);
 
         /// <summary>
@@ -50,11 +51,14 @@ namespace Mailozaurr {
         internal static GraphRequestLimiter ConcurrencySemaphore => RequestLimiter;
 
         internal static string GetEndpointBase(GraphEndpoint endpoint) =>
-            endpoint switch {
-                GraphEndpoint.V1 => "https://graph.microsoft.com/v1.0",
-                GraphEndpoint.Beta => "https://graph.microsoft.com/beta",
-                _ => throw new ArgumentOutOfRangeException(nameof(endpoint))
-            };
+            MicrosoftCloudEndpoints.For(MicrosoftCloud.Global).GetGraphAddress(endpoint);
+
+        private static string GraphV1(GraphCredential credential) =>
+            MicrosoftCloudEndpoints.For(credential.Cloud).GetGraphAddress();
+
+        /// <summary>Signs in to Microsoft Graph in the cloud of the credential and returns the Authorization header value.</summary>
+        internal static Task<string> ConnectGraphAsync(GraphCredential credential, CancellationToken cancellationToken = default) =>
+            ConnectO365GraphAsync(credential, credential.DirectoryId, MicrosoftCloudEndpoints.For(credential.Cloud).GraphResource, cancellationToken);
 
         private static TimeSpan GetRetryAfterDelay(HttpResponseMessage response) {
             if (response.Headers.TryGetValues("Retry-After", out var values)) {
@@ -95,14 +99,14 @@ namespace Mailozaurr {
             AcquireGraphCertificatePemTokenAsyncFunc = AcquireGraphCertificatePemTokenAsyncDefault;
         }
 
-        private static Task<GraphAuthorization> AcquireGraphCertificateTokenAsyncDefault(string clientId, string tenantDomain, string certificatePath, string certificatePassword, IEnumerable<string>? scopes) =>
-            OAuthHelpers.AcquireGraphCertificateTokenAsync(clientId, tenantDomain, certificatePath, certificatePassword, scopes);
+        private static Task<GraphAuthorization> AcquireGraphCertificateTokenAsyncDefault(MicrosoftCloud cloud, string clientId, string tenantDomain, string certificatePath, string certificatePassword, IEnumerable<string>? scopes) =>
+            OAuthHelpers.AcquireGraphCertificateTokenAsync(cloud, clientId, tenantDomain, certificatePath, certificatePassword, scopes);
 
-        private static Task<GraphAuthorization> AcquireGraphCertificateBytesTokenAsyncDefault(string clientId, string tenantDomain, byte[] certificateBytes, string certificatePassword, IEnumerable<string>? scopes) =>
-            OAuthHelpers.AcquireGraphCertificateTokenAsync(clientId, tenantDomain, certificateBytes, certificatePassword, scopes);
+        private static Task<GraphAuthorization> AcquireGraphCertificateBytesTokenAsyncDefault(MicrosoftCloud cloud, string clientId, string tenantDomain, byte[] certificateBytes, string certificatePassword, IEnumerable<string>? scopes) =>
+            OAuthHelpers.AcquireGraphCertificateTokenAsync(cloud, clientId, tenantDomain, certificateBytes, certificatePassword, scopes);
 
-        private static Task<GraphAuthorization> AcquireGraphCertificatePemTokenAsyncDefault(string clientId, string tenantDomain, string pemPath, IEnumerable<string>? scopes) =>
-            OAuthHelpers.AcquireGraphCertificatePemTokenAsync(clientId, tenantDomain, pemPath, scopes);
+        private static Task<GraphAuthorization> AcquireGraphCertificatePemTokenAsyncDefault(MicrosoftCloud cloud, string clientId, string tenantDomain, string pemPath, IEnumerable<string>? scopes) =>
+            OAuthHelpers.AcquireGraphCertificatePemTokenAsync(cloud, clientId, tenantDomain, pemPath, scopes);
 
         private static async Task CacheGraphAuthorizationAsync(string key, string clientId, GraphAuthorization authorization) {
             TokenCache[key] = authorization;
@@ -137,6 +141,8 @@ namespace Mailozaurr {
                 credential.CertificateStoreLocation.ToString(),
                 credential.CertificateStoreName.ToString(),
                 credential.ClientSecret ?? string.Empty);
+            // Keys of the worldwide cloud stay as they were, so its stored tokens are still found.
+            if (credential.Cloud != MicrosoftCloud.Global) identity += "\n" + credential.Cloud;
 
             return $"v2:{ComputeSha256Hex(Encoding.UTF8.GetBytes(identity))}";
         }
@@ -151,7 +157,7 @@ namespace Mailozaurr {
             return builder.ToString();
         }
         /// <summary>
-        /// Converts a credential string (username@directory) and secret to a GraphCredential object.
+        /// Converts a credential string (username@directory, or username@directory|cloud) and secret to a GraphCredential object.
         /// </summary>
         public static GraphCredential ConvertFromGraphCredential(string username, string password) {
             if (username == null) {
@@ -171,23 +177,27 @@ namespace Mailozaurr {
             }
 
             username = username.Trim();
+            MicrosoftCloud? cloud = GraphCredential.TakeCloud(ref username);
             var parts = username.Split('@');
             if (parts.Length != 2) {
                 throw new ArgumentException("Invalid credential format. Expected 'clientid@directoryid'.");
             }
 
-            return GraphCredential.FromUserNameParts(parts[0], parts[1], password);
+            GraphCredential credential = GraphCredential.FromUserNameParts(parts[0], parts[1], password);
+            credential.Cloud = cloud ?? MicrosoftCloud.Global;
+            return credential;
         }
 
         /// <summary>
         /// Connects to O365 Graph and returns the Authorization header value ("Bearer ...").
         /// </summary>
+        /// <remarks>Signs in to the cloud of <see cref="GraphCredential.Cloud"/>. For Microsoft Graph in another cloud than the worldwide one, set the resource to its <see cref="MicrosoftCloudEndpoints.GraphResource"/>.</remarks>
         public static async Task<string> ConnectO365GraphAsync(GraphCredential credential, string tenantDomain, string resource = "https://manage.office.com", CancellationToken cancellationToken = default) {
             cancellationToken.ThrowIfCancellationRequested();
             if (credential.UseManagedIdentity) {
                 // The default resource is another API. Its token would only fail later, on the first Graph request.
                 if (resource.TrimEnd('/').Equals("https://manage.office.com", StringComparison.OrdinalIgnoreCase)) {
-                    throw new ArgumentException("A managed identity signs in to Microsoft Graph. Set the resource to 'https://graph.microsoft.com'.", nameof(resource));
+                    throw new ArgumentException($"A managed identity signs in to Microsoft Graph. Set the resource to '{MicrosoftCloudEndpoints.For(credential.Cloud).GraphResource}'.", nameof(resource));
                 }
                 // Kept by MSAL in memory only: the token belongs to this machine and needs no stored secret to renew.
                 GraphAuthorization identity = await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken, HttpClient.Timeout).ConfigureAwait(false);
@@ -217,7 +227,8 @@ namespace Mailozaurr {
                 using var authentication = new GraphAuthenticationClient(new GraphCredential {
                     ClientId = credential.ClientId, DirectoryId = tenantDomain, Certificate = credential.Certificate,
                     CertificateThumbprint = credential.CertificateThumbprint,
-                    CertificateStoreLocation = credential.CertificateStoreLocation, CertificateStoreName = credential.CertificateStoreName
+                    CertificateStoreLocation = credential.CertificateStoreLocation, CertificateStoreName = credential.CertificateStoreName,
+                    Cloud = credential.Cloud
                 }, scopes: new[] { $"{resource}/.default" });
                 GraphAuthorization certificateAuthorization = await authentication.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
                 await CacheGraphAuthorizationAsync(key, credential.ClientId, certificateAuthorization).ConfigureAwait(false);
@@ -226,6 +237,7 @@ namespace Mailozaurr {
             if (!string.IsNullOrWhiteSpace(credential.CertificatePath)) {
                 var scopes = new[] { $"{resource}/.default" };
                 var auth = await AcquireGraphCertificateTokenAsyncFunc(
+                    credential.Cloud,
                     credential.ClientId,
                     tenantDomain,
                     credential.CertificatePath!,
@@ -237,6 +249,7 @@ namespace Mailozaurr {
             if (credential.CertificateBytes != null) {
                 var scopes = new[] { $"{resource}/.default" };
                 var auth = await AcquireGraphCertificateBytesTokenAsyncFunc(
+                    credential.Cloud,
                     credential.ClientId,
                     tenantDomain,
                     credential.CertificateBytes,
@@ -248,6 +261,7 @@ namespace Mailozaurr {
             if (!string.IsNullOrWhiteSpace(credential.CertificatePemPath)) {
                 var scopes = new[] { $"{resource}/.default" };
                 var auth = await AcquireGraphCertificatePemTokenAsyncFunc(
+                    credential.Cloud,
                     credential.ClientId,
                     tenantDomain,
                     credential.CertificatePemPath!,
@@ -341,6 +355,7 @@ namespace Mailozaurr {
         /// <summary>
         /// Invokes a REST API call to Microsoft Graph and returns the result as a JsonDocument.
         /// </summary>
+        /// <remarks>Redirects are not followed. An answer without content, such as the one to a deletion, gives an empty object.</remarks>
         public static async Task<JsonDocument> InvokeGraphApiAsync(
             string method,
             string uri,
@@ -377,22 +392,34 @@ namespace Mailozaurr {
                         $"InvokeGraphApiAsync - Error: {response.StatusCode} - {responseContent}",
                         responseContent);
                 }
-                return JsonDocument.Parse(responseContent);
+                // A deletion succeeds with 204 and no content.
+                bool isEmpty = response.StatusCode == HttpStatusCode.NoContent || responseContent.Length == 0 && method.Equals("DELETE", StringComparison.OrdinalIgnoreCase);
+                return JsonDocument.Parse(isEmpty ? "{}" : responseContent);
             } finally {
                 response?.Dispose();
                 ConcurrencySemaphore.Release();
             }
         }
 
+        /// <summary>Sends a request with a token of <paramref name="cloud"/>. An address outside that cloud, such as one from a next link, is refused.</summary>
+        internal static Task<JsonDocument> InvokeGraphApiAsync(
+            MicrosoftCloud cloud,
+            string method,
+            string uri,
+            IDictionary<string, string>? headers = null,
+            string? body = null,
+            CancellationToken cancellationToken = default) =>
+            InvokeGraphApiAsync(method, MicrosoftCloudEndpoints.For(cloud).RequireGraph(uri), headers, body, cancellationToken);
+
         /// <summary>
         /// Sends multiple requests to Microsoft Graph in a single batch.
         /// </summary>
         public static async Task<IReadOnlyList<GraphBatchResult>> SendBatchAsync(GraphCredential credential, IEnumerable<GraphBatchRequest> requests, CancellationToken cancellationToken = default) {
-            var token = await ConnectO365GraphAsync(credential, credential.DirectoryId, "https://graph.microsoft.com", cancellationToken).ConfigureAwait(false);
-            return await SendAuthorizedBatchAsync(token, requests, cancellationToken).ConfigureAwait(false);
+            var token = await ConnectGraphAsync(credential, cancellationToken).ConfigureAwait(false);
+            return await SendAuthorizedBatchAsync(credential.Cloud, token, requests, cancellationToken).ConfigureAwait(false);
         }
 
-        internal static async Task<IReadOnlyList<GraphBatchResult>> SendAuthorizedBatchAsync(string token,
+        internal static async Task<IReadOnlyList<GraphBatchResult>> SendAuthorizedBatchAsync(MicrosoftCloud cloud, string token,
             IEnumerable<GraphBatchRequest> requests, CancellationToken cancellationToken) {
             var headers = new Dictionary<string, string> { { "Authorization", token } };
             var batchPayload = new GraphBatchPayload {
@@ -405,8 +432,8 @@ namespace Mailozaurr {
                 }).ToList()
             };
             var jsonBody = JsonSerializer.Serialize(batchPayload, GraphJsonContext.Default.GraphBatchPayload);
-            var batchUri = BuildGraphUri(GraphEndpoint.V1, "/$batch");
-            using var doc = await InvokeGraphApiAsync("POST", batchUri, headers, jsonBody, cancellationToken).ConfigureAwait(false);
+            var batchUri = BuildGraphUri(MicrosoftCloudEndpoints.For(cloud).GetGraphAddress(), "/$batch");
+            using var doc = await InvokeGraphApiAsync(cloud, "POST", batchUri, headers, jsonBody, cancellationToken).ConfigureAwait(false);
             var results = new List<GraphBatchResult>();
             if (doc.RootElement.TryGetProperty("responses", out var responses) && responses.ValueKind == JsonValueKind.Array) {
                 foreach (var item in responses.EnumerateArray()) {

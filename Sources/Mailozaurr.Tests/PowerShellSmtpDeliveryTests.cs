@@ -316,6 +316,8 @@ public sealed class PowerShellSmtpDeliveryTests {
             if ($results.Count -ne 1 -or -not $results[0].Status) { throw 'The complete message was not sent' }
             $null | Send-EmailMessage @smtp -ErrorAction SilentlyContinue -ErrorVariable failures
             if ($failures.Count -ne 1) { throw 'An empty variable was accepted as content' }
+            $results = @($content[3], $null | Send-EmailMessage @smtp -ErrorAction SilentlyContinue -ErrorVariable failures)
+            if ($results.Count -ne 1 -or $failures.Count -ne 1) { throw "An empty item after a message sent $($results.Count) messages" }
             [pscustomobject] @{ Text = 'summary'; BodyHtml = '<p>full</p>' } | Send-EmailMessage @smtp -Attachment 'report.pdf' -ErrorAction SilentlyContinue -ErrorVariable failures
             if (@($failures | Where-Object FullyQualifiedErrorId -like 'MessageNotSent*').Count -ne 1) { throw 'A body next to an attachment was lost' }
             [pscustomobject] @{ Text = 'summary'; LinkedResources = @('logo') } | Send-EmailMessage @smtp -HTML '<img src="cid:logo">' -ErrorAction SilentlyContinue -ErrorVariable failures
@@ -323,8 +325,8 @@ public sealed class PowerShellSmtpDeliveryTests {
             try { Send-EmailMessage @smtp -Message 'mail.eml' -Text 'added' -ErrorAction Stop; throw 'not refused' } catch { if ("$_" -notlike '*-Text*') { throw } }
             Write-Output 'COMMAND_PROOF_PASSED'
             """);
-        Assert.Equal(1, smtp.Accepted);
-        string sent = Encoding.ASCII.GetString(smtp.Messages.Single());
+        Assert.Equal(2, smtp.Accepted);
+        string sent = Encoding.ASCII.GetString(smtp.Messages.First());
         Assert.Contains("Subject: Complete", sent);
         Assert.DoesNotContain("Priority: urgent", sent);
     }

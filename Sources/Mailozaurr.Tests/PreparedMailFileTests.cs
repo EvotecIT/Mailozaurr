@@ -82,20 +82,35 @@ public sealed class PreparedMailFileTests : IDisposable {
     [InlineData(true)]
     [InlineData(false)]
     public void SignedMsg_ComparesItsBodyWithWhatWasLoadedNotWithTheFileOfToday(bool deleted) {
-        const string entity = "Content-Type: multipart/signed; boundary=sig; protocol=\"application/pkcs7-signature\"; micalg=sha-256\r\n\r\n" +
-            "--sig\r\nContent-Type: text/plain\r\n\r\nSIGNED-TEXT\r\n--sig\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\n" +
-            "Content-Transfer-Encoding: base64\r\n\r\nQUJD\r\n--sig--\r\n";
         string path = Path.Combine(_folder, "signed.msg");
-        SaveSignedMsg(path, entity);
+        SaveSignedMsg(path, SignedEntity);
         using var message = MailFileReader.Read(path);
         File.Delete(path);
-        if (!deleted) SaveSignedMsg(path, entity, "Another message");
+        if (!deleted) SaveSignedMsg(path, SignedEntity, "Another message");
 
         Assert.Contains("SIGNED-TEXT", Encoding.ASCII.GetString(MimeTransport.WriteWithoutBcc(PreparedMailFile.FromMailFile(message).CreateMessage())));
 
         message.OfficeDocument.Body.Text = "Changed";
         Assert.Throws<MessageContentException>(() => PreparedMailFile.FromMailFile(message));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SignedMsg_RefusesAnAddedAttachmentOrRtfBodyThatWouldNotBeSent(bool attachment) {
+        string path = Path.Combine(_folder, "signed.msg");
+        SaveSignedMsg(path, SignedEntity);
+        using var message = MailFileReader.Read(path);
+
+        if (attachment) message.OfficeDocument.AddAttachment(new EmailAttachment { FileName = "added.txt", ContentType = "text/plain", Content = new byte[] { 1 }, Length = 1 });
+        else message.OfficeDocument.Body.Rtf = @"{\rtf1 Changed}";
+
+        Assert.Throws<MessageContentException>(() => PreparedMailFile.FromMailFile(message));
+    }
+
+    private const string SignedEntity = "Content-Type: multipart/signed; boundary=sig; protocol=\"application/pkcs7-signature\"; micalg=sha-256\r\n\r\n" +
+        "--sig\r\nContent-Type: text/plain\r\n\r\nSIGNED-TEXT\r\n--sig\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\n" +
+        "Content-Transfer-Encoding: base64\r\n\r\nQUJD\r\n--sig--\r\n";
 
     // Outlook stores the signed part whole and names its type without the boundary.
     private static void SaveSignedMsg(string path, string entity, string? text = null) {

@@ -141,7 +141,7 @@ public class CmdletMoveGraphMessage : AsyncPSCmdlet {
         var ps = System.Management.Automation.PowerShell.Create(RunspaceMode.CurrentRunspace);
         ps.AddCommand("Invoke-MgGraphRequest")
             .AddParameter("Method", "POST")
-            .AddParameter("Uri", uri)
+            .AddParameter("Uri", GraphRequestRoute.ForMgGraph(uri))
             .AddParameter("Body", body)
             .AddParameter("ContentType", "application/json");
         ps.Invoke();

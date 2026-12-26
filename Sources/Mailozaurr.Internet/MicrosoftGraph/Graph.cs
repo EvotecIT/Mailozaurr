@@ -154,6 +154,13 @@ public partial class Graph : IDisposable {
     public bool DoNotSaveToSentItems { get; set; }
 
     /// <summary>
+    /// Microsoft 365 cloud to sign in to and send with. Set it before <see cref="Authenticate"/> or <see cref="AccessToken"/>.
+    /// </summary>
+    public MicrosoftCloud Cloud { get; set; }
+
+    private string GraphV1 => MicrosoftCloudEndpoints.For(Cloud).GetGraphAddress();
+
+    /// <summary>
     /// Access token for the Graph API.
     /// </summary>
     public string AccessToken { get; set; } = string.Empty;

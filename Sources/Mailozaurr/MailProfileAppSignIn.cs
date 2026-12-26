@@ -15,6 +15,22 @@ internal static class MailProfileAppSignIn {
     internal static bool IsServerProfile(MailProfile profile) =>
         profile.Kind is MailProfileKind.Smtp or MailProfileKind.Imap or MailProfileKind.Pop3;
 
+    /// <summary>Returns the Microsoft 365 cloud of the profile. Profiles without the setting use the worldwide one.</summary>
+    internal static MicrosoftCloud GetCloud(MailProfile profile) {
+        string? name = GetSetting(profile, MailProfileSettingsKeys.Cloud);
+        if (name == null) return MicrosoftCloud.Global;
+        return MicrosoftCloudEndpoints.TryParseCloud(name, out MicrosoftCloud cloud) ? cloud : throw new InvalidOperationException(UnknownCloud(name));
+    }
+
+    /// <summary>Saves the cloud. The worldwide one needs no setting, so profiles for it stay as they were.</summary>
+    internal static void SetCloud(MailProfile profile, MicrosoftCloud cloud) {
+        if (cloud == MicrosoftCloud.Global) profile.Settings.Remove(MailProfileSettingsKeys.Cloud);
+        else profile.Settings[MailProfileSettingsKeys.Cloud] = cloud.ToString();
+    }
+
+    private static string UnknownCloud(string name) =>
+        $"Profile setting '{MailProfileSettingsKeys.Cloud}' has the unknown value '{name}'. {MicrosoftCloudEndpoints.KnownClouds}";
+
     /// <summary>Returns the protocol mode. An app always signs in with OAuth2, so the profile need not repeat it.</summary>
     internal static ProtocolAuthMode GetAuthMode(MailProfile profile) {
         if (UsesAppOnly(profile)) return ProtocolAuthMode.OAuth2;
@@ -25,6 +41,7 @@ internal static class MailProfileAppSignIn {
     /// <summary>Returns the password or access token for an SMTP, IMAP or POP3 session.</summary>
     internal static async Task<string> ResolveServerSecretAsync(MailProfile profile, string userName, IMailSecretStore? store, CancellationToken cancellationToken) {
         if (UsesManagedIdentity(profile)) throw new InvalidOperationException(ManagedIdentityGraphOnly);
+        if (GetCloudError(profile) is { } cloudError) throw new InvalidOperationException(cloudError);
         if (UsesAppOnly(profile)) {
             GraphCredential credential = await CreateAppCredentialAsync(profile, store, cancellationToken).ConfigureAwait(false);
             return (await OAuthHelpers.AcquireO365AppOnlyTokenAsync(userName, credential, cancellationToken).ConfigureAwait(false)).AccessToken;
@@ -41,11 +58,16 @@ internal static class MailProfileAppSignIn {
     internal static GraphCredential CreateManagedIdentityCredential(MailProfile profile) {
         string? error = FindSettingErrors(profile).FirstOrDefault();
         if (error != null) throw new InvalidOperationException(error);
-        return new GraphCredential { UseManagedIdentity = true, ClientId = GetSetting(profile, MailProfileSettingsKeys.ClientId) ?? string.Empty };
+        return new GraphCredential {
+            UseManagedIdentity = true,
+            Cloud = GetCloud(profile),
+            ClientId = GetSetting(profile, MailProfileSettingsKeys.ClientId) ?? string.Empty
+        };
     }
 
     /// <summary>Explains what an app-only or managed identity profile lacks, judging by its settings alone.</summary>
     internal static IEnumerable<string> FindSettingErrors(MailProfile profile) {
+        if (GetCloudError(profile) is { } cloudError) yield return cloudError;
         if (UsesManagedIdentity(profile)) {
             if (IsServerProfile(profile)) {
                 yield return ManagedIdentityGraphOnly;
@@ -69,6 +91,26 @@ internal static class MailProfileAppSignIn {
         }
     }
 
+    /// <summary>Explains an unknown cloud, or a mail server that would get a password or token of another cloud.</summary>
+    private static string? GetCloudError(MailProfile profile) {
+        if (!IsServerProfile(profile) && profile.Kind != MailProfileKind.Graph) return null;
+        string? name = GetSetting(profile, MailProfileSettingsKeys.Cloud);
+        if (name != null && !MicrosoftCloudEndpoints.TryParseCloud(name, out _)) return UnknownCloud(name);
+        if (!IsServerProfile(profile) || name == null && !UsesAppOnly(profile)) return null;
+
+        IEnumerable<string?> servers = profile.SmtpDelivery == null
+            ? new[] { GetSetting(profile, MailProfileSettingsKeys.Server) }
+            : profile.SmtpDelivery.Servers.Select(server => (string?)server.Server);
+        try {
+            foreach (string? server in servers) {
+                if (!string.IsNullOrWhiteSpace(server)) MicrosoftCloudEndpoints.For(GetCloud(profile)).RequireMailServer(server!);
+            }
+        } catch (InvalidOperationException exception) {
+            return exception.Message;
+        }
+        return null;
+    }
+
     private static async Task<GraphCredential> CreateAppCredentialAsync(MailProfile profile, IMailSecretStore? store, CancellationToken cancellationToken) {
         string? error = FindSettingErrors(profile).FirstOrDefault();
         if (error != null) throw new InvalidOperationException(error);
@@ -79,6 +121,7 @@ internal static class MailProfileAppSignIn {
                 $"Profile '{profile.Id}' signs in as an app and requires secret '{MailSecretNames.ClientSecret}' or setting '{MailProfileSettingsKeys.CertificatePath}'.");
         }
         return new GraphCredential {
+            Cloud = GetCloud(profile),
             ClientId = GetSetting(profile, MailProfileSettingsKeys.ClientId)!,
             DirectoryId = GetSetting(profile, MailProfileSettingsKeys.TenantId)!,
             ClientSecret = clientSecret?.Trim(),
