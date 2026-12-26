@@ -106,6 +106,8 @@ public sealed partial class MailFileMessage : IDisposable {
     private readonly bool _includeAttachments;
     private readonly bool _includeAttachmentContent;
     private readonly bool _includeHeaders;
+    private readonly string? _loadedText;
+    private readonly string? _loadedHtml;
     private bool _disposed;
 
     internal MailFileMessage(string filePath, MailFileFormat format, MailFileDocumentLoad load,
@@ -123,7 +125,12 @@ public sealed partial class MailFileMessage : IDisposable {
         _includeAttachments = options.IncludeAttachments;
         _includeAttachmentContent = options.IncludeAttachmentContent;
         _includeHeaders = options.IncludeHeaders;
+        _loadedText = OfficeDocument.Body.Text;
+        _loadedHtml = OfficeDocument.Body.Html;
     }
+
+    /// <summary>Whether the text or HTML body was changed since the file was loaded.</summary>
+    public bool HasChangedBody => OfficeDocument.Body.Text != _loadedText || OfficeDocument.Body.Html != _loadedHtml;
 
     /// <summary>Mail file format.</summary>
     public MailFileFormat Format { get; }

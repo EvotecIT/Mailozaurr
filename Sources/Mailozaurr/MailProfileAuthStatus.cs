@@ -13,7 +13,7 @@ public sealed class MailProfileAuthStatus {
     /// <summary>The persisted shared auth-flow marker, when available.</summary>
     public string? AuthFlow { get; set; }
 
-    /// <summary>A normalized auth mode summary such as interactive, appOnly, manualToken, basic, or unknown.</summary>
+    /// <summary>A normalized auth mode summary such as interactive, appOnly, managedIdentity, manualToken, basic, or unknown.</summary>
     public string Mode { get; set; } = "unknown";
 
     /// <summary>An optional persisted login hint used by interactive OAuth flows.</summary>

@@ -8,6 +8,19 @@ namespace Mailozaurr;
 /// and passed to the <c>Graph</c> helper class.
 /// </remarks>
 public class GraphCredential {
+    /// <summary>Directory part that marks a <c>clientid@directoryid</c> user name as a managed identity.</summary>
+    internal const string ManagedIdentityDirectory = "managed-identity";
+
+    /// <summary>Client part used for the identity Azure assigned to the machine or app itself.</summary>
+    internal const string SystemAssignedClient = "system-assigned";
+
+    /// <summary>
+    /// Gets or sets whether to sign in with the managed identity of the Azure resource this code runs on, without a
+    /// secret, certificate or tenant ID. Leave <see cref="ClientId"/> empty for the system-assigned identity, or set
+    /// it to the client ID of a user-assigned identity.
+    /// </summary>
+    public bool UseManagedIdentity { get; set; }
+
     /// <summary>Gets or sets a caller-owned certificate with its private key. The key need not be exportable.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public System.Security.Cryptography.X509Certificates.X509Certificate2? Certificate { get; set; }
@@ -60,4 +73,19 @@ public class GraphCredential {
     /// Gets or sets the PEM certificate path, if applicable.
     /// </summary>
     public string? CertificatePemPath { get; set; }
+
+    /// <summary>User name that carries a managed identity through a user name and password pair.</summary>
+    internal static string GetManagedIdentityUserName(string? clientId) =>
+        $"{(string.IsNullOrWhiteSpace(clientId) ? SystemAssignedClient : clientId!.Trim())}@{ManagedIdentityDirectory}";
+
+    /// <summary>Builds a credential from the parts of a <c>clientid@directoryid</c> user name and its password.</summary>
+    internal static GraphCredential FromUserNameParts(string clientId, string directoryId, string? secret) {
+        if (!string.Equals(directoryId, ManagedIdentityDirectory, StringComparison.OrdinalIgnoreCase)) {
+            return new GraphCredential { ClientId = clientId, DirectoryId = directoryId, ClientSecret = secret };
+        }
+        return new GraphCredential {
+            UseManagedIdentity = true,
+            ClientId = string.Equals(clientId, SystemAssignedClient, StringComparison.OrdinalIgnoreCase) ? string.Empty : clientId
+        };
+    }
 }

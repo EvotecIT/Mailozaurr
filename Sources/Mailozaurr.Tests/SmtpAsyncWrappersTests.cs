@@ -14,6 +14,7 @@ namespace Mailozaurr.Tests;
 
 public class SmtpAsyncWrappersTests {
     private class FakeConnectClient : ClientSmtp {
+        public override bool IsSecure => true;
         public bool ConnectCalled;
         public bool ThrowOnConnect;
         public bool ThrowOnAuthenticate;

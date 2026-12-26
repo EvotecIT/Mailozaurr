@@ -15,6 +15,7 @@ public partial class Graph {
         GraphDeliveryUnknownException => new GraphDeliveryUnknownException(),
         GraphApiException graphException =>
             new GraphApiException(graphException.StatusCode, SafeSendFailure, string.Empty, graphException.RetryAfter),
+        ManagedIdentityException identity => new ManagedIdentityException(identity.Message),
         OperationCanceledException canceled =>
             new OperationCanceledException("Microsoft Graph send canceled.", canceled.CancellationToken),
         _ => new InvalidOperationException(SafeSendFailure)

@@ -724,6 +724,21 @@ $oauth = Connect-OAuthGoogle -ClientId 'id' -ClientSecretSecureString $googleCli
 $imapOAuth = Connect-IMAP -Server 'imap.gmail.com' -Credential $oauth -OAuth2
 ```
 
+### Microsoft 365 without a user password
+
+Exchange Online is turning off password sign-in for SMTP. Scripts and services can sign in on their own instead: with the managed identity of an Azure resource for Microsoft Graph, or with an app registration for SMTP, IMAP and POP3.
+
+```powershell
+# On an Azure VM, App Service, Functions, Container Apps, Automation or Azure Arc: no secret at all
+Send-EmailMessage -Graph -Credential (ConvertTo-GraphCredential -ManagedIdentity) -From 'alerts@contoso.com' -To 'ops@contoso.com' -Subject 'Backup' -Text 'Done'
+
+# Anywhere: an app registration for SMTP, IMAP or POP3
+$app = Connect-OAuthO365 -Login 'alerts@contoso.com' -ClientID $ClientId -TenantID $TenantId -ClientSecretSecretName 'mail-app'
+Send-EmailMessage -Server 'smtp.office365.com' -Port 587 -SecureSocketOptions StartTls -OAuth2 -Credential $app -From 'alerts@contoso.com' -To 'ops@contoso.com' -Subject 'Backup' -Text 'Done'
+```
+
+An administrator has to grant the permissions once. The [setup guide](Docs/OAuthFlows.md#microsoft-365-without-a-user-password) has the steps for Microsoft Entra and Exchange Online.
+
 ### Enumerating IMAP folders
 
 After connecting you can list the top-level folders:
@@ -1009,7 +1024,7 @@ You can also utilize Examples which should help to understand use cases. Of cour
 - [Example-Pop3FilterScenarios.ps1](Examples/Example-Pop3FilterScenarios.ps1) - ten filtering techniques for POP3.
 - [ImapIdleListenerExample.cs](Sources/Mailozaurr.Examples/ImapIdleListenerExample.cs) - C# sample listening for new mail.
 - [PGP documentation](Docs/PGP.md) - overview of OpenPGP support.
-- [OAuth flow documentation](Docs/OAuthFlows.md) - device code and on-behalf-of usage.
+- [OAuth flow documentation](Docs/OAuthFlows.md) - Microsoft 365 without a user password, device code and on-behalf-of usage.
 - [Graph credential rotation](Docs/GraphCredentialRotation.md) - renewing an application's certificate or client secret.
 - [Configuration and Usage](Docs/Configuration-and-Usage.md) - profile configuration, provider recipes, CLI usage, and MCP usage.
 
@@ -1026,7 +1041,7 @@ Pass an application credential directly to `Send-EmailMessage -Graph`. To send u
 
 | Parameter | Authentication | When to use |
 |-----------|----------------|-------------|
-| `-Graph -Credential` | `ConvertTo-GraphCredential` or `ConvertTo-GraphCertificateCredential` | App-only sending with a client secret or certificate. |
+| `-Graph -Credential` | `ConvertTo-GraphCredential` or `ConvertTo-GraphCertificateCredential` | App-only sending with a managed identity, client secret or certificate. |
 | `-MgGraphRequest` | `Connect-MgGraph` | Already authenticated via the Microsoft Graph PowerShell SDK. |
 
 **Example using `-Graph`**

@@ -38,6 +38,29 @@ public sealed class ApplicationProfileBootstrapServiceTests {
     }
 
     [Fact]
+    public async Task SaveGraphProfileAsync_AppOnlyProfile_RefusesAnAccessTokenItWouldIgnore() {
+        var profileStore = new InMemoryProfileStore();
+        var secretStore = new InMemorySecretStore();
+        await profileStore.SaveAsync(new MailProfile {
+            Id = "graph-app", DisplayName = "App", Kind = MailProfileKind.Graph, DefaultMailbox = "a@example.com",
+            Settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                [MailProfileSettingsKeys.AuthFlow] = MailProfileAuthFlowNames.AppOnly,
+                [MailProfileSettingsKeys.Mailbox] = "a@example.com",
+                [MailProfileSettingsKeys.ClientId] = "client-id",
+                [MailProfileSettingsKeys.TenantId] = "tenant-id"
+            }
+        });
+        var service = new MailProfileBootstrapService(new MailProfileService(profileStore, secretStore), new MailProfileSecretService(profileStore, secretStore), secretStore);
+
+        var refused = await service.SaveGraphProfileAsync(new GraphProfileBootstrapRequest { ProfileId = "graph-app", DisplayName = "App", Mailbox = "a@example.com", AccessToken = "token" });
+        var updated = await service.SaveGraphProfileAsync(new GraphProfileBootstrapRequest { ProfileId = "graph-app", DisplayName = "App", Mailbox = "a@example.com", ClientSecret = "secret" });
+
+        Assert.Equal("access_token_conflict", refused.Code);
+        Assert.Null(await secretStore.GetSecretAsync("graph-app", MailSecretNames.AccessToken));
+        Assert.True(updated.Succeeded, updated.Message);
+    }
+
+    [Fact]
     public async Task SaveGraphProfileAsyncRejectsCrossProfileSecretReferencesEvenWithLegacyConsent() {
         var profileStore = new InMemoryProfileStore();
         var secretStore = new InMemorySecretStore();

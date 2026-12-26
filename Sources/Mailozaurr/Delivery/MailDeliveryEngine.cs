@@ -122,7 +122,13 @@ public sealed partial class MailDeliveryEngine : IDisposable {
                 return await SendGmailAsync(profile, secrets, validated, cancellationToken).ConfigureAwait(false);
             if (profile.Kind == MailProfileKind.Smtp) {
                 var smtp = new SmtpMailSendHandler(new SmtpSessionFactory(secrets), SmtpSession(profile.Id));
-                return DeliveryResult(profile, await smtp.SendPreparedAsync(profile, validated, cancellationToken).ConfigureAwait(false));
+                SmtpSessionRequest transport;
+                try {
+                    transport = await smtp.CreateTransportAsync(profile, cancellationToken).ConfigureAwait(false);
+                } catch (Exception exception) when (IsOperational(exception, cancellationToken)) {
+                    return Failure(profile, MailDeliveryOutcome.SafeToFallback, "smtp_sign_in_failed", true);
+                }
+                return DeliveryResult(profile, await smtp.SendPreparedAsync(profile, validated, transport, cancellationToken).ConfigureAwait(false));
             }
             IMailSendHandler handler = profile.Kind switch {
                 MailProfileKind.SendGrid => new SendGridMailSendHandler(secrets, singleAttempt: true),

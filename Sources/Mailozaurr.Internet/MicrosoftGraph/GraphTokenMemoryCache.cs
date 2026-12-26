@@ -14,7 +14,16 @@ internal sealed class GraphTokenMemoryCache {
 
     internal async Task<GraphAuthorization> GetAsync(GraphCredential credential, string tenant, string resource,
         HttpClient client, TimeSpan skew, CancellationToken cancellationToken) {
-        string key = MicrosoftGraphUtils.BuildGraphTokenCacheKey(credential, tenant, resource);
+        if (credential.UseManagedIdentity) {
+            return await ManagedIdentityTokenClient.GetAuthorizationAsync(credential, resource, cancellationToken, client.Timeout).ConfigureAwait(false);
+        }
+        return await GetAsync(MicrosoftGraphUtils.BuildGraphTokenCacheKey(credential, tenant, resource), skew,
+            token => MicrosoftGraphUtils.AcquireClientCredentialsAuthorizationAsync(credential, tenant, resource, client, token),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task<GraphAuthorization> GetAsync(string key, TimeSpan skew,
+        Func<CancellationToken, Task<GraphAuthorization>> acquireAsync, CancellationToken cancellationToken) {
         SemaphoreSlim gate = _gates[(key.GetHashCode() & int.MaxValue) % _gates.Length];
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try {
@@ -24,8 +33,7 @@ internal sealed class GraphTokenMemoryCache {
                 return cached;
             }
             _tokens.TryRemove(key, out _);
-            GraphAuthorization authorization = await MicrosoftGraphUtils.AcquireClientCredentialsAuthorizationAsync(
-                credential, tenant, resource, client, cancellationToken).ConfigureAwait(false);
+            GraphAuthorization authorization = await acquireAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (authorization.ExpiresOn > DateTimeOffset.UtcNow) {
                 _tokens[key] = authorization;

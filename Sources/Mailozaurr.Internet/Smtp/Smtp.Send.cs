@@ -422,8 +422,13 @@ public partial class Smtp {
                 }
                 if (unknown || (!Helpers.IsTransient(exception) && !RetryAlways) || attempt >= RetryCount) {
                     if (ErrorAction == ActionPreference.Stop) throw;
-                    var queued = !unknown && await EnqueuePendingMessageAsync(PreparedMessage.GetQueueId(Message)!, CredentialProtection.Default, cancellationToken).ConfigureAwait(false);
-                    var failure = new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, "", exception.Message) {
+                    // The queue signs in with a password. An access token would be refused there, and has expired by then.
+                    var tokenOnly = PendingMessageRepository != null && credentialAuthMode == ProtocolAuthMode.OAuth2;
+                    var queued = !unknown && !tokenOnly && await EnqueuePendingMessageAsync(PreparedMessage.GetQueueId(Message)!, CredentialProtection.Default, cancellationToken).ConfigureAwait(false);
+                    var error = tokenOnly && !unknown
+                        ? exception.Message + " The message was not queued, because the SMTP queue signs in with a password and this connection uses an access token."
+                        : exception.Message;
+                    var failure = new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, Server, Port, Stopwatch.Elapsed, "", error) {
                         MessageId = queued ? PreparedMessage.GetQueueId(Message) : messageId, Queued = queued, DeliveryUnknown = unknown, PostSendErrors = postSendErrors,
                         IsTransient = Helpers.IsTransient(exception),
                         RejectedRecipients = exception is SmtpCommandException { ErrorCode: SmtpErrorCode.RecipientNotAccepted, Mailbox: { } mailbox }

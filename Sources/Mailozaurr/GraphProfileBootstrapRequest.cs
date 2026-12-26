@@ -22,6 +22,12 @@ public sealed class GraphProfileBootstrapRequest {
     /// <summary>When true, marks the saved profile as the default profile.</summary>
     public bool IsDefault { get; set; }
 
+    /// <summary>
+    /// When true, the profile signs in with the managed identity of the Azure resource it runs on and stores no secret.
+    /// Set <see cref="ClientId"/> only for a user-assigned identity.
+    /// </summary>
+    public bool UseManagedIdentity { get; set; }
+
     /// <summary>Optional Graph client/application identifier.</summary>
     public string? ClientId { get; set; }
 

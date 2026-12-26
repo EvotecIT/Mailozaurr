@@ -74,6 +74,8 @@ public static class MailProfileValidator {
                 break;
         }
 
+        result.Errors.AddRange(MailProfileAppSignIn.FindSettingErrors(profile));
+
         if (profile.GetCapabilities().Supports(MailCapability.SendMessages) &&
             string.IsNullOrWhiteSpace(profile.DefaultSender)) {
             result.Warnings.Add("Send-capable profiles should define DefaultSender.");

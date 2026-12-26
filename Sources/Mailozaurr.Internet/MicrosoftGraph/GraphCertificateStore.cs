@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 
 namespace Mailozaurr;
@@ -7,9 +8,13 @@ public static class GraphCertificateStore {
     // netstandard2.0 does not expose EphemeralKeySet. Keep its existing file-import
     // behavior; instance/store authentication never imports or exports a key.
 #if NETSTANDARD2_0
-    internal const X509KeyStorageFlags ImportKeyStorageFlags = X509KeyStorageFlags.DefaultKeySet;
+    internal static X509KeyStorageFlags ImportKeyStorageFlags => X509KeyStorageFlags.DefaultKeySet;
 #else
-    internal const X509KeyStorageFlags ImportKeyStorageFlags = X509KeyStorageFlags.EphemeralKeySet;
+    // macOS refuses EphemeralKeySet, because it can't use a private key outside a keychain. .NET creates a temporary
+    // keychain instead and deletes it once the certificate is no longer in use.
+    internal static X509KeyStorageFlags ImportKeyStorageFlags => RuntimeInformation.IsOSPlatform(OSPlatform.OSX)
+        ? X509KeyStorageFlags.DefaultKeySet
+        : X509KeyStorageFlags.EphemeralKeySet;
 #endif
     /// <summary>Loads a certificate with a private key from a Windows certificate store.</summary>
     /// <param name="thumbprint">The certificate thumbprint; spaces and invisible direction marks are ignored.</param>

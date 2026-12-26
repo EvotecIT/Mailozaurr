@@ -1,3 +1,4 @@
+using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Net.Pop3;
 using MailKit.Net.Smtp;
@@ -65,7 +66,7 @@ public static class ProtocolAuth {
 
         var normalizedUser = userName.Trim();
         if (mode == ProtocolAuthMode.OAuth2) {
-            return client.AuthenticateAsync(new SaslMechanismOAuth2(normalizedUser, secret.Trim()), cancellationToken);
+            return AuthenticateOAuth2Async(client, "IMAP", normalizedUser, secret, cancellationToken);
         }
 
         return client.AuthenticateAsync(new NetworkCredential(normalizedUser, secret), cancellationToken);
@@ -92,7 +93,7 @@ public static class ProtocolAuth {
 
         var normalizedUser = userName.Trim();
         if (mode == ProtocolAuthMode.OAuth2) {
-            return client.AuthenticateAsync(new SaslMechanismOAuth2(normalizedUser, secret.Trim()), cancellationToken);
+            return AuthenticateOAuth2Async(client, "SMTP", normalizedUser, secret, cancellationToken);
         }
 
         return client.AuthenticateAsync(normalizedUser, secret, cancellationToken);
@@ -119,9 +120,44 @@ public static class ProtocolAuth {
 
         var normalizedUser = userName.Trim();
         if (mode == ProtocolAuthMode.OAuth2) {
-            return client.AuthenticateAsync(new SaslMechanismOAuth2(normalizedUser, secret.Trim()), cancellationToken);
+            return AuthenticateOAuth2Async(client, "POP3", normalizedUser, secret, cancellationToken);
         }
 
         return client.AuthenticateAsync(normalizedUser, secret, cancellationToken);
+    }
+
+    internal static async Task AuthenticateOAuth2Async(MailService client, string protocol, string userName, string token, CancellationToken cancellationToken) {
+        SaslMechanismOAuth2 mechanism = CreateOAuth2Mechanism(client, protocol, userName, token);
+        try {
+            await client.AuthenticateAsync(mechanism, cancellationToken).ConfigureAwait(false);
+        } catch (AuthenticationException exception) {
+            throw ExplainOAuth2Rejection(exception, protocol, token);
+        }
+    }
+
+    internal static void AuthenticateOAuth2(MailService client, string protocol, string userName, string token) {
+        SaslMechanismOAuth2 mechanism = CreateOAuth2Mechanism(client, protocol, userName, token);
+        try {
+            client.Authenticate(mechanism);
+        } catch (AuthenticationException exception) {
+            throw ExplainOAuth2Rejection(exception, protocol, token);
+        }
+    }
+
+    // Whoever reads the token can use the mailbox until it expires, so it never travels in clear text.
+    private static SaslMechanismOAuth2 CreateOAuth2Mechanism(MailService client, string protocol, string userName, string token) {
+        if (!client.IsSecure) {
+            throw new InvalidOperationException($"The {protocol} connection is not encrypted, so the access token was not sent. Connect with SSL/TLS or STARTTLS.");
+        }
+        return new SaslMechanismOAuth2(userName, token.Trim());
+    }
+
+    private static AuthenticationException ExplainOAuth2Rejection(AuthenticationException exception, string protocol, string token) {
+        // Microsoft issues JSON web tokens; the advice would be wrong for other providers.
+        if (!token.TrimStart().StartsWith("eyJ", StringComparison.Ordinal)) return exception;
+        string permission = protocol == "SMTP" ? "SMTP.SendAsApp" : $"{(protocol == "IMAP" ? "IMAP" : "POP")}.AccessAsApp";
+        string mailbox = protocol == "SMTP" ? " Authenticated SMTP must also be allowed for the mailbox." : string.Empty;
+        return new AuthenticationException($"{exception.Message.TrimEnd()} If this is an app signing in to Microsoft 365, check that it has the {permission} permission with admin consent, " +
+            $"that its service principal is registered in Exchange Online with the object ID from Enterprise applications, and that it has access to this mailbox.{mailbox}", exception);
     }
 }

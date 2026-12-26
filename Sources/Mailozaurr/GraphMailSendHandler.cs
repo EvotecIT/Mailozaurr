@@ -146,12 +146,21 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
             : session.UserId;
         record.ProviderData[GraphPendingMessageSender.UserNameKey] = userName;
 
-        if (!string.IsNullOrWhiteSpace(credential?.AccessToken)) {
+        // An app gets a new token when the message is delivered. A stored one would have expired by then.
+        // The queue can hold a client secret or a certificate path; an app with any other certificate has only this token.
+        var signsInAgain = session.GraphCredential is { } app && (app.UseManagedIdentity ||
+            session.AuthenticationMode == GraphSessionAuthenticationMode.Application &&
+            !string.IsNullOrWhiteSpace(app.ClientId) && !string.IsNullOrWhiteSpace(app.DirectoryId) &&
+            (!string.IsNullOrWhiteSpace(app.ClientSecret) || !string.IsNullOrWhiteSpace(app.CertificatePath)));
+        if (session.GraphCredential?.UseManagedIdentity == true) {
+            record.ProviderData[GraphPendingMessageSender.ManagedIdentityKey] = bool.TrueString;
+        }
+        if (!signsInAgain && !string.IsNullOrWhiteSpace(credential?.AccessToken)) {
             record.ProviderData[GraphPendingMessageSender.AccessTokenProtectedKey] =
                 CredentialProtection.Default.Protect(credential!.AccessToken);
         }
 
-        if (credential != null) {
+        if (!signsInAgain && credential != null) {
             record.ProviderData[GraphPendingMessageSender.ExpiresOnKey] =
                 (credential.ExpiresOn == default ? DateTimeOffset.MaxValue : credential.ExpiresOn).ToString("o", CultureInfo.InvariantCulture);
         }

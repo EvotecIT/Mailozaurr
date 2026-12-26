@@ -89,11 +89,22 @@ public sealed class MailProfileBootstrapService : IMailProfileBootstrapService {
                               await HasStoredSecretAsync(profileId, MailSecretNames.ClientSecret, cancellationToken).ConfigureAwait(false);
         var hasCertificate = !string.IsNullOrWhiteSpace(effectiveCertificatePath);
 
-        if (!hasAccessToken &&
+        var appOnly = existing != null && MailProfileAppSignIn.UsesAppOnly(existing);
+        if (request.UseManagedIdentity) {
+            if (hasAccessToken || hasClientSecret || hasCertificate || !string.IsNullOrWhiteSpace(certificatePassword)) {
+                return OperationResult.Failure(
+                    "managed_identity_conflict",
+                    "A managed identity needs no access token, client secret or certificate. Leave them out, or delete the existing profile first when it stores one.");
+            }
+        } else if (appOnly && !string.IsNullOrWhiteSpace(accessToken)) {
+            return OperationResult.Failure(
+                "access_token_conflict",
+                "This profile signs in as an app and would ignore the access token. Leave the token out, or create another profile for it.");
+        } else if ((!hasAccessToken || appOnly) &&
             (string.IsNullOrWhiteSpace(effectiveClientId) || string.IsNullOrWhiteSpace(effectiveTenantId) || (!hasClientSecret && !hasCertificate))) {
             return OperationResult.Failure(
                 "graph_auth_required",
-                "Graph profiles require either an access token or a client-id and tenant-id with a client secret or certificate path.");
+                "Graph profiles require a managed identity, an access token, or a client-id and tenant-id with a client secret or certificate path.");
         }
         if (!string.IsNullOrWhiteSpace(certificatePassword) && !hasCertificate) {
             return OperationResult.Failure("certificate_path_required", "Certificate password requires a certificate path.");
@@ -117,6 +128,11 @@ public sealed class MailProfileBootstrapService : IMailProfileBootstrapService {
         UpsertSetting(profile.Settings, MailProfileSettingsKeys.ClientId, effectiveClientId);
         UpsertSetting(profile.Settings, MailProfileSettingsKeys.TenantId, effectiveTenantId);
         UpsertSetting(profile.Settings, MailProfileSettingsKeys.CertificatePath, effectiveCertificatePath);
+        if (request.UseManagedIdentity) {
+            profile.Settings[MailProfileSettingsKeys.AuthFlow] = MailProfileAuthFlowNames.ManagedIdentity;
+        } else if (MailProfileAppSignIn.UsesManagedIdentity(profile)) {
+            profile.Settings.Remove(MailProfileSettingsKeys.AuthFlow);
+        }
 
         return await SaveProfileAndSecretsAsync(
             profile,

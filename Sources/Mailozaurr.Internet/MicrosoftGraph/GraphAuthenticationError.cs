@@ -20,6 +20,7 @@ internal static class GraphAuthenticationError {
         [7000222] = "the client secret has expired",
         [7000215] = "the client secret is not valid",
         [700016] = "the application was not found in the tenant",
+        [700027] = "the certificate is not registered for the application",
         [7000112] = "the application is disabled",
         [90002] = "the tenant was not found",
         [900023] = "the tenant identifier is not valid",
@@ -29,16 +30,16 @@ internal static class GraphAuthenticationError {
 
 
     /// <summary>Builds the safe failure message from a token endpoint error response.</summary>
-    internal static string Describe(string? responseBody) {
+    internal static string Describe(string? responseBody, string failure = MicrosoftGraphUtils.AuthenticationFailure) {
         if (string.IsNullOrWhiteSpace(responseBody) || responseBody!.Length > MaxBodyLength) {
-            return MicrosoftGraphUtils.AuthenticationFailure;
+            return failure;
         }
         string? error = null;
         var codes = new List<string>();
         try {
             using JsonDocument document = JsonDocument.Parse(responseBody);
             JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return MicrosoftGraphUtils.AuthenticationFailure;
+            if (root.ValueKind != JsonValueKind.Object) return failure;
             if (root.TryGetProperty("error", out JsonElement errorElement) && errorElement.ValueKind == JsonValueKind.String &&
                 KnownErrors.Contains(errorElement.GetString() ?? string.Empty)) {
                 error = errorElement.GetString();
@@ -53,11 +54,11 @@ internal static class GraphAuthenticationError {
                 }
             }
         } catch (JsonException) {
-            return MicrosoftGraphUtils.AuthenticationFailure;
+            return failure;
         }
 
-        if (error == null && codes.Count == 0) return MicrosoftGraphUtils.AuthenticationFailure;
-        string prefix = MicrosoftGraphUtils.AuthenticationFailure.TrimEnd('.');
+        if (error == null && codes.Count == 0) return failure;
+        string prefix = failure.TrimEnd('.');
         string detail = codes.Count == 0 ? string.Empty : $" ({string.Join("; ", codes)})";
         return error == null ? $"{prefix}{detail}." : $"{prefix}: {error}{detail}.";
     }

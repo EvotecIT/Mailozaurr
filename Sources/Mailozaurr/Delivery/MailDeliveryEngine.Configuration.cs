@@ -63,6 +63,9 @@ public sealed partial class MailDeliveryEngine {
         bool HasSetting(string key) => profile.Settings.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value);
         bool HasSecret(string key) => credentials.ContainsKey(key);
         bool valid = profile.Kind switch {
+            // The validator already checked the client and tenant id of an app.
+            MailProfileKind.Graph when MailProfileAppSignIn.UsesManagedIdentity(profile) => true,
+            MailProfileKind.Graph when MailProfileAppSignIn.UsesAppOnly(profile) => HasAppCredential(profile, credentials),
             MailProfileKind.Graph => HasSecret(MailSecretNames.AccessToken) ||
                 HasSetting(MailProfileSettingsKeys.TenantId) && HasSetting(MailProfileSettingsKeys.ClientId) &&
                 (HasSecret(MailSecretNames.ClientSecret) || HasSetting(MailProfileSettingsKeys.CertificatePath)),
@@ -84,9 +87,14 @@ public sealed partial class MailDeliveryEngine {
             if (!enabled) return true;
         }
         _ = SmtpSessionFactory.ResolveUserName(profile);
+        if (MailProfileAppSignIn.UsesAppOnly(profile)) return HasAppCredential(profile, credentials);
         bool oauth = SmtpSessionFactory.GetAuthMode(profile) == ProtocolAuthMode.OAuth2;
         return credentials.ContainsKey(MailSecretNames.Password) || oauth && credentials.ContainsKey(MailSecretNames.AccessToken);
     }
+
+    private static bool HasAppCredential(MailProfile profile, Dictionary<string, MailCredentialReference> credentials) =>
+        credentials.ContainsKey(MailSecretNames.ClientSecret) ||
+        profile.Settings.TryGetValue(MailProfileSettingsKeys.CertificatePath, out var path) && !string.IsNullOrWhiteSpace(path);
 
     private static void ValidateId(string id) {
         if (string.IsNullOrWhiteSpace(id) || id != id.Trim() || id.Any(char.IsControl))

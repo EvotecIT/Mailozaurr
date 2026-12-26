@@ -54,13 +54,13 @@ public partial class Graph {
         TimeSpan skew;
         long version;
         lock (_authenticationLock) {
-            credential = new GraphCredential { ClientId = ApplicationID, ClientSecret = ApplicationKey, DirectoryId = TenantDomain };
+            credential = GraphCredential.FromUserNameParts(ApplicationID, TenantDomain, ApplicationKey);
             skew = _tokenRefreshSkew;
             version = _credentialVersion;
         }
         try {
-            if (string.IsNullOrWhiteSpace(credential.ClientId) || string.IsNullOrWhiteSpace(credential.DirectoryId) ||
-                string.IsNullOrEmpty(credential.ClientSecret)) throw new InvalidOperationException();
+            if (!credential.UseManagedIdentity && (string.IsNullOrWhiteSpace(credential.ClientId) ||
+                string.IsNullOrWhiteSpace(credential.DirectoryId) || string.IsNullOrEmpty(credential.ClientSecret))) throw new InvalidOperationException();
             GraphAuthorization authorization = await _tokenCache.GetAsync(credential, credential.DirectoryId,
                 "https://graph.microsoft.com", _client, skew, cancellationToken).ConfigureAwait(false);
             lock (_authenticationLock) {
@@ -79,14 +79,15 @@ public partial class Graph {
                 }
             }
             // Token acquisition already reduced a rejection to the OAuth error name and Entra codes.
-            string message = ex is GraphApiException rejected
-                ? rejected.Message
+            string message = ex is GraphApiException or ManagedIdentityException
+                ? ex.Message
                 : MicrosoftGraphUtils.AuthenticationFailure;
             LogCollector.LogWarning(message);
             if (ErrorAction == ActionPreference.Stop) {
                 if (ex is GraphApiException graphException) {
                     throw new GraphApiException(graphException.StatusCode, message, string.Empty);
                 }
+                if (ex is ManagedIdentityException) throw new ManagedIdentityException(message);
                 throw new InvalidOperationException(message);
             }
             return new GraphSmtpResult(false, EmailAction.Connect, SentTo, SentFrom, "GraphAPI", 0, timer.Elapsed, string.Empty, message) {

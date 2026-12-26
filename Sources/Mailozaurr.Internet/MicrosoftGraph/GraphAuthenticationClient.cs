@@ -13,6 +13,9 @@ public sealed class GraphAuthenticationClient : IDisposable {
     private readonly string[] _scopes;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <summary>Describes a failed sign-in without provider text. Without it, every failure reads the same.</summary>
+    internal Func<Exception, string>? DescribeFailure { get; set; }
+
     /// <summary>Creates a client, preferring certificate instance, store, file, bytes, then PEM over a client secret.</summary>
     /// <param name="credential">Application identity and credentials. A supplied certificate is borrowed.</param>
     /// <param name="authorityHost">The HTTPS Entra authority host; defaults to the global authority.</param>
@@ -50,9 +53,11 @@ public sealed class GraphAuthenticationClient : IDisposable {
                 builder = builder.WithHttpClientFactory(new ClientFactory(_httpClient), retryOnceOn5xx: false);
             }
             _application = builder.Build();
-        } catch (Exception) {
+        } catch (Exception exception) {
             _ownedCertificate?.Dispose();
             _httpClient?.Dispose();
+            // PlatformNotSupportedException is one of these. Its text names no secret, but the message stays our own.
+            if (exception is NotSupportedException) throw new CertificateNotSupportedException();
             throw new InvalidOperationException(MicrosoftGraphUtils.AuthenticationFailure);
         }
     }
@@ -68,8 +73,8 @@ public sealed class GraphAuthenticationClient : IDisposable {
             return new GraphAuthorization { AccessToken = result.AccessToken, TokenType = "Bearer", ExpiresOn = result.ExpiresOn };
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw new OperationCanceledException("Microsoft Graph authentication canceled.", cancellationToken);
-        } catch (Exception) {
-            throw new InvalidOperationException(MicrosoftGraphUtils.AuthenticationFailure);
+        } catch (Exception exception) {
+            throw new InvalidOperationException(DescribeFailure?.Invoke(exception) ?? MicrosoftGraphUtils.AuthenticationFailure);
         } finally {
             _gate.Release();
         }
@@ -97,6 +102,10 @@ public sealed class GraphAuthenticationClient : IDisposable {
         }
         return null;
     }
+
+    /// <summary>The certificate may be fine, but this platform or .NET version can't load it in this form.</summary>
+    internal sealed class CertificateNotSupportedException() : InvalidOperationException(
+        "This platform or .NET version can't load the certificate in this form. A PEM file needs .NET 5 or later (PowerShell 7); use a PFX file instead.");
 
     private sealed class ClientFactory(HttpClient client) : IMsalHttpClientFactory {
         public HttpClient GetHttpClient() => client;

@@ -16,6 +16,11 @@ using System.Security;
 ///   <summary>Create a Graph credential from a vault secret</summary>
 ///   <code>ConvertTo-GraphCredential -ClientId "id" -SecretName "graph-client-secret" -VaultName "MailSecrets" -DirectoryId "tenant"</code>
 /// </example>
+/// <example>
+///   <summary>Send with the managed identity of the Azure resource the script runs on</summary>
+///   <code>$credential = ConvertTo-GraphCredential -ManagedIdentity
+/// Send-EmailMessage -Graph -Credential $credential -From "alerts@contoso.com" -To "ops@contoso.com" -Subject "Backup" -Text "Done"</code>
+/// </example>
 /// <remarks>
 /// Use this cmdlet to prepare credentials for use with Microsoft Graph cmdlets in automation scenarios. The vault example requires a <c>Get-Secret</c> implementation such as Microsoft.PowerShell.SecretManagement.
 /// </remarks>
@@ -25,8 +30,15 @@ using System.Security;
 [OutputType(typeof(PSCredential))]
 public class CmdletConvertToGraphCredential : PSCmdlet {
     /// <summary>
-    /// <para type="description">Specifies the client ID for Microsoft Graph authentication.</para>
+    /// <para type="description">Creates a credential for the managed identity of the Azure resource the script runs on. It holds no secret; the token is requested when the credential is used.</para>
     /// </summary>
+    [Parameter(Mandatory = true, ParameterSetName = "ManagedIdentity")]
+    public SwitchParameter ManagedIdentity { get; set; }
+
+    /// <summary>
+    /// <para type="description">Specifies the client ID for Microsoft Graph authentication. With -ManagedIdentity, the client ID of a user-assigned identity.</para>
+    /// </summary>
+    [Parameter(Mandatory = false, ParameterSetName = "ManagedIdentity")]
     [Parameter(Mandatory = true, ParameterSetName = "ClearText")]
     [Parameter(Mandatory = true, ParameterSetName = "Encrypted")]
     [Parameter(Mandatory = true, ParameterSetName = "SecureString")]
@@ -82,6 +94,12 @@ public class CmdletConvertToGraphCredential : PSCmdlet {
     /// Creates a PSCredential object for Microsoft Graph authentication.
     /// </summary>
     protected override void ProcessRecord() {
+        if (ParameterSetName == "ManagedIdentity") {
+            if (!ManagedIdentity) throw new PSArgumentException("Use -ManagedIdentity without a value, or leave it out.", nameof(ManagedIdentity));
+            // Cmdlets that take the credential expect a password, so it carries a placeholder.
+            WriteObject(new PSCredential(GraphCredential.GetManagedIdentityUserName(ClientId), CredentialHelpers.ToSecureString(GraphCredential.ManagedIdentityDirectory)));
+            return;
+        }
         SecureString secret = this.ParameterSetName == "Encrypted"
             ? CredentialHelpers.ToSecureStringFromEncryptedString(ClientSecretEncrypted)
             : this.ParameterSetName == "SecureString"

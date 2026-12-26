@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading;
 
 namespace Mailozaurr;
 
@@ -354,4 +355,54 @@ public static class OAuthHelpers {
         return await client.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private const string ExchangeOnlineResource = "https://outlook.office365.com";
+    private const string AppSignInFailure = "Microsoft 365 app sign-in failed.";
+    private static readonly GraphTokenMemoryCache AppOnlyMailTokens = new();
+
+    /// <summary>Replaces the HTTP connection to Microsoft Entra for app-only mail tokens in tests.</summary>
+    internal static Func<Func<HttpRequestMessage>, CancellationToken, Task<HttpResponseMessage>>? AppOnlyMailTokenTransport { get; set; }
+
+    /// <summary>
+    /// Signs an app registration in to Exchange Online for SMTP, IMAP or POP3, without a user. The token is kept in memory
+    /// only and is renewed five minutes before it expires.
+    /// </summary>
+    /// <param name="mailbox">Mailbox to open or send from. The app needs access to it in Exchange Online.</param>
+    /// <param name="credential">Client ID, tenant ID, and a client secret or certificate.</param>
+    /// <param name="cancellationToken">Cancels signing in.</param>
+    /// <returns>The mailbox name and access token to use with OAuth2 (XOAUTH2).</returns>
+    /// <exception cref="InvalidOperationException">Sign-in failed. The message holds no secret and no text from the provider.</exception>
+    public static async Task<OAuthCredential> AcquireO365AppOnlyTokenAsync(string mailbox, GraphCredential credential, CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(mailbox)) throw new ArgumentException("A mailbox is required.", nameof(mailbox));
+        if (credential == null) throw new ArgumentNullException(nameof(credential));
+        if (credential.UseManagedIdentity) {
+            throw new InvalidOperationException("A managed identity works with Microsoft Graph only. For SMTP, IMAP and POP3, use an app registration with a client secret or certificate.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        string key = MicrosoftGraphUtils.BuildGraphTokenCacheKey(credential, credential.DirectoryId, ExchangeOnlineResource);
+        GraphAuthorization authorization = await AppOnlyMailTokens.GetAsync(key, TimeSpan.FromMinutes(5), async token => {
+            using GraphAuthenticationClient client = CreateAppOnlyMailClient(credential);
+            return await client.GetAuthorizationAsync(token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+        return new OAuthCredential {
+            UserName = mailbox.Trim(),
+            AccessToken = authorization.AccessToken,
+            ExpiresOn = authorization.ExpiresOn,
+            ClientId = credential.ClientId
+        };
+    }
+
+    private static GraphAuthenticationClient CreateAppOnlyMailClient(GraphCredential credential) {
+        try {
+            return new GraphAuthenticationClient(credential, send: AppOnlyMailTokenTransport, scopes: new[] { ExchangeOnlineResource + "/.default" }) {
+                DescribeFailure = exception => exception is MsalServiceException rejected
+                    ? GraphAuthenticationError.Describe(rejected.ResponseBody, AppSignInFailure)
+                    : AppSignInFailure + " The Microsoft sign-in service did not give a usable answer."
+            };
+        } catch (GraphAuthenticationClient.CertificateNotSupportedException exception) {
+            throw new InvalidOperationException($"{AppSignInFailure} {exception.Message}");
+        } catch (InvalidOperationException) {
+            throw new InvalidOperationException(AppSignInFailure +
+                " Give a client secret, or a certificate file that can be read with this password and holds the private key.");
+        }
+    }
 }

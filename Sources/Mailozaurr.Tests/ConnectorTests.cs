@@ -12,6 +12,7 @@ namespace Mailozaurr.Tests;
 
 public class ConnectorTests {
     private class FakeImapClient : ImapClient {
+        public override bool IsSecure => _connected;
         public int FailuresBeforeSuccess { get; set; }
         public int ConnectCalls { get; private set; }
         public string? LastHost { get; private set; }
