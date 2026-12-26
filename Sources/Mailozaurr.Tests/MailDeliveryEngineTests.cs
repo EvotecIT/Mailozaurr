@@ -296,7 +296,7 @@ public sealed class MailDeliveryEngineTests {
             using var session = new SmtpDeliverySession();
             var handler = new SmtpMailSendHandler(new SmtpSessionFactory(), session);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            SendResult result = await handler.SendPreparedAsync(profile, mime, timeout.Token);
+            SendResult result = await handler.SendPreparedAsync(profile, mime, await handler.CreateTransportAsync(profile, timeout.Token), timeout.Token);
             Assert.True(result.Succeeded);
             Assert.Equal(1, server.Accepted);
             using var content = new MemoryStream();

@@ -122,13 +122,18 @@ public sealed class SmtpMailSendHandler : IMailSendHandler {
         }
         using var message = await ProviderMailSendHandlerSupport.CreateMimeMessageAsync(
             _draftMimeMessageFactory, profile, request, cancellationToken).ConfigureAwait(false);
-        return await SendPreparedAsync(profile, message, cancellationToken).ConfigureAwait(false);
+        SmtpSessionRequest transport = await CreateTransportAsync(profile, cancellationToken).ConfigureAwait(false);
+        return await SendPreparedAsync(profile, message, transport, cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<SendResult> SendPreparedAsync(MailProfile profile, MimeMessage message, CancellationToken cancellationToken) {
+    /// <summary>Reads the credentials and signs an app in. Nothing is sent to the mail server yet.</summary>
+    internal Task<SmtpSessionRequest> CreateTransportAsync(MailProfile profile, CancellationToken cancellationToken) {
         if (_sessionFactory is not SmtpSessionFactory factory || profile.SmtpDelivery == null)
             throw new NotSupportedException("Prepared SMTP messages require the canonical delivery policy.");
-        var transport = await factory.CreateRequestAsync(profile, cancellationToken, forDeliverySession: true).ConfigureAwait(false);
+        return factory.CreateRequestAsync(profile, cancellationToken, forDeliverySession: true);
+    }
+
+    internal async Task<SendResult> SendPreparedAsync(MailProfile profile, MimeMessage message, SmtpSessionRequest transport, CancellationToken cancellationToken) {
         var session = _deliverySession ?? new SmtpDeliverySession();
         try {
             var result = await session.SendAsync(message, transport, profile.SmtpDelivery!, cancellationToken).ConfigureAwait(false);

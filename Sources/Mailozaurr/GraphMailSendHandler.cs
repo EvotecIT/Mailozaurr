@@ -147,7 +147,11 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
         record.ProviderData[GraphPendingMessageSender.UserNameKey] = userName;
 
         // An app gets a new token when the message is delivered. A stored one would have expired by then.
-        var signsInAgain = session.GraphCredential != null && session.AuthenticationMode == GraphSessionAuthenticationMode.Application;
+        // The queue can hold a client secret or a certificate path; an app with any other certificate has only this token.
+        var signsInAgain = session.GraphCredential is { } app && (app.UseManagedIdentity ||
+            session.AuthenticationMode == GraphSessionAuthenticationMode.Application &&
+            !string.IsNullOrWhiteSpace(app.ClientId) && !string.IsNullOrWhiteSpace(app.DirectoryId) &&
+            (!string.IsNullOrWhiteSpace(app.ClientSecret) || !string.IsNullOrWhiteSpace(app.CertificatePath)));
         if (session.GraphCredential?.UseManagedIdentity == true) {
             record.ProviderData[GraphPendingMessageSender.ManagedIdentityKey] = bool.TrueString;
         }

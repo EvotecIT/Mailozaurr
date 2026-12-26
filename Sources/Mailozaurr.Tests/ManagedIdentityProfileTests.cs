@@ -50,6 +50,31 @@ public sealed class ManagedIdentityProfileTests {
         }
     }
 
+    [Fact]
+    public async Task QueuedMessage_KeepsTheTokenOfAnAppWhoseCertificateCannotBeStored() {
+        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var application = new GraphCredential { ClientId = "client", DirectoryId = "tenant", CertificateBytes = new byte[] { 1 } };
+        try {
+            var repository = new FilePendingMessageRepository(new PendingMessageRepositoryOptions { DirectoryPath = directory });
+            var queued = await new GraphMailSendHandler(new ApplicationSessions(application), pendingMessageRepository: repository).SendAsync(GraphProfile(), new SendMessageRequest {
+                NotBefore = DateTimeOffset.UtcNow.AddMinutes(5),
+                Message = new DraftMessage { Subject = "Later", TextBody = "text", To = { new MessageRecipient { Address = "a@example.com" } } }
+            });
+            PendingMessageRecord record = (await repository.GetByMessageIdAsync(queued.QueueMessageId!, CancellationToken.None))!;
+
+            OAuthCredential? used = null;
+            var sender = new GraphPendingMessageSender(credential => {
+                used = credential;
+                throw new InvalidOperationException("stop before sending");
+            });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendAsync(record, CancellationToken.None));
+
+            Assert.Equal("short-lived", used?.AccessToken);
+        } finally {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(MailProfileKind.Imap, MailProfileAuthFlowNames.ManagedIdentity, null, null, "Graph profiles only")]
     [InlineData(MailProfileKind.Smtp, MailProfileAuthFlowNames.ManagedIdentity, null, null, "Graph profiles only")]
@@ -76,6 +101,36 @@ public sealed class ManagedIdentityProfileTests {
 
         Assert.Throws<ArgumentException>(() => new MailDeliveryEngine(Configuration(smtp)));
         using (new MailDeliveryEngine(Configuration(smtp, MailSecretNames.ClientSecret))) { }
+    }
+
+    [Fact]
+    public async Task DeliveryEngine_UsesTheNextProfileWhenTheAppCannotSignIn() {
+        await using var backup = new LoopbackSmtpServer();
+        MailProfile app = AppOnlyMailTokenTests.Profile(MailProfileKind.Smtp, Guid.NewGuid().ToString());
+        app.Settings[MailProfileSettingsKeys.SecureSocketOptions] = "StartTls";
+        // Fails while the certificate is read, before any connection.
+        app.Settings[MailProfileSettingsKeys.CertificatePath] = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pfx");
+        MailDeliveryConfiguration configuration = Configuration(app);
+        configuration.Profiles["backup"] = new MailDeliveryProfile {
+            Profile = new MailProfile {
+                Id = "backup", DisplayName = "Backup", Kind = MailProfileKind.Smtp, DefaultSender = "alerts@contoso.com",
+                Settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                    [MailProfileSettingsKeys.Server] = "127.0.0.1",
+                    [MailProfileSettingsKeys.Port] = backup.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    [MailProfileSettingsKeys.SecureSocketOptions] = "None",
+                    [MailProfileSettingsKeys.AuthenticationEnabled] = "false"
+                }
+            }
+        };
+        configuration.Routes["route"].Profiles.Add("backup");
+        using var engine = new MailDeliveryEngine(configuration);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        MailDeliveryResult result = await engine.SendAsync("route", new DraftMessage { Subject = "s", TextBody = "t", To = { new MessageRecipient { Address = "a@example.com" } } }, timeout.Token);
+
+        Assert.True(result.Accepted);
+        Assert.Equal(MailDeliveryOutcome.SafeToFallback, result.Attempts[0].Outcome);
+        Assert.Equal(1, backup.Accepted);
     }
 
     private static MailDeliveryConfiguration Configuration(MailProfile profile, string? secret = null) {
