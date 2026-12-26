@@ -8,10 +8,10 @@ namespace Mailozaurr.PowerShell;
 /// </summary>
 /// <remarks>
 /// <para type="description">Reads EML, MSG, OFT, TNEF and EMLX files, mbox files, PST, OST, OLM and DBX stores, and mailbox directories such as Maildir. One message is read at a time, the source is not changed, and no mail is sent.</para>
-/// <para type="description">EML, EMLX, Maildir and mbox messages go up as they are stored, so their signatures stay valid. Only LF line ends become CRLF, as mail protocols require. Outlook items are converted to MIME, and the report lists what the conversion did not keep. Contacts, appointments, tasks, notes and messages marked as deleted are skipped and counted.</para>
+/// <para type="description">EML, EMLX, Maildir and mbox messages go up as they are stored, so their signatures stay valid. Only LF line ends become CRLF, as mail protocols require, and over IMAP a message without a line end at its end gets one. Outlook items are converted to MIME, and the report lists what the conversion did not keep. Contacts, appointments, tasks, notes and messages marked as deleted are skipped and counted.</para>
 /// <para type="description">Inbox, Sent, Drafts, Trash, Junk and Archive go to the folders the mailbox uses for them. Other folders are created. Single message files go to the Inbox. With TargetFolder, everything goes below that folder instead.</para>
 /// <para type="description">An IMAP server keeps the received date, the read, flagged, answered and draft state, and categories when the folder accepts keywords. Gmail keeps the read and flagged state, turns folders and categories into labels and dates a message by its Date header. A message without a read state is uploaded as read.</para>
-/// <para type="description">The journal file records every message, so the same command continues after an interruption without uploading a message twice. When the connection ends during an upload, the command looks for the message on the server before it tries again. A message that can't be settled is reported as uncertain and is not uploaded again. Keep the journal until the migration is finished, and use the same source paths each time.</para>
+/// <para type="description">The journal file records every message, so the same command continues after an interruption without uploading a message twice. When the connection ends during an upload, the command looks for the message on the server before it tries again. The message counts as uploaded only when a new message in the target folder has the same content. If the command can't tell, for example because the server changes messages when it stores them, it reports the message as uncertain and does not upload it again. Keep the journal until the migration is finished, and use the same source paths, server and port each time.</para>
 /// <para type="description">Use WhatIf to see the folders and message counts first. It reads the sources and the folder list of the mailbox, and writes nothing.</para>
 /// </remarks>
 /// <example>
@@ -68,7 +68,7 @@ public sealed class CmdletCopyMailToMailbox : MailStoreCmdletBase {
     [Parameter]
     public string? TargetFolder { get; set; }
 
-    /// <summary>Folder path patterns of a store to upload, such as 'Inbox' or 'Inbox\Projects*'. A matching folder's subfolders are included.</summary>
+    /// <summary>Folder path patterns of a store to upload, such as 'Inbox' or 'Inbox\Projects*'. A matching folder's subfolders are included. Messages outside any folder, such as those at the top of a Maildir, count as 'Inbox'.</summary>
     [Parameter]
     [SupportsWildcards]
     public string[]? IncludeFolder { get; set; }
@@ -102,7 +102,9 @@ public sealed class CmdletCopyMailToMailbox : MailStoreCmdletBase {
     /// <summary>Collects the sources.</summary>
     protected override Task ProcessRecordAsync() {
         foreach (string path in Path) {
+            // Tab completion escapes the brackets of a folder name with backticks.
             string literal = PowerShellFileSystemPath.Resolve(SessionState, path);
+            if (!Directory.Exists(literal) && !WildcardPattern.ContainsWildcardCharacters(path)) literal = PowerShellFileSystemPath.Resolve(SessionState, WildcardPattern.Unescape(path));
             if (Directory.Exists(literal)) _paths.Add(literal);
             else _paths.AddRange(PowerShellFileSystemPath.ResolveInputFiles(this, new[] { path }));
         }
@@ -132,7 +134,7 @@ public sealed class CmdletCopyMailToMailbox : MailStoreCmdletBase {
                 throw new PSArgumentException("The connection has no user name. Use a connection from Connect-IMAP.", nameof(Client));
             }
             account = connection.UserName!;
-            string server = Uri.TryCreate(connection.Uri, UriKind.Absolute, out Uri? uri) ? uri.Host : connection.Uri;
+            string server = Uri.TryCreate(connection.Uri, UriKind.Absolute, out Uri? uri) ? $"{uri.Host}:{uri.Port}" : connection.Uri;
             Func<CancellationToken, Task<MailKit.Net.Imap.ImapClient>>? reconnect = connection.Reconnect == null ? null : async token => {
                 MailKit.Net.Imap.ImapClient lost = connection.Data;
                 connection.Data = await connection.Reconnect(token).ConfigureAwait(false);

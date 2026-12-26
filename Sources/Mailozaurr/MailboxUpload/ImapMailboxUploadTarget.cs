@@ -14,7 +14,6 @@ public sealed class ImapMailboxUploadTarget : MailboxUploadTarget {
     private readonly string _mailbox;
     private readonly Func<CancellationToken, Task<ImapClient>>? _reconnect;
     private readonly Dictionary<string, List<IMailFolder>> _children = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, uint> _nextUid = new(StringComparer.Ordinal);
     private ImapClient _client;
     private IMailFolder? _open;
 
@@ -74,12 +73,11 @@ public sealed class ImapMailboxUploadTarget : MailboxUploadTarget {
     internal override Task<string?> GetPositionAsync(MailboxUploadTargetFolder folder, CancellationToken cancellationToken) =>
         RunAsync<string?>(async () => {
             IMailFolder open = await OpenAsync(folder.Id, cancellationToken).ConfigureAwait(false);
-            if (!_nextUid.TryGetValue(folder.Id, out uint next)) {
-                await open.StatusAsync(StatusItems.UidNext, cancellationToken).ConfigureAwait(false);
-                next = open.UidNext?.Id ?? 0;
-            }
+            uint next = await GetNextUidAsync(open, cancellationToken).ConfigureAwait(false);
             return next == 0 ? null : string.Format(CultureInfo.InvariantCulture, "{0}:{1}", open.UidValidity, next);
         }, cancellationToken);
+
+    internal override byte[] GetSentBytes(byte[] content) => ImapUploadMimeMessage.EndWithNewLine(content);
 
     internal override Task<string?> UploadAsync(MailboxUploadTargetFolder folder, MailboxUploadMessage message, Action<string> note, CancellationToken cancellationToken) {
         MimeKit.MimeMessage mime = ImapUploadMimeMessage.Create(message.Content);
@@ -97,38 +95,51 @@ public sealed class ImapMailboxUploadTarget : MailboxUploadTarget {
             if (message.Date is { } date) request.InternalDate = date;
             else note("No date was found, so the server uses the time of the upload.");
 
-            _nextUid.Remove(folder.Id);
             UniqueId? uid = await open.AppendAsync(MimeKit.FormatOptions.Default, request, cancellationToken).ConfigureAwait(false);
             if (uid is not { } added) return null;
-            _nextUid[folder.Id] = added.Id + 1;
             return GetServerId(folder.Id, added.Validity != 0 ? added.Validity : open.UidValidity, added.Id);
         }, cancellationToken);
     }
 
-    internal override Task<MailboxUploadSearch> FindAsync(MailboxUploadAttempt attempt, Func<string, bool> isKnown, CancellationToken cancellationToken) =>
+    internal override Task<MailboxUploadSearchResult> FindAsync(MailboxUploadAttempt attempt, Func<string, bool> isKnown, CancellationToken cancellationToken) =>
         RunAsync(async () => {
             IMailFolder open;
             try {
                 await _client.NoOpAsync(cancellationToken).ConfigureAwait(false);
                 open = await OpenAsync(attempt.Folder, cancellationToken).ConfigureAwait(false);
             } catch (FolderNotFoundException) {
-                return MailboxUploadSearch.Missing;
+                // Someone can have renamed it with the message inside.
+                return MailboxUploadSearchResult.Unclear;
             }
             string[] position = attempt.Position?.Split(':') ?? Array.Empty<string>();
-            if (position.Length == 2 && uint.TryParse(position[0], out uint validity) && uint.TryParse(position[1], out uint first) && validity == open.UidValidity) {
-                IList<IMessageSummary> added = await open.FetchAsync(new UniqueIdRange(validity, first, uint.MaxValue),
-                    MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Size, cancellationToken).ConfigureAwait(false);
+            // Without the position, or in a folder that was made again, a match could be an older copy.
+            if (position.Length != 2 || !uint.TryParse(position[0], out uint validity) || !uint.TryParse(position[1], out uint first) || validity != open.UidValidity) return MailboxUploadSearchResult.Unclear;
+
+            uint next = await GetNextUidAsync(open, cancellationToken).ConfigureAwait(false);
+            IList<IMessageSummary> added = await open.FetchAsync(new UniqueIdRange(validity, first, uint.MaxValue),
+                MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Size, cancellationToken).ConfigureAwait(false);
+            bool unclear = next == 0;
+            var present = new HashSet<uint>();
+            foreach (IMessageSummary item in added) {
                 // A range that starts after the last message still returns that message.
-                IMessageSummary[] candidates = added.Where(item => item.UniqueId.Id >= first && !isKnown(GetServerId(attempt.Folder, validity, item.UniqueId.Id))).ToArray();
-                if (candidates.Length == 0) return MailboxUploadSearch.Missing;
-                if (attempt.MessageId != null) {
-                    return candidates.Any(item => IsSameMessageId(item.Envelope?.MessageId, attempt.MessageId)) ? MailboxUploadSearch.Found : MailboxUploadSearch.Missing;
+                if (item.UniqueId.Id < first) continue;
+                present.Add(item.UniqueId.Id);
+                string id = GetServerId(attempt.Folder, validity, item.UniqueId.Id);
+                if (isKnown(id)) continue;
+                bool isOther = HasOtherMessageId(attempt, item.Envelope?.MessageId);
+                if (item.Size == attempt.Size || IsSameMessageId(item.Envelope?.MessageId, attempt.MessageId)) {
+                    try {
+                        using Stream content = await open.GetStreamAsync(item.UniqueId, string.Empty, cancellationToken).ConfigureAwait(false);
+                        if (MailboxUploadSource.Hash(content) == attempt.ContentHash) return MailboxUploadSearchResult.Found(id);
+                    } catch (MessageNotFoundException) {
+                        isOther = false;
+                    }
                 }
-                return candidates.Any(item => item.Size == attempt.Size) ? MailboxUploadSearch.Found : MailboxUploadSearch.Unclear;
+                unclear |= !isOther;
             }
-            // The folder was made again, or the server has no positions. A match could be an older copy.
-            if (attempt.MessageId == null) return MailboxUploadSearch.Unclear;
-            return (await SearchAsync(open, attempt.MessageId, cancellationToken).ConfigureAwait(false)).Count == 0 ? MailboxUploadSearch.Missing : MailboxUploadSearch.Unclear;
+            // A new message that is gone again could have been this one, moved by a rule or by someone.
+            for (uint uid = first; uid < next && !unclear; uid++) unclear = !present.Contains(uid) && !isKnown(GetServerId(attempt.Folder, validity, uid));
+            return unclear ? MailboxUploadSearchResult.Unclear : MailboxUploadSearchResult.Missing;
         }, cancellationToken);
 
     internal override async Task ReconnectAsync(CancellationToken cancellationToken) {
@@ -145,7 +156,6 @@ public sealed class ImapMailboxUploadTarget : MailboxUploadTarget {
         }
         _open = null;
         _children.Clear();
-        _nextUid.Clear();
     }
 
     private async Task<IMailFolder> OpenAsync(string fullName, CancellationToken cancellationToken) {
@@ -155,8 +165,13 @@ public sealed class ImapMailboxUploadTarget : MailboxUploadTarget {
             // Only a writable folder tells which keywords it keeps.
             await folder.OpenAsync(FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
         }
-        _nextUid.Remove(fullName);
         return _open = folder;
+    }
+
+    // Asked each time, because other programs add messages too.
+    private static async Task<uint> GetNextUidAsync(IMailFolder folder, CancellationToken cancellationToken) {
+        await folder.StatusAsync(StatusItems.UidNext, cancellationToken).ConfigureAwait(false);
+        return folder.UidNext?.Id ?? 0;
     }
 
     private static async Task<IReadOnlyList<UniqueId>> SearchAsync(IMailFolder folder, string messageId, CancellationToken cancellationToken) {
@@ -197,8 +212,10 @@ public sealed class ImapMailboxUploadTarget : MailboxUploadTarget {
             _ => new[] { "Archive", "Archives" }
         };
         IMailFolder root = _client.PersonalNamespaces.Count > 0 ? _client.GetFolder(_client.PersonalNamespaces[0]) : _client.Inbox;
-        foreach (string name in names) {
-            if (await FindChildAsync(root, name, cancellationToken).ConfigureAwait(false) is { } folder) return folder;
+        foreach (IMailFolder parent in root.FullName == _client.Inbox.FullName ? new[] { root } : new[] { root, _client.Inbox }) {
+            foreach (string name in names) {
+                if (await FindChildAsync(parent, name, cancellationToken).ConfigureAwait(false) is { } folder) return folder;
+            }
         }
         return null;
     }

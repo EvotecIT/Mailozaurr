@@ -12,13 +12,10 @@ namespace Mailozaurr.MailboxUpload;
 /// </remarks>
 public sealed class GmailMailboxUploadTarget : MailboxUploadTarget {
     private const long MaxMessageBytes = 150L * 1024 * 1024;
-    private const int PositionInterval = 100;
     private readonly GmailApiClient _client;
     private readonly string _userId;
     private readonly HashSet<string> _refusedLabels = new(StringComparer.Ordinal);
     private Dictionary<string, GmailLabel>? _labels;
-    private string? _position;
-    private int _positionAge;
 
     /// <summary>Uses a client that is signed in to the mailbox. It is not disposed.</summary>
     /// <param name="client">Signed-in client. Its HTTP timeout has to allow the upload of the largest message.</param>
@@ -28,6 +25,9 @@ public sealed class GmailMailboxUploadTarget : MailboxUploadTarget {
         if (string.IsNullOrWhiteSpace(userId)) throw new ArgumentException("A user id is required.", nameof(userId));
         _userId = userId;
     }
+
+    /// <summary>A client in dry run mode answers as if it had stored the messages.</summary>
+    internal override bool IsDryRun => _client.DryRun;
 
     internal override async Task<string> GetMailboxAsync(CancellationToken cancellationToken) =>
         (await RunAsync(() => _client.GetProfileAsync(_userId, cancellationToken), cancellationToken).ConfigureAwait(false)).EmailAddress ?? _userId;
@@ -51,14 +51,8 @@ public sealed class GmailMailboxUploadTarget : MailboxUploadTarget {
     internal override Task<bool> ContainsAsync(MailboxUploadTargetFolder folder, string messageId, CancellationToken cancellationToken) =>
         RunAsync(async () => (await _client.ListAdvancedAsync(_userId, GetQuery(messageId), new[] { folder.Id }, true, 1, null, cancellationToken).ConfigureAwait(false)).Count > 0, cancellationToken);
 
-    internal override async Task<string?> GetPositionAsync(MailboxUploadTargetFolder folder, CancellationToken cancellationToken) {
-        // The history only has to start before the upload. A newer start keeps a later search short.
-        if (_position == null || _positionAge++ >= PositionInterval) {
-            _position = (await RunAsync(() => _client.GetProfileAsync(_userId, cancellationToken), cancellationToken).ConfigureAwait(false)).HistoryId;
-            _positionAge = 1;
-        }
-        return _position;
-    }
+    internal override async Task<string?> GetPositionAsync(MailboxUploadTargetFolder folder, CancellationToken cancellationToken) =>
+        (await RunAsync(() => _client.GetProfileAsync(_userId, cancellationToken), cancellationToken).ConfigureAwait(false)).HistoryId;
 
     internal override async Task<string?> UploadAsync(MailboxUploadTargetFolder folder, MailboxUploadMessage message, Action<string> note, CancellationToken cancellationToken) {
         if (message.Content.LongLength > MaxMessageBytes) {
@@ -83,29 +77,26 @@ public sealed class GmailMailboxUploadTarget : MailboxUploadTarget {
             _refusedLabels.Add(folder.Id);
             throw new MailboxUploadFolderChangedException();
         }
-        return string.IsNullOrEmpty(added.Id) ? null : added.Id;
+        return string.IsNullOrEmpty(added.Id) ? throw new MailboxUploadException(MailboxUploadFailure.NoAnswer, "Gmail did not return the id of the new message.") : added.Id;
     }
 
-    internal override Task<MailboxUploadSearch> FindAsync(MailboxUploadAttempt attempt, Func<string, bool> isKnown, CancellationToken cancellationToken) =>
+    internal override Task<MailboxUploadSearchResult> FindAsync(MailboxUploadAttempt attempt, Func<string, bool> isKnown, CancellationToken cancellationToken) =>
         RunAsync(async () => {
-            // The next upload starts after a message that is found here, so the same Message-ID can't match it twice.
-            _position = null;
-            if (attempt.Position != null) {
-                List<string>? added = await GetAddedAsync(attempt.Position, cancellationToken).ConfigureAwait(false);
-                if (added != null) {
-                    string[] candidates = added.Where(id => !isKnown(id)).ToArray();
-                    if (candidates.Length == 0) return MailboxUploadSearch.Missing;
-                    if (attempt.MessageId == null) return MailboxUploadSearch.Unclear;
-                    foreach (string id in candidates) {
-                        if (await HasMessageIdAsync(id, attempt.MessageId, cancellationToken).ConfigureAwait(false)) return MailboxUploadSearch.Found;
-                    }
-                    return MailboxUploadSearch.Missing;
-                }
-            }
             // Gmail keeps the history for about a week. After that a match could be an older copy.
-            if (attempt.MessageId == null) return MailboxUploadSearch.Unclear;
-            IList<GmailMessage> found = await _client.ListAdvancedAsync(_userId, GetQuery(attempt.MessageId), null, true, 20, null, cancellationToken).ConfigureAwait(false);
-            return found.All(item => item.Id != null && isKnown(item.Id)) ? MailboxUploadSearch.Missing : MailboxUploadSearch.Unclear;
+            if (attempt.Position == null || await GetAddedAsync(attempt.Position, cancellationToken).ConfigureAwait(false) is not { } added) return MailboxUploadSearchResult.Unclear;
+            bool unclear = false;
+            foreach (string id in added.Distinct().Where(id => !isKnown(id))) {
+                try {
+                    GmailMessage message = await _client.GetMessageWithOptionsAsync(_userId, id, "metadata", new[] { "Message-ID" }, null, cancellationToken).ConfigureAwait(false);
+                    string? messageId = message.Payload?.Headers?.FirstOrDefault(header => string.Equals(header.Name, "Message-ID", StringComparison.OrdinalIgnoreCase))?.Value;
+                    if (HasOtherMessageId(attempt, messageId)) continue;
+                    if (message.LabelIds?.Contains(attempt.Folder) == true && await HasContentAsync(id, attempt.ContentHash, cancellationToken).ConfigureAwait(false)) return MailboxUploadSearchResult.Found(id);
+                } catch (GmailApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound) {
+                    // Someone deleted the message in the meantime, and it could have been this one.
+                }
+                unclear = true;
+            }
+            return unclear ? MailboxUploadSearchResult.Unclear : MailboxUploadSearchResult.Missing;
         }, cancellationToken);
 
     internal override Task ReconnectAsync(CancellationToken cancellationToken) {
@@ -132,14 +123,10 @@ public sealed class GmailMailboxUploadTarget : MailboxUploadTarget {
         return added;
     }
 
-    private async Task<bool> HasMessageIdAsync(string id, string messageId, CancellationToken cancellationToken) {
-        try {
-            GmailMessage message = await _client.GetMessageWithOptionsAsync(_userId, id, "metadata", new[] { "Message-ID" }, null, cancellationToken).ConfigureAwait(false);
-            return (message.Payload?.Headers ?? new()).Any(header => string.Equals(header.Name, "Message-ID", StringComparison.OrdinalIgnoreCase) && IsSameMessageId(header.Value, messageId));
-        } catch (GmailApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound) {
-            // Someone deleted the message in the meantime.
-            return false;
-        }
+    private async Task<bool> HasContentAsync(string id, string hash, CancellationToken cancellationToken) {
+        GmailMessage message = await _client.GetRawAsync(_userId, id, null, cancellationToken).ConfigureAwait(false);
+        string raw = (message.Raw ?? string.Empty).Replace('-', '+').Replace('_', '/');
+        return MailboxUploadSource.Hash(Convert.FromBase64String(raw.PadRight((raw.Length + 3) / 4 * 4, '='))) == hash;
     }
 
     private async Task<MailboxUploadTargetFolder> GetLabelAsync(string[] names, bool startsWithSystemFolder, bool create, CancellationToken cancellationToken) {

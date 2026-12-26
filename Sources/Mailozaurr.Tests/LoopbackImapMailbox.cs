@@ -34,6 +34,9 @@ internal sealed class LoopbackImapMailbox : IAsyncDisposable {
 
     /// <summary>Called for each append with its number and size. Returns what the server does with it.</summary>
     internal Func<int, int, string?>? OnAppend { get; set; }
+
+    /// <summary>Called for each other command. Returns a NO answer, <see cref="DropBeforeStoring"/> to end the connection, or null.</summary>
+    internal Func<string, string?>? OnCommand { get; set; }
     internal const string DropBeforeStoring = "drop-before";
     internal const string DropAfterStoring = "drop-after";
     private int _appends;
@@ -83,6 +86,12 @@ internal sealed class LoopbackImapMailbox : IAsyncDisposable {
                     if (!Append(stream, tag, command)) return;
                     continue;
                 }
+                string? instead = OnCommand?.Invoke(command);
+                if (instead == DropBeforeStoring) return;
+                if (instead != null) {
+                    Send(stream, $"{tag} {instead}");
+                    continue;
+                }
                 string result = "OK done";
                 lock (Folders) {
                     switch (verb) {
@@ -124,6 +133,12 @@ internal sealed class LoopbackImapMailbox : IAsyncDisposable {
                             var messages = selected!.Messages;
                             var ranges = set.Split(',').Select(part => part.Split(':').Select(end => end == "*" ? (messages.Count == 0 ? 0 : messages.Max(message => message.Uid)) : uint.Parse(end)).ToArray()).ToArray();
                             foreach (var message in messages.Where(message => ranges.Any(range => message.Uid >= range.Min() && message.Uid <= range.Max()))) {
+                                if (command.Contains("BODY.PEEK[]")) {
+                                    Send(stream, $"* {messages.IndexOf(message) + 1} FETCH (UID {message.Uid} BODY[] {{{message.Content.Length}}}");
+                                    stream.Write(message.Content, 0, message.Content.Length);
+                                    Send(stream, ")");
+                                    continue;
+                                }
                                 Send(stream, $"* {messages.IndexOf(message) + 1} FETCH (UID {message.Uid} RFC822.SIZE {message.Content.Length} ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL {(message.MessageId.Length == 0 ? "NIL" : $"\"{message.MessageId}\"")}))");
                             }
                             break;

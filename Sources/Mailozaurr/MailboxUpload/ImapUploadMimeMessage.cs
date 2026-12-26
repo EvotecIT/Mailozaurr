@@ -6,7 +6,7 @@ namespace Mailozaurr.MailboxUpload;
 internal static class ImapUploadMimeMessage {
     /// <exception cref="MailboxUploadException">The bytes can't be kept.</exception>
     internal static MimeMessage Create(byte[] content) {
-        byte[] expected = content.Length > 0 && content[content.Length - 1] == '\n' ? content : content.Concat(new[] { (byte)'\r', (byte)'\n' }).ToArray();
+        byte[] expected = EndWithNewLine(content);
         try {
             MimeMessage message = MimeTransport.Parse(content);
             if (IsSame(message, expected)) return message;
@@ -23,6 +23,10 @@ internal static class ImapUploadMimeMessage {
         }
         throw new MailboxUploadException(MailboxUploadFailure.Refused, "The message has a structure that can't be uploaded over IMAP without changing it.");
     }
+
+    /// <summary>MailKit ends every appended message with a line end.</summary>
+    internal static byte[] EndWithNewLine(byte[] content) =>
+        content.Length > 0 && content[content.Length - 1] == '\n' ? content : content.Concat(new[] { (byte)'\r', (byte)'\n' }).ToArray();
 
     // The options MailKit uses for an append.
     private static bool IsSame(MimeMessage message, byte[] expected) {

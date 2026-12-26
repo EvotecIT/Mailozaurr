@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Mailozaurr.MailboxUpload;
 using OfficeIMO.Email;
 using OfficeIMO.Email.Store;
@@ -24,16 +25,18 @@ public sealed class MailboxUploadTests : IDisposable {
     [InlineData("Content-Type: text/plain\nSubject: No body\nTo: undisclosed-recipients:;\n\n")]
     [InlineData("Subject: =?utf-8?q?a?=  =?utf-8?Q?b?=\nX-Empty:\nContent-Type: message/rfc822\n\nSubject: inner\n\nx\n\n\n")]
     public async Task StoredBytesArriveUnchanged(string text) {
-        byte[] expected = Encoding.ASCII.GetBytes(text.Replace("\n", "\r\n"));
-        string[] files = { Write("crlf.eml", text.Replace("\n", "\r\n")), Write("lf.eml", text), Write("mail.mbox", $"From a@example.test Thu Jan  2 08:00:00 2020\n{text}\n") };
+        // An mbox file and an IMAP append end each message with a line end.
+        string line = text.EndsWith("\n") ? string.Empty : "\n";
+        string[] files = { Write("crlf.eml", text.Replace("\n", "\r\n")), Write("lf.eml", text), Write("mail.mbox", $"From a@example.test Thu Jan  2 08:00:00 2020\n{text}{line}\n") };
+        byte[] expected = Encoding.ASCII.GetBytes((text + line).Replace("\n", "\r\n"));
         await using var server = new LoopbackImapMailbox();
 
         var report = await UploadAsync(server, options => options.TargetFolder = "Old mail", files);
 
         Assert.True(report.IsSuccessful, string.Join("\n", report.Issues));
-        var stored = server["Old mail"].Messages.Concat(server["Old mail/mail"].Messages).ToArray();
-        Assert.Equal(3, stored.Length);
-        Assert.All(stored, message => Assert.Equal(Encoding.ASCII.GetString(expected).TrimEnd('\r', '\n'), Encoding.ASCII.GetString(message.Content).TrimEnd('\r', '\n')));
+        Assert.Equal(2, server["Old mail"].Messages.Count);
+        Assert.All(server["Old mail"].Messages, message => Assert.Equal(expected, message.Content));
+        Assert.Equal(expected, Assert.Single(server["Old mail/mail"].Messages).Content);
     }
 
     [Theory]
@@ -142,13 +145,18 @@ public sealed class MailboxUploadTests : IDisposable {
         Assert.Equal(new[] { "1", "2", "3" }, server["Second"].Messages.Select(message => message.Subject));
     }
 
-    [Fact]
-    public async Task MessageThatCannotBeSettledIsReportedAndNotUploadedAgain() {
-        string file = Write("1.eml", "Subject: No id\r\n\r\nx\r\n");
+    [Theory]
+    [InlineData("Subject: No id\r\n\r\nx\r\n", "Subject: Other\r\n\r\nx\r\n")]
+    [InlineData("Message-ID: <1@example.test>\r\n\r\nx\r\n", "Message-ID: <1@example.test>\r\n\r\nchanged\r\n")]
+    [InlineData("Message-ID: <1@example.test>\r\n\r\nx\r\n", "Subject: No id\r\n\r\nx\r\n")]
+    [InlineData("Subject: Moved\r\n\r\nx\r\n", null)]
+    public async Task MessageThatCannotBeSettledIsReportedAndNotUploadedAgain(string content, string? other) {
+        string file = Write("1.eml", content);
         await using var server = new LoopbackImapMailbox();
         server.OnAppend = (_, _) => {
-            // Other mail arrives at the same moment.
-            server["INBOX"].Add(Encoding.ASCII.GetBytes("Subject: Other mail\r\n\r\nother\r\n"));
+            // Another program changes the folder at the same moment: other mail arrives, or this message arrives and is moved away.
+            server["INBOX"].Add(Encoding.ASCII.GetBytes(other ?? content));
+            if (other == null) server["INBOX"].Messages.Clear();
             return LoopbackImapMailbox.DropBeforeStoring;
         };
 
@@ -160,6 +168,129 @@ public sealed class MailboxUploadTests : IDisposable {
             Assert.Equal(MailboxUploadIssueKind.Uncertain, Assert.Single(report.Issues).Kind);
         }
         Assert.Single(server.Commands, command => command.StartsWith("APPEND"));
+    }
+
+    [Fact]
+    public async Task RefusedSearchKeepsTheAttempt() {
+        string file = Write("1.eml", "Subject: 1\r\nMessage-ID: <1@example.test>\r\n\r\n");
+        await using var server = new LoopbackImapMailbox();
+        server.OnAppend = (_, _) => LoopbackImapMailbox.DropAfterStoring;
+        await UploadAsync(server, null, file);
+
+        server.OnCommand = command => command.StartsWith("UID FETCH") ? "NO not now" : null;
+        var refused = await UploadAsync(server, null, file);
+        Assert.Contains("not now", Assert.Single(refused.Issues, issue => issue.Kind == MailboxUploadIssueKind.Uncertain).Message);
+
+        server.OnCommand = null;
+        Assert.Equal(1, (await UploadAsync(server, null, file)).SkippedByReason[MailboxUploadSkipReason.AlreadyUploaded]);
+        Assert.Single(server["INBOX"].Messages);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(LoopbackImapMailbox.DropAfterStoring)]
+    public async Task StoredCopyConfirmsOnlyOneOfTwoEqualMessages(string? secondUpload) {
+        string[] files = { Write("1.eml", "Subject: Twin\r\n\r\n"), Write("2.eml", "Subject: Twin\r\n\r\n") };
+        await using var server = new LoopbackImapMailbox();
+        server.OnAppend = (number, _) => {
+            if (number > 1) return secondUpload;
+            server["INBOX"].Add(Encoding.ASCII.GetBytes("Subject: Other mail\r\n\r\n"));
+            return LoopbackImapMailbox.DropBeforeStoring;
+        };
+        var target = new ImapMailboxUploadTarget(await server.ConnectAsync(), "joe", _ => server.ConnectAsync());
+
+        var first = await new MailboxUploader(target, NewOptions(files)) { RetryDelayMilliseconds = 0 }.UploadAsync();
+        var second = await UploadAsync(server, null, files);
+
+        Assert.Equal((1, 1), (first.ItemsUploaded, first.ItemsUncertain));
+        Assert.Equal((1, 1), (second.ItemsSkipped, second.ItemsUncertain));
+    }
+
+    [Fact]
+    public async Task InterruptedUploadsStoreEveryMessageOnceOrReportIt() {
+        for (int seed = 0; seed < 40; seed++) {
+            var random = new Random(seed);
+            bool quiet = seed % 4 == 0;
+            string folder = Directory.CreateDirectory(Path.Combine(_folder, "run" + seed)).FullName;
+            // Some messages are equal, some share a Message-ID and some have none.
+            var files = Enumerable.Range(0, 8).ToDictionary(number => Path.Combine(folder, number + ".eml"), number => (number % 4) switch {
+                0 => "Subject: twin\r\n\r\nsame\r\n",
+                1 => $"Subject: shared\r\nMessage-ID: <shared@example.test>\r\n\r\n{number}\r\n",
+                2 => $"Subject: none\r\n\r\n{number}",
+                _ => $"Subject: own\r\nMessage-ID: <{number}@example.test>\r\n\r\n\r\n"
+            });
+            foreach (var file in files) File.WriteAllText(file.Key, file.Value, Encoding.ASCII);
+            await using var server = new LoopbackImapMailbox(capabilities: random.Next(2) == 0 ? "UIDPLUS" : "");
+            int faults = 12;
+            bool Fault(int chance) => faults > 0 && random.Next(chance) == 0 && faults-- > 0;
+            void AddOther() {
+                if (quiet || random.Next(3) != 0) return;
+                string id = random.Next(3) switch { 0 => "Message-ID: <shared@example.test>\r\n", 1 => $"Message-ID: <{Guid.NewGuid():N}@example.test>\r\n", _ => string.Empty };
+                server["INBOX"].Add(Encoding.ASCII.GetBytes($"Subject: other\r\n{id}\r\n{random.Next(10)}\r\n"));
+            }
+            server.OnCommand = command => Regex.IsMatch(command, "^(STATUS|SELECT|NOOP|UID)") && Fault(12) ? LoopbackImapMailbox.DropBeforeStoring : null;
+            server.OnAppend = (_, _) => {
+                AddOther();
+                return !Fault(3) ? null : random.Next(2) == 0 ? LoopbackImapMailbox.DropBeforeStoring : LoopbackImapMailbox.DropAfterStoring;
+            };
+            string journal = Path.Combine(folder, "journal");
+            MailboxUploadReport report;
+            int runs = 0;
+            do {
+                Assert.True(++runs < 50, $"Seed {seed} does not finish.");
+                var options = new MailboxUploadOptions { JournalPath = journal };
+                foreach (string file in files.Keys) options.SourcePaths.Add(file);
+                var target = new ImapMailboxUploadTarget(await server.ConnectAsync(), "joe", random.Next(2) == 0 ? _ => server.ConnectAsync() : null);
+                report = await new MailboxUploader(target, options) { RetryDelayMilliseconds = 0 }.UploadAsync();
+                AddOther();
+                // A crash can lose the end of the record that a message was uploaded, but not that its upload began.
+                string[] lines = File.ReadAllLines(journal);
+                if (lines.Last().Contains("\"uploaded\"") && Fault(2)) File.WriteAllText(journal, string.Join("\n", lines.Take(lines.Length - 1)) + "\n" + lines.Last().Substring(0, random.Next(lines.Last().Length)));
+                else if (report.StopReason == null) break;
+            } while (true);
+
+            Assert.Equal(files.Count, report.ItemsUploaded + report.ItemsSkipped + report.ItemsUncertain);
+            // Without other programs and with ids from the server, nothing is left to guess.
+            if (quiet && server.Capabilities == "UIDPLUS") Assert.Equal(0, report.ItemsUncertain);
+            foreach (var group in files.GroupBy(file => file.Value)) {
+                int uncertain = report.Issues.Count(issue => issue.Kind == MailboxUploadIssueKind.Uncertain && group.Any(file => file.Key == issue.SourcePath));
+                int stored = server["INBOX"].Messages.Count(message => Encoding.ASCII.GetString(message.Content) == (group.Key.EndsWith("\n") ? group.Key : group.Key + "\r\n"));
+                Assert.True(stored >= group.Count() - uncertain && stored <= group.Count(), $"Seed {seed}: {stored} copies of {group.Count()} with {uncertain} uncertain:\n{group.Key}\n{File.ReadAllText(journal)}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("INBOX/Sent", "INBOX/Sent")]
+    [InlineData("INBOX/Other", "Sent")]
+    public async Task StandardFolderBelowTheInboxIsUsed(string existing, string expected) {
+        string mbox = Write("Sent.mbox", "From a Thu Jan  2 08:00:00 2020\nSubject: 1\n\nx\n");
+        await using var server = new LoopbackImapMailbox(capabilities: "NAMESPACE UIDPLUS");
+        server.AddFolder(existing);
+
+        await UploadAsync(server, null, mbox);
+
+        Assert.Single(server[expected].Messages);
+    }
+
+    [Theory]
+    [InlineData("Work", null, "Work")]
+    [InlineData("Inbox", null, "Root")]
+    [InlineData(null, "*", "")]
+    [InlineData(null, "Work", "Root")]
+    public async Task FolderFiltersCoverMessagesAtTheTopOfAStore(string? include, string? exclude, string expected) {
+        string maildir = Directory.CreateDirectory(Path.Combine(_folder, "maildir")).FullName;
+        foreach (string name in new[] { "cur", "new", "tmp", ".Work/cur", ".Work/new" }) Directory.CreateDirectory(Path.Combine(maildir, name));
+        File.WriteAllText(Path.Combine(maildir, "new", "1.host"), "Subject: Root\n\nx\n");
+        File.WriteAllText(Path.Combine(maildir, ".Work", "cur", "2.host"), "Subject: Work\n\nx\n");
+        await using var server = new LoopbackImapMailbox();
+
+        await UploadAsync(server, options => {
+            if (include != null) options.IncludeFolders.Add(include);
+            if (exclude != null) options.ExcludeFolders.Add(exclude);
+        }, maildir);
+
+        Assert.Equal(expected, string.Join(",", server.Folders.SelectMany(folder => folder.Messages).Select(message => message.Subject)));
     }
 
     [Fact]
@@ -187,8 +318,10 @@ public sealed class MailboxUploadTests : IDisposable {
 
         Assert.Equal((1, 1, 0), (full.ItemsUploaded, full.ItemsFailed, full.ItemsUncertain));
         Assert.Contains("mailbox is full", full.StopReason);
+        // The server refused the message, so new mail that could be it doesn't matter.
+        server["INBOX"].Add(Encoding.ASCII.GetBytes("Subject: Other\r\n\r\n"));
         Assert.Equal(2, (await UploadAsync(server, null, files)).ItemsUploaded);
-        Assert.Equal(new[] { "1", "2", "3" }, server["INBOX"].Messages.Select(message => message.Subject));
+        Assert.Equal(new[] { "1", "Other", "2", "3" }, server["INBOX"].Messages.Select(message => message.Subject));
     }
 
     [Fact]
@@ -272,6 +405,18 @@ public sealed class MailboxUploadTests : IDisposable {
         Assert.Equal(1, (await UploadAsync(server, null, file)).SkippedByReason[MailboxUploadSkipReason.AlreadyUploaded]);
         Assert.Single(server["INBOX"].Messages);
 
+        // Only one upload at a time can use a journal.
+        string second = Write("2.eml", "Subject: 2\r\n\r\n");
+        Exception? refused = null;
+        server.OnAppend = (_, _) => {
+            server.OnAppend = null;
+            refused = Record.ExceptionAsync(() => UploadAsync(server, null, file, second)).GetAwaiter().GetResult();
+            return null;
+        };
+        Assert.Equal(1, (await UploadAsync(server, null, file, second)).ItemsUploaded);
+        Assert.Contains("Another upload", Assert.IsType<IOException>(refused).Message);
+        Assert.Equal(2, server["INBOX"].Messages.Count);
+
         File.WriteAllText(journal, "my notes\n");
         await Assert.ThrowsAsync<InvalidDataException>(() => UploadAsync(server, null, file));
         Assert.Equal("my notes\n", File.ReadAllText(journal));
@@ -307,6 +452,40 @@ public sealed class MailboxUploadTests : IDisposable {
 
         Assert.True(report.IsSuccessful, string.Join("\n", report.Issues));
         Assert.Equal(new[] { "1", "2", "3" }, gmail.Inserted.Select(message => Encoding.ASCII.GetString(message.Content).TrimEnd().Last().ToString()));
+    }
+
+    [Theory]
+    [InlineData("INBOX", 0, true)]
+    [InlineData("INBOX", 1, false)]
+    [InlineData("Label_9", 0, false)]
+    [InlineData("INBOX", 0, false, true)]
+    public async Task GmailOnlyConfirmsTheSameMessageInTheTargetLabel(string label, int cut, bool found, bool expired = false) {
+        string file = Write("1.eml", "Subject: 1\r\nMessage-ID: <1@example.test>\r\n\r\n12\r\n");
+        byte[] content = File.ReadAllBytes(file);
+        var gmail = new FakeGmail { HistoryExpired = expired };
+        gmail.OnInsert = _ => {
+            // Another program adds a message at the same moment.
+            gmail.Inserted.Add(("other", content.Take(content.Length - cut).ToArray(), new[] { label }));
+            return (HttpStatusCode.ServiceUnavailable, false, "");
+        };
+
+        var report = await gmail.UploadAsync(NewOptions(file));
+        Assert.Equal((found ? 1 : 0, found ? 0 : 1), (report.ItemsUploaded, report.ItemsUncertain));
+        var again = await gmail.UploadAsync(NewOptions(file));
+
+        Assert.Equal((found ? 1 : 0, found ? 0 : 1), (again.ItemsSkipped, again.ItemsUncertain));
+        Assert.Single(gmail.Requests, request => request.Contains("/upload/"));
+    }
+
+    [Fact]
+    public async Task GmailClientInDryRunModeOnlyPlans() {
+        string file = Write("1.eml", "Subject: 1\r\n\r\n");
+        var gmail = new FakeGmail();
+
+        var simulated = await gmail.UploadAsync(NewOptions(file), dryRun: true);
+
+        Assert.Equal((true, 1, 0), (simulated.IsPlan, simulated.ItemsPlanned, simulated.ItemsUploaded));
+        Assert.Equal(1, (await gmail.UploadAsync(NewOptions(file))).ItemsUploaded);
     }
 
     [Fact]
@@ -356,12 +535,13 @@ public sealed class MailboxUploadTests : IDisposable {
         internal List<(string Id, byte[] Content, string[] Labels)> Inserted { get; } = new();
         internal Func<int, (HttpStatusCode Status, bool Stored, string Content)?>? OnInsert { get; set; }
         internal string? RefusedLabel { get; set; }
+        internal bool HistoryExpired { get; set; }
 
         internal string GetLabels((string Id, byte[] Content, string[] Labels) message) =>
             string.Join(",", message.Labels.Select(id => _labels.Where(label => label.Id == id).Select(label => label.Name).FirstOrDefault() ?? id).OrderBy(name => name, StringComparer.Ordinal));
 
-        internal async Task<MailboxUploadReport> UploadAsync(MailboxUploadOptions options) {
-            using var client = new GmailApiClient(new HttpClient(this, disposeHandler: false), credential: new OAuthCredential { UserName = "joe", AccessToken = "test-only", ExpiresOn = DateTimeOffset.MaxValue });
+        internal async Task<MailboxUploadReport> UploadAsync(MailboxUploadOptions options, bool dryRun = false) {
+            using var client = new GmailApiClient(new HttpClient(this, disposeHandler: false), credential: new OAuthCredential { UserName = "joe", AccessToken = "test-only", ExpiresOn = DateTimeOffset.MaxValue }) { DryRun = dryRun };
             return await new MailboxUploader(new GmailMailboxUploadTarget(client), options) { RetryDelayMilliseconds = 0 }.UploadAsync();
         }
 
@@ -376,13 +556,16 @@ public sealed class MailboxUploadTests : IDisposable {
                 return Json(JsonSerializer.Serialize(new { id = _labels.Last().Id, name = _labels.Last().Name }));
             }
             if (path.EndsWith("/history")) {
-                int start = int.Parse(System.Text.RegularExpressions.Regex.Match(request.RequestUri.Query, "startHistoryId=(\\d+)").Groups[1].Value) - 100;
+                if (HistoryExpired) return Json("{}", HttpStatusCode.NotFound);
+                int start = int.Parse(Regex.Match(request.RequestUri.Query, "startHistoryId=(\\d+)").Groups[1].Value) - 100;
                 return Json(JsonSerializer.Serialize(new { history = Inserted.Skip(start).Select(message => new { messagesAdded = new[] { new { message = new { id = message.Id } } } }) }));
             }
             if (path.Contains("/messages/")) {
                 string id = path.Substring(path.LastIndexOf('/') + 1);
-                using var message = MimeKit.MimeMessage.Load(new MemoryStream(Inserted.Single(item => item.Id == id).Content));
-                return Json(JsonSerializer.Serialize(new { id, payload = new { headers = new[] { new { name = "Message-Id", value = message.Headers["Message-ID"] } } } }));
+                var stored = Inserted.Single(item => item.Id == id);
+                if (request.RequestUri.Query.Contains("format=raw")) return Json(JsonSerializer.Serialize(new { id, raw = Convert.ToBase64String(stored.Content).TrimEnd('=').Replace('+', '-').Replace('/', '_') }));
+                using var message = MimeKit.MimeMessage.Load(new MemoryStream(stored.Content));
+                return Json(JsonSerializer.Serialize(new { id, labelIds = stored.Labels, payload = new { headers = new[] { new { name = "Message-Id", value = message.Headers["Message-ID"] } } } }));
             }
             byte[] body = await request.Content!.ReadAsByteArrayAsync();
             string boundary = request.Content.Headers.ContentType!.Parameters.Single(parameter => parameter.Name == "boundary").Value!.Trim('"');

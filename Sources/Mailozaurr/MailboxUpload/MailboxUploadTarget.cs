@@ -4,6 +4,9 @@ namespace Mailozaurr.MailboxUpload;
 public abstract class MailboxUploadTarget {
     private protected MailboxUploadTarget() { }
 
+    /// <summary>Whether the target only simulates an upload.</summary>
+    internal virtual bool IsDryRun => false;
+
     /// <summary>Name of the mailbox recorded in the journal, so that a journal is never used for another mailbox.</summary>
     internal abstract Task<string> GetMailboxAsync(CancellationToken cancellationToken);
 
@@ -16,15 +19,26 @@ public abstract class MailboxUploadTarget {
     /// <summary>Position of the mailbox before an upload, for <see cref="FindAsync"/>.</summary>
     internal abstract Task<string?> GetPositionAsync(MailboxUploadTargetFolder folder, CancellationToken cancellationToken);
 
+    /// <summary>The bytes that <see cref="UploadAsync"/> sends for the content of a message.</summary>
+    internal virtual byte[] GetSentBytes(byte[] content) => content;
+
     /// <summary>Uploads one message.</summary>
     /// <returns>Id of the new message on the server, or null when the server doesn't tell.</returns>
     internal abstract Task<string?> UploadAsync(MailboxUploadTargetFolder folder, MailboxUploadMessage message, Action<string> note, CancellationToken cancellationToken);
 
     /// <summary>Looks for a message whose upload got no answer.</summary>
-    internal abstract Task<MailboxUploadSearch> FindAsync(MailboxUploadAttempt attempt, Func<string, bool> isKnown, CancellationToken cancellationToken);
+    /// <remarks>
+    /// Found needs a message with the same bytes, added to the target folder since the attempt and not in the journal.
+    /// Missing needs an account of every message added since the attempt. Everything else is unclear.
+    /// </remarks>
+    internal abstract Task<MailboxUploadSearchResult> FindAsync(MailboxUploadAttempt attempt, Func<string, bool> isKnown, CancellationToken cancellationToken);
 
     /// <summary>Makes the target usable again after the connection was lost.</summary>
     internal abstract Task ReconnectAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether both messages have a Message-ID and the ids differ. Servers can add a missing one.</summary>
+    private protected static bool HasOtherMessageId(MailboxUploadAttempt attempt, string? messageId) =>
+        ImapSentMessageOperations.NormalizeMessageIdToken(messageId) != null && ImapSentMessageOperations.NormalizeMessageIdToken(attempt.MessageId) != null && !IsSameMessageId(messageId, attempt.MessageId);
 
     /// <summary>Compares Message-IDs with or without angle brackets.</summary>
     private protected static bool IsSameMessageId(string? left, string? right) =>
@@ -85,6 +99,21 @@ internal sealed class MailboxUploadMessage {
 
 /// <summary>Result of looking for a message whose upload got no answer.</summary>
 internal enum MailboxUploadSearch { Missing, Found, Unclear }
+
+/// <summary>Result of the search, with the id of the message that was found.</summary>
+internal readonly struct MailboxUploadSearchResult {
+    private MailboxUploadSearchResult(MailboxUploadSearch search, string? serverId) {
+        Search = search;
+        ServerId = serverId;
+    }
+
+    internal static MailboxUploadSearchResult Missing => new(MailboxUploadSearch.Missing, null);
+    internal static MailboxUploadSearchResult Unclear => new(MailboxUploadSearch.Unclear, null);
+    internal static MailboxUploadSearchResult Found(string serverId) => new(MailboxUploadSearch.Found, serverId);
+
+    internal MailboxUploadSearch Search { get; }
+    internal string? ServerId { get; }
+}
 
 internal enum MailboxUploadFailure {
     /// <summary>The server refused this message or folder. Others can still work.</summary>

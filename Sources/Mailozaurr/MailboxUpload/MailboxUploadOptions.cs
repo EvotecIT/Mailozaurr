@@ -22,6 +22,7 @@ public sealed class MailboxUploadOptions {
     /// <summary>
     /// Store folder patterns to include, with <c>*</c> and <c>?</c> wildcards. A folder is selected when it or one of
     /// its parents matches. Paths use backslashes, for example <c>Inbox\Projects</c>. Empty selects every folder.
+    /// Messages outside any folder of a store, such as those at the top of a Maildir, count as <c>Inbox</c>.
     /// </summary>
     public IList<string> IncludeFolders { get; } = new List<string>();
 

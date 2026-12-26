@@ -58,14 +58,13 @@ internal sealed class MailboxUploadJournal : IDisposable {
             writer.WriteString("folder", attempt.Folder);
             writer.WriteString("messageId", attempt.MessageId);
             writer.WriteNumber("size", attempt.Size);
+            writer.WriteString("content", attempt.ContentHash);
             writer.WriteString("position", attempt.Position);
         });
     }
 
     internal void Complete(string key, string? serverId) {
-        _open.Remove(key);
-        _done.Add(key);
-        if (serverId != null) _serverIds.Add(serverId);
+        Finish(key, serverId);
         Append(writer => {
             writer.WriteString("key", key);
             writer.WriteString("state", "uploaded");
@@ -82,6 +81,20 @@ internal sealed class MailboxUploadJournal : IDisposable {
     }
 
     public void Dispose() => _stream?.Dispose();
+
+    private void Finish(string key, string? serverId) {
+        _open.TryGetValue(key, out MailboxUploadAttempt? finished);
+        _open.Remove(key);
+        _done.Add(key);
+        if (serverId != null) {
+            _serverIds.Add(serverId);
+            return;
+        }
+        // The server didn't say which copy this is, so an equal message that is still open could be mistaken for it.
+        foreach (MailboxUploadAttempt other in _open.Values) {
+            if (other.ContentHash == finished?.ContentHash) other.HasUnidentifiedCopy = true;
+        }
+    }
 
     private void Append(Action<Utf8JsonWriter> write) {
         using var buffer = new MemoryStream();
@@ -157,12 +170,10 @@ internal sealed class MailboxUploadJournal : IDisposable {
         switch (line.GetProperty("state").GetString()) {
             case "started":
                 _open[key] = new MailboxUploadAttempt(line.GetProperty("folder").GetString()!, line.GetProperty("messageId").GetString(),
-                    line.GetProperty("size").GetInt64(), line.GetProperty("position").GetString());
+                    line.GetProperty("size").GetInt64(), line.GetProperty("content").GetString()!, line.GetProperty("position").GetString());
                 break;
             case "uploaded":
-                _open.Remove(key);
-                _done.Add(key);
-                if (line.TryGetProperty("serverId", out JsonElement serverId)) _serverIds.Add(serverId.GetString()!);
+                Finish(key, line.TryGetProperty("serverId", out JsonElement serverId) ? serverId.GetString() : null);
                 break;
             case "refused":
                 _open.Remove(key);
@@ -175,16 +186,23 @@ internal sealed class MailboxUploadJournal : IDisposable {
 
 /// <summary>What is needed to find a message whose upload got no answer.</summary>
 internal sealed class MailboxUploadAttempt {
-    internal MailboxUploadAttempt(string folder, string? messageId, long size, string? position) {
+    internal MailboxUploadAttempt(string folder, string? messageId, long size, string contentHash, string? position) {
         Folder = folder;
         MessageId = messageId;
         Size = size;
+        ContentHash = contentHash;
         Position = position;
     }
 
     internal string Folder { get; }
     internal string? MessageId { get; }
     internal long Size { get; }
+
+    /// <summary>Hash of the uploaded bytes. Only a message with the same bytes is this one.</summary>
+    internal string ContentHash { get; }
+
+    /// <summary>Whether an equal message was uploaded after this one, without an id from the server.</summary>
+    internal bool HasUnidentifiedCopy { get; set; }
 
     /// <summary>State of the mailbox before the upload. Only messages added after it can be this one.</summary>
     internal string? Position { get; }

@@ -131,7 +131,8 @@ internal static class MailboxUploadSource {
             // Search folders list messages of other folders.
             if (info.IsSearchFolder || IsRoot(info) && info.ItemCount == 0) continue;
             MailboxUploadSourceFolder folder = CreateFolder(session, info, path);
-            if (folder.Path.Length > 0 && !isSelected(folder.Path)) continue;
+            // Messages at the top of a store, such as those of a Maildir, go to the Inbox.
+            if (!isSelected(folder.Path.Length > 0 ? folder.Path : "Inbox")) continue;
             foreach (EmailStoreItemReference reference in session.EnumerateItems(EmailStoreEnumerationOptions.ForFolder(info.Id), cancellationToken)) {
                 yield return ReadStoreItem(session, folder, reference, holdsMime, raw, cancellationToken);
             }
@@ -370,7 +371,12 @@ internal static class MailboxUploadSource {
 
     internal static string Hash(string text) => Hash(Encoding.UTF8.GetBytes(text));
 
-    private static string Hash(byte[] content) {
+    internal static string Hash(byte[] content) {
+        using var stream = new MemoryStream(content, writable: false);
+        return Hash(stream);
+    }
+
+    internal static string Hash(Stream content) {
         using SHA256 sha = SHA256.Create();
         return BitConverter.ToString(sha.ComputeHash(content), 0, 16).Replace("-", string.Empty);
     }

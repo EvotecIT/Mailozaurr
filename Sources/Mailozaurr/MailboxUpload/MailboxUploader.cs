@@ -8,7 +8,8 @@ namespace Mailozaurr.MailboxUpload;
 /// </summary>
 /// <remarks>
 /// Every upload is recorded in a journal, so an interrupted upload can be repeated. A message whose upload got no answer is looked up
-/// on the server before it is uploaded again. When that does not settle it, the message is reported as uncertain and left alone.
+/// on the server before it is uploaded again. It counts as uploaded only when a new message in the target folder has the same bytes.
+/// When it can't be told whether the message arrived, it is reported as uncertain, left alone and looked up again by the next run.
 /// </remarks>
 public sealed class MailboxUploader {
     private const int MaxAttempts = 6;
@@ -34,7 +35,7 @@ public sealed class MailboxUploader {
     /// <param name="cancellationToken">Token used to cancel the operation. The next run continues from the journal.</param>
     /// <exception cref="FileNotFoundException">A source path does not exist.</exception>
     /// <exception cref="InvalidDataException">The journal belongs to another mailbox or is damaged.</exception>
-    public Task<MailboxUploadReport> UploadAsync(CancellationToken cancellationToken = default) => RunAsync(plan: false, cancellationToken);
+    public Task<MailboxUploadReport> UploadAsync(CancellationToken cancellationToken = default) => RunAsync(plan: _target.IsDryRun, cancellationToken);
 
     private async Task<MailboxUploadReport> RunAsync(bool plan, CancellationToken cancellationToken) {
         if (_options.SourcePaths.Count == 0) throw new ArgumentException("At least one source path is required.");
@@ -183,7 +184,6 @@ public sealed class MailboxUploader {
                 }
                 await SendAsync(item, folder, key, target, message, cancellationToken).ConfigureAwait(false);
             } catch (MailboxUploadException exception) when (exception.Failure == MailboxUploadFailure.Refused) {
-                _journal.Abandon(key);
                 Fail(item, folder, exception.Message);
             }
         }
@@ -191,7 +191,8 @@ public sealed class MailboxUploader {
         private async Task SendAsync(MailboxUploadItem item, MailboxUploadFolder folder, string key, MailboxUploadTargetFolder target, MailboxUploadMessage message, CancellationToken cancellationToken) {
             for (int attempt = 0; ; attempt++) {
                 string? position = await _owner.CallAsync(() => _target.GetPositionAsync(target, cancellationToken), cancellationToken).ConfigureAwait(false);
-                var started = new MailboxUploadAttempt(target.Id, message.MessageId, message.Content.LongLength, position);
+                byte[] sent = _target.GetSentBytes(message.Content);
+                var started = new MailboxUploadAttempt(target.Id, message.MessageId, sent.LongLength, MailboxUploadSource.Hash(sent), position);
                 _journal.Start(key, started);
                 var notes = new HashSet<string>(StringComparer.Ordinal);
                 MailboxUploadException failure;
@@ -202,13 +203,15 @@ public sealed class MailboxUploader {
                     CountUploaded(item, folder, message);
                     return;
                 } catch (MailboxUploadFolderChangedException) {
+                    _journal.Abandon(key);
                     _targetFolders.Clear();
                     target = await GetTargetAsync(item.Folder, folder, cancellationToken).ConfigureAwait(false);
                     continue;
-                } catch (MailboxUploadException exception) when (exception.Failure == MailboxUploadFailure.Stop) {
+                } catch (MailboxUploadException exception) when (exception.Failure is MailboxUploadFailure.Stop or MailboxUploadFailure.Refused) {
+                    // The server answered that it did not take the message.
                     _journal.Abandon(key);
                     throw;
-                } catch (MailboxUploadException exception) when (exception.Failure != MailboxUploadFailure.Refused) {
+                } catch (MailboxUploadException exception) {
                     failure = exception;
                 }
                 bool last = attempt + 1 >= MaxAttempts;
@@ -227,10 +230,10 @@ public sealed class MailboxUploader {
         /// <summary>Finds out what happened to an upload without an answer.</summary>
         /// <returns>False when the message is not in the mailbox and can be uploaded again.</returns>
         private async Task<bool> SettleAsync(MailboxUploadItem item, MailboxUploadFolder folder, string key, MailboxUploadAttempt attempt, CancellationToken cancellationToken, MailboxUploadMessage? message = null) {
-            MailboxUploadSearch result;
+            MailboxUploadSearchResult result;
             try {
                 result = await FindAsync().ConfigureAwait(false);
-                if (result == MailboxUploadSearch.Missing) {
+                if (result.Search == MailboxUploadSearch.Missing) {
                     // The server can still be working on a message it received just before the connection ended.
                     await _owner.WaitAsync(1, null, cancellationToken).ConfigureAwait(false);
                     result = await FindAsync().ConfigureAwait(false);
@@ -241,10 +244,14 @@ public sealed class MailboxUploader {
                 Count(folder, counts => counts.Uncertain++);
                 _stopReason = exception.Message;
                 return true;
+            } catch (MailboxUploadException exception) when (exception.Failure == MailboxUploadFailure.Refused) {
+                Report(MailboxUploadIssueKind.Uncertain, item, $"The server did not answer the upload and refused to look for the message in '{attempt.Folder}'. The next run looks again. {exception.Message}");
+                Count(folder, counts => counts.Uncertain++);
+                return true;
             }
-            switch (result) {
-                case MailboxUploadSearch.Found:
-                    _journal.Complete(key, null);
+            switch (result.Search) {
+                case MailboxUploadSearch.Found when !attempt.HasUnidentifiedCopy:
+                    _journal.Complete(key, result.ServerId);
                     if (message != null) CountUploaded(item, folder, message);
                     else Skip(item, folder, MailboxUploadSkipReason.AlreadyUploaded, null);
                     return true;
@@ -252,12 +259,12 @@ public sealed class MailboxUploader {
                     _journal.Abandon(key);
                     return false;
                 default:
-                    Report(MailboxUploadIssueKind.Uncertain, item, $"The server did not answer the upload, and '{attempt.Folder}' has a message that could be this one. Check it before you upload the message again.");
+                    Report(MailboxUploadIssueKind.Uncertain, item, $"The server did not answer the upload, and it can't be told whether the message is in '{attempt.Folder}'. Check the folder before you upload the message again.");
                     Count(folder, counts => counts.Uncertain++);
                     return true;
             }
 
-            Task<MailboxUploadSearch> FindAsync() => _owner.CallAsync(() => _target.FindAsync(attempt, _journal.IsKnownServerId, cancellationToken), cancellationToken);
+            Task<MailboxUploadSearchResult> FindAsync() => _owner.CallAsync(() => _target.FindAsync(attempt, _journal.IsKnownServerId, cancellationToken), cancellationToken);
         }
 
         private async Task<MailboxUploadTargetFolder> GetTargetAsync(MailboxUploadSourceFolder source, MailboxUploadFolder folder, CancellationToken cancellationToken) {
