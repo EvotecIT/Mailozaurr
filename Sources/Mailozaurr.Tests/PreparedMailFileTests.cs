@@ -278,6 +278,36 @@ public sealed class PreparedMailFileTests : IDisposable {
     }
 
     [Fact]
+    public async Task AnInvalidRequestIsRefusedBeforeACustomHandlerSendsAndItsWarningsAreKept() {
+        string path = Write("signed.eml", "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=a; h=to; bh=AAAA; b=BBBB\r\n" +
+            "To: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n");
+        var handler = new WarningHandler();
+        var profiles = new InMemoryMailProfileStore();
+        await profiles.SaveAsync(new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp, DefaultSender = "default@example.test" });
+        var service = new RoutedMailSendService(profiles, new[] { handler });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.SendAsync(new SendMessageRequest {
+            ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(path), Message = new DraftMessage { TextBody = "Lost" }
+        }));
+        Assert.Equal(0, handler.Sent);
+
+        var result = await service.SendAsync(new SendMessageRequest { ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(path) });
+
+        Assert.Equal(1, handler.Sent);
+        Assert.Contains(result.Warnings, warning => warning.Contains("DKIM"));
+        Assert.Contains("From the handler", result.Warnings);
+    }
+
+    private sealed class WarningHandler : IMailSendHandler {
+        internal int Sent { get; private set; }
+        public MailProfileKind Kind => MailProfileKind.Smtp;
+        public Task<SendResult> SendAsync(MailProfile profile, SendMessageRequest request, CancellationToken cancellationToken = default) {
+            Sent++;
+            return Task.FromResult(new SendResult { Succeeded = true, Warnings = new[] { "From the handler" } });
+        }
+    }
+
+    [Fact]
     public async Task ProfileSendUsesTheFileAndAddsOnlyAMissingSender() {
         string path = Write("draft.eml", "To: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n");
         var profile = new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp, DefaultSender = "default@example.test" };
