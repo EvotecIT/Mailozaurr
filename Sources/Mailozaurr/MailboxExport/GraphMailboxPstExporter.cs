@@ -24,10 +24,12 @@ public sealed partial class GraphMailboxPstExporter {
     private const string ContactPrefix = "c:";
     private const string CalendarPrefix = "e:";
     private const string TaskPrefix = "t:";
+    // Room for the PST rows, nodes and indexes of one item. Saved checkpoints are bound to it.
+    internal const long ItemOverheadBytes = 16 * 1024;
 
     private readonly IGraphMailboxExportSource _source;
     private readonly GraphMailboxPstExportOptions _options;
-    private readonly List<EmailStoreDiagnostic> _diagnostics = new List<EmailStoreDiagnostic>();
+    private readonly List<EmailDiagnostic> _diagnostics = new List<EmailDiagnostic>();
     private readonly Dictionary<string, PlannedFolder> _folders = new Dictionary<string, PlannedFolder>(StringComparer.Ordinal);
     private readonly List<PlannedFolder> _folderOrder = new List<PlannedFolder>();
     private GraphMailboxPstExportState _state = new GraphMailboxPstExportState();
@@ -304,7 +306,7 @@ public sealed partial class GraphMailboxPstExporter {
 
     private bool WriteItem(PlannedFolder folder, EmailDocument document, long payloadBytes, string id, string? subject,
         CancellationToken cancellationToken) {
-        long estimate = payloadBytes + (_options.Split?.PerItemOverheadBytes ?? 0);
+        long estimate = payloadBytes + (_options.Split == null ? 0 : ItemOverheadBytes);
         EmailStorePstSplitOptions? split = _options.Split;
         if (split != null && _state.PartItems > 0 && _state.PartEstimatedBytes + estimate > split.MaxEstimatedBytesPerPart) {
             if (_state.PartNumber >= split.MaxParts) {
@@ -376,10 +378,8 @@ public sealed partial class GraphMailboxPstExporter {
     }
 
     private static int CountItems(string path, CancellationToken cancellationToken) {
-        using EmailStoreSession session = EmailStoreSession.Open(path, cancellationToken: cancellationToken);
-        int count = 0;
-        foreach (EmailStoreItemReference _ in session.EnumerateItems(cancellationToken: cancellationToken)) count++;
-        return count;
+        using EmailStore store = EmailStore.Open(path, cancellationToken: cancellationToken);
+        return store.EnumerateItems(cancellationToken: cancellationToken).Count();
     }
 
     private static string ComputeSha256(string path) {

@@ -8,7 +8,7 @@ schema: 2.0.0
 ## SYNOPSIS
 Opens an email-data artifact through its OfficeIMO.Email owner.
 
-Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address-book session, or streaming email content.
+Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address book, or streaming email content.
 
 ## SYNTAX
 ### __AllParameterSets
@@ -152,7 +152,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## OUTPUTS
 
-- `OfficeIMO.Email.Data.EmailDataOpenResult`
+- `OfficeIMO.Email.Data.EmailDataArtifact`
 
 ## RELATED LINKS
 

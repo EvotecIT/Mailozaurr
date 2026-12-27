@@ -77,9 +77,9 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $script:pstOne | Should -Exist
         $script:pstTwo | Should -Exist
         $script:conversionOne.SourceFormat.ToString() | Should -Be 'MailboxDirectory'
-        $script:conversionOne.ConvertedItems | Should -Be 2
+        $script:conversionOne.ItemsWritten | Should -Be 2
         $script:conversionOne.Verification | Should -BeNullOrEmpty
-        $script:conversionTwo.ConvertedItems | Should -Be 1
+        $script:conversionTwo.ItemsWritten | Should -Be 1
     }
 
     It 'keeps single-destination write commands off the pipeline' {
@@ -116,7 +116,7 @@ Describe 'OfficeIMO.Email mail-store workflows' {
 
         $report.GetType().FullName | Should -Be 'OfficeIMO.Email.Store.EmailStorePstSplitReport'
         $report.IsSuccessful | Should -BeTrue
-        $report.WrittenItems | Should -Be 3
+        $report.ItemsWritten | Should -Be 3
         @($report.Parts).Count | Should -Be 3
         $total = 0
         foreach ($number in 1..3) {
@@ -188,7 +188,7 @@ Describe 'OfficeIMO.Email mail-store workflows' {
 
         $report.IsValid | Should -BeTrue
         $report.IsComplete | Should -BeTrue
-        $report.ItemsExamined | Should -Be 2
+        $report.ItemsScanned | Should -Be 2
         $report.StructuralIntegritySupported | Should -BeTrue
     }
 
@@ -198,7 +198,15 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $maildirPath = Join-Path $TestDrive 'maildir-export'
         $emlxPath = Join-Path $TestDrive 'emlx-export'
 
-        { Export-MailStore -InputObject $script:data -OutputPath $mboxPath -Format Mbox -ErrorAction Stop } | Should -Throw '*EMAIL_STORE_MBOX_STRICT_REJECTED*'
+        # The attached message has a Bcc field. Leaving it out breaks the signature around it.
+        $signedPath = Join-Path $TestDrive 'signed.mbox'
+        [IO.File]::WriteAllText($signedPath, "From a@example.test Thu Jan  2 08:00:00 2020`nFrom: a@example.test`nSubject: Signed`nMIME-Version: 1.0`nContent-Type: multipart/signed; protocol=`"application/pkcs7-signature`"; micalg=sha-256; boundary=x`n`n--x`nContent-Type: message/rfc822`n`nFrom: b@example.test`nBcc: c@example.test`nSubject: Attached`n`nBody`n--x`nContent-Type: application/pkcs7-signature; name=smime.p7s`nContent-Transfer-Encoding: base64`n`nAAAA`n--x--`n`n")
+        $signed = Import-MailData $signedPath -ErrorAction Stop
+        try {
+            { Export-MailStore -InputObject $signed -OutputPath $mboxPath -Format Mbox -ErrorAction Stop } | Should -Throw '*EMAIL_STORE_MBOX_STRICT_REJECTED*'
+        } finally {
+            $signed | Close-MailData
+        }
         Test-Path -LiteralPath $mboxPath | Should -BeFalse
 
         $eml = Export-MailStore -InputObject $script:data -OutputPath $emlDirectory -Format Eml -Flatten -AllowLoss -ErrorAction Stop
@@ -206,10 +214,10 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $maildir = Export-MailStore -InputObject $script:data -OutputPath $maildirPath -Format Maildir -Flatten -AllowLoss -ErrorAction Stop
         $emlx = Export-MailStore -InputObject $script:data -OutputPath $emlxPath -Format Emlx -Flatten -AllowLoss -ErrorAction Stop
 
-        $eml.SucceededCount | Should -Be 2
-        $mbox.SucceededCount | Should -Be 2
-        $maildir.SucceededCount | Should -Be 2
-        $emlx.SucceededCount | Should -Be 2
+        $eml.ItemsWritten | Should -Be 2
+        $mbox.ItemsWritten | Should -Be 2
+        $maildir.ItemsWritten | Should -Be 2
+        $emlx.ItemsWritten | Should -Be 2
         $mboxPath | Should -Exist
 
         $mboxData = Import-MailData $mboxPath -ErrorAction Stop
@@ -221,13 +229,102 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         }
     }
 
+    It 'copies a DKIM-signed message as <Format>' -ForEach @{ Format = 'Eml' }, @{ Format = 'Mbox' }, @{ Format = 'Maildir' } {
+        $source = Join-Path $TestDrive "dkim-$Format.mbox"
+        [IO.File]::WriteAllText($source, "From a@example.test Thu Jan  2 08:00:00 2020`nDKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA`nFrom: a@example.test`nDate: Thu, 02 Jan 2020 08:00:00 +0000`nSubject: News`n`nBody`n`n")
+        $data = Import-MailData $source -ErrorAction Stop
+        try {
+            $report = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive "dkim-out-$Format") -Format $Format -WarningVariable warnings -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+
+        $report.ItemsWritten | Should -Be 1
+        $warnings | Should -BeNullOrEmpty
+        [IO.File]::ReadAllText(($report.Entries[0].DestinationPath)) | Should -Match 'DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA'
+    }
+
+    It 'copies a <Kind> message with an attached text to mbox without AllowLoss' -ForEach @(
+        @{ Kind = 'DKIM'; Signature = 'DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA' }
+        @{ Kind = 'S/MIME'; Signature = 'Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256; boundary=signed' }
+    ) {
+        $folder = Join-Path $TestDrive "text-$($Kind -replace '\W')"
+        $null = 'cur', 'new', 'tmp' | ForEach-Object { New-Item -ItemType Directory -Path (Join-Path $folder $_) -Force }
+        $content = "Content-Type: multipart/mixed; boundary=parts`n`n--parts`nContent-Type: text/plain`n`nBody`n--parts`nContent-Type: text/plain; name=a.txt`nContent-Disposition: attachment; filename=a.txt`n`none`ntwo`n--parts--`n"
+        if ($Kind -eq 'S/MIME') {
+            $content = "$Signature`n`n--signed`n$content`n--signed`nContent-Type: application/pkcs7-signature; name=smime.p7s`nContent-Transfer-Encoding: base64`n`nAAAA`n--signed--`n"
+        } else {
+            $content = "$Signature`n$content"
+        }
+        $message = "From: a@example.test`nTo: b@example.test`nDate: Thu, 02 Jan 2020 08:00:00 +0000`nSubject: News`nMIME-Version: 1.0`n$content"
+        [IO.File]::WriteAllText((Join-Path (Join-Path $folder 'cur') '1.host'), $message.Replace("`n", "`r`n"))
+        $mbox = "$folder.mbox"
+        $data = Import-MailData $folder -ErrorAction Stop
+        try {
+            $report = Export-MailStore -InputObject $data -OutputPath $mbox -Format Mbox -WarningVariable warnings -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+
+        $report.ItemsWritten | Should -Be 1
+        $warnings | Should -BeNullOrEmpty
+        # The export only adds the time the message was received to its header.
+        ([IO.File]::ReadAllText($mbox) -replace '(?m)^X-OfficeIMO-Received-Time: .*\n').Contains($message) | Should -BeTrue
+    }
+
+    It 'leaves out a DKIM signature with a warning when the message has to be written again' {
+        $folder = Join-Path $TestDrive 'dkim-source'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        $source = Join-Path $folder 'message.eml'
+        [IO.File]::WriteAllText($source, "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA`r`nFrom: a@example.test`r`nTo: b@example.test`r`nDate: Thu, 02 Jan 2020 08:00:00 +0000`r`nSubject: News`r`n`r`nBody`r`n")
+        $pst = Join-Path $TestDrive 'dkim.pst'
+        $msg = Join-Path $TestDrive 'dkim.msg'
+        $null = ConvertTo-MailPst $folder $pst -WarningAction SilentlyContinue -ErrorAction Stop
+        Import-MailFile $source | Export-MailFile -OutputPath $msg -ErrorAction Stop
+        $data = Import-MailData $pst -ErrorAction Stop
+        try {
+            $report = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive 'dkim-pst') -Format Eml -WarningVariable storeWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+        $converted = ConvertFrom-MsgToEml $msg (Join-Path $TestDrive 'dkim-msg') -WarningVariable convertWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+        $file = Join-Path $TestDrive 'dkim-file.eml'
+        Import-MailFile $msg | Export-MailFile -OutputPath $file -WarningVariable fileWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+
+        foreach ($warnings in $storeWarnings, $convertWarnings, $fileWarnings) {
+            $warnings -join "`n" | Should -Match 'EMAIL_TRANSPORT_SIGNATURE_INVALIDATED'
+        }
+        foreach ($path in $report.Entries[0].DestinationPath, $converted.EmlFile, $file) {
+            [IO.File]::ReadAllText($path) | Should -Not -Match 'DKIM-Signature'
+        }
+    }
+
+    It 'says which files of a directory were left out' {
+        $folder = Join-Path $TestDrive 'outlook-files'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        Import-MailFile (Join-Path $script:sourceOne 'invoice.eml') | Export-MailFile -OutputPath (Join-Path $folder 'invoice.msg') -AllowLoss -WarningAction SilentlyContinue
+        $data = Import-MailData $folder -ErrorAction Stop
+        try {
+            $null = ConvertTo-MailPst $folder (Join-Path $TestDrive 'left-out.pst') -SkipVerification -WarningVariable convertWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+            $null = Merge-MailStore $folder (Join-Path $TestDrive 'left-out-merged.pst') -WarningVariable mergeWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+            $null = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive 'left-out-export') -Format Eml -AllowLoss -WarningVariable exportWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+            $null = $data | Search-MailStore -WarningVariable searchWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+
+        foreach ($warnings in $convertWarnings, $mergeWarnings, $exportWarnings, $searchWarnings) {
+            $warnings -join "`n" | Should -Match 'EMAIL_STORE_DIRECTORY_MAIL_FILES_NOT_READ.*1 \.msg'
+        }
+    }
+
     It 'merges multiple read-only stores into one PST' {
         $mergedPath = Join-Path $TestDrive 'merged.pst'
         $report = Merge-MailStore $script:pstOne, $script:pstTwo $mergedPath -ErrorAction Stop
 
         $mergedPath | Should -Exist
-        $report.WrittenItems | Should -Be 3
-        $report.SkippedItems | Should -Be 0
+        $report.ItemsWritten | Should -Be 3
+        $report.ItemsSkipped | Should -Be 0
     }
 
     It 'does not create export, conversion, or merge output under WhatIf' {

@@ -56,8 +56,11 @@ public class EmailMessageConversionTests {
 
         var msgDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         Directory.CreateDirectory(msgDir);
-        EmailMessage.ConvertEmlToMsg(new[] { emlPath }, msgDir, true).ToList();
         var msgPath = Path.Combine(msgDir, "sample.msg");
+        using (var replied = EmailDocument.Load(emlPath)) {
+            replied.MessageMetadata.IconIndex = 0x105;
+            replied.Save(msgPath);
+        }
 
         var outputDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         var strict = EmailMessage.ConvertMsgToEml(new[] { msgPath }, outputDir, true).ToList();
@@ -71,6 +74,7 @@ public class EmailMessageConversionTests {
 
         Assert.Single(results);
         Assert.True(results[0].Status);
+        Assert.Contains(results[0].Warnings, warning => warning.StartsWith("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", StringComparison.Ordinal));
         Assert.True(Directory.Exists(outputDir));
         Assert.True(File.Exists(Path.Combine(outputDir, "sample.eml")));
 

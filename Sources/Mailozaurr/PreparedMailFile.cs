@@ -89,10 +89,10 @@ public static class PreparedMailFile {
             if (conversion.Message == null) {
                 // Every Outlook file has mailbox metadata, such as a conversation index, that no sent message carries.
                 string[] losses = Errors(conversion.Diagnostics).Select(item => item.Code)
-                    .Where(code => code != EmailArtifactDiagnosticCodes.SourceMetadataNotRepresentedInEml).Distinct().ToArray();
+                    .Where(code => code != EmailDiagnosticCodes.SourceMetadataNotRepresentedInEml).Distinct().ToArray();
                 if (losses.Length == 0) {
                     conversion = Convert(document, OfficeLossPolicy.Report);
-                } else if (losses.Length == 1 && losses[0] == EmailArtifactDiagnosticCodes.ProtectedContentRewrite &&
+                } else if (losses.Length == 1 && losses[0] == EmailDiagnosticCodes.ProtectedContentRewrite &&
                     MailFileMimeAdapter.TryGetProtectedMimeEntity(document, out MimeEntity? payload) && IsComplete(payload)) {
                     return FromProtectedPayload(document, payload!);
                 }
@@ -101,7 +101,7 @@ public static class PreparedMailFile {
             throw new MessageContentException($"{failure}: {exception.Message}", exception);
         }
         ThrowIfErrors(conversion.Diagnostics, failure);
-        return PreparedMessage.FromMimeMessage(conversion.Message ?? throw new MessageContentException(failure + "."));
+        return PreparedMessage.FromMimeMessage(conversion.Message ?? throw new MessageContentException(failure + "."), RemovesSignature(conversion));
     }
 
     /// <summary>Converts a document for storage in a mailbox. What can't be kept is listed, not refused.</summary>
@@ -112,11 +112,11 @@ public static class PreparedMailFile {
             throw new MessageContentException("The message can't be converted.");
         }
         IEnumerable<EmailDiagnostic> lost = conversion.Diagnostics.Where(item => item.Severity != OfficeDiagnosticSeverity.Information &&
-            item.Code != EmailArtifactDiagnosticCodes.SourceMetadataNotRepresentedInEml);
-        if (conversion.Diagnostics.Any(item => item.Code == EmailArtifactDiagnosticCodes.ProtectedContentRewrite) &&
+            item.Code != EmailDiagnosticCodes.SourceMetadataNotRepresentedInEml);
+        if (conversion.Diagnostics.Any(item => item.Code == EmailDiagnosticCodes.ProtectedContentRewrite) &&
             MailFileMimeAdapter.TryGetProtectedMimeEntity(document, out MimeEntity? payload) && IsComplete(payload)) {
             SetProtectedPayload(conversion.Message, payload!);
-            lost = lost.Where(item => item.Code != EmailArtifactDiagnosticCodes.ProtectedContentRewrite);
+            lost = lost.Where(item => item.Code != EmailDiagnosticCodes.ProtectedContentRewrite);
         }
         losses = lost.Select(item => item.Message).Distinct().ToArray();
         return conversion.Message;
@@ -130,8 +130,11 @@ public static class PreparedMailFile {
             throw new MessageContentException("The protected message can't be sent. Use its .eml file.");
         }
         SetProtectedPayload(conversion.Message, payload);
-        return PreparedMessage.FromMimeMessage(conversion.Message);
+        return PreparedMessage.FromMimeMessage(conversion.Message, RemovesSignature(conversion));
     }
+
+    private static bool RemovesSignature(MailFileMimeMessageConversionResult conversion) =>
+        conversion.Diagnostics.Any(item => item.Code == "EMAIL_TRANSPORT_SIGNATURE_INVALIDATED");
 
     private static void SetProtectedPayload(MimeMessage message, MimeEntity payload) {
         if (payload is MimePart part) {

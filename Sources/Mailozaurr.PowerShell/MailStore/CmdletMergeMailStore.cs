@@ -93,9 +93,8 @@ public sealed class CmdletMergeMailStore : MailStoreCmdletBase {
                 FolderMode = FolderMode,
                 Deduplicate = !DisableDeduplication.IsPresent,
                 ContinueOnSourceError = !StopOnSourceError.IsPresent,
-                ContinueOnItemError = !StopOnItemError.IsPresent,
-                IncludeAssociatedItems = !ExcludeAssociatedItems.IsPresent,
-                IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent,
+                ContinueOnError = !StopOnItemError.IsPresent,
+                Scope = { IncludeAssociatedItems = !ExcludeAssociatedItems.IsPresent, IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent },
                 IncludeSearchFolders = IncludeSearchFolders.IsPresent,
                 MaxItems = MaxItems
             };
@@ -105,13 +104,13 @@ public sealed class CmdletMergeMailStore : MailStoreCmdletBase {
                     path,
                     readerOptions: GetReaderOptions(index)))
                 .ToArray();
-            EmailStorePstMergeReport report = EmailStoreConverter.MergeToPst(
+            EmailStorePstMergeReport report = EmailStore.MergeToPst(
                 mergeSources,
                 destination,
                 options,
                 CancelToken);
             WriteObject(report);
-            WriteStoreDiagnostics(report.NativeDiagnostics, destination);
+            WriteEmailDiagnostics(report.NativeDiagnostics, destination);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {

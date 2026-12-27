@@ -41,6 +41,10 @@ public sealed class RoutedMailSendService : IMailSendService {
             throw new NotSupportedException($"Profile '{profile.Id}' does not support sending identities.");
         }
 
-        return await handler.SendAsync(profile, request, cancellationToken).ConfigureAwait(false);
+        // Before sending, so that a request that isn't valid can't hide the result of a message that was sent.
+        IReadOnlyList<string> warnings = request.PreparedMessage == null ? Array.Empty<string>() : ProviderMailSendHandlerSupport.ResolvePreparedMessage(profile, request).Warnings;
+        SendResult result = await handler.SendAsync(profile, request, cancellationToken).ConfigureAwait(false);
+        if (warnings.Count > 0) result.Warnings = warnings.Union(result.Warnings).ToArray();
+        return result;
     }
 }

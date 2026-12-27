@@ -8,7 +8,7 @@ namespace Mailozaurr.PowerShell;
 
 /// <summary>
 /// <para type="synopsis">Opens an email-data artifact through its OfficeIMO.Email owner.</para>
-/// <para type="description">Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address-book session, or streaming email content.</para>
+/// <para type="description">Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address book, or streaming email content.</para>
 /// <example>
 ///   <summary>Open a PST and browse its folders</summary>
 ///   <code>$data = Import-MailData './archive.pst'
@@ -21,7 +21,7 @@ namespace Mailozaurr.PowerShell;
 /// </example>
 /// </summary>
 [Cmdlet(VerbsData.Import, "MailData")]
-[OutputType(typeof(EmailDataOpenResult))]
+[OutputType(typeof(EmailDataArtifact))]
 public sealed class CmdletImportMailData : MailStoreCmdletBase {
     /// <summary>Path to one supported email-data file or mailbox directory.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
@@ -58,14 +58,14 @@ public sealed class CmdletImportMailData : MailStoreCmdletBase {
         string? inputPath = InputPath;
         if (string.IsNullOrWhiteSpace(inputPath)) return Task.CompletedTask;
 
-        EmailDataOpenResult? result = null;
+        EmailDataArtifact? result = null;
         try {
             string path = GetUnresolvedProviderPathFromPSPath(inputPath);
             var options = new EmailDataOpenOptions {
-                ExpectedKind = ExpectedKind,
-                UseStreamingEmailReader = UseStreamingEmailReader.IsPresent
+                ExpectedKind = ExpectedKind
             };
-            if (EmailReaderOptions != null) options.Email = EmailReaderOptions;
+            if (EmailReaderOptions != null) options.Email = EmailReaderOptions.Clone();
+            if (UseStreamingEmailReader.IsPresent) options.Email.ContentStorage = EmailReadContentStorage.TemporaryFiles;
             if (ContentLineReaderOptions != null) options.ContentLines = ContentLineReaderOptions;
             if (StoreReaderOptions != null) options.Store = StoreReaderOptions;
             if (AddressBookReaderOptions != null) options.AddressBook = AddressBookReaderOptions;

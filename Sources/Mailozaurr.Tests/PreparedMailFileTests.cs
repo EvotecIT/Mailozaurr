@@ -21,7 +21,7 @@ public sealed class PreparedMailFileTests : IDisposable {
     public void ComposedReplyKeepsBodyThreadAndRecipients() {
         using var original = MailFileReader.Read(Write("in.eml", "From: Author <author@example.test>\r\nTo: me@example.test\r\nSubject: Report\r\n" +
             "Message-ID: <original@example.test>\r\nDate: Thu, 1 Jan 2026 10:00:00 +0000\r\n\r\nORIGINAL-TEXT\r\n"));
-        var reply = EmailComposer.Reply(original.OfficeDocument, new EmailAddress("me@example.test"), "REPLY-TEXT");
+        var reply = original.OfficeDocument.Reply(new EmailAddress("me@example.test"), "REPLY-TEXT");
 
         var message = PreparedMailFile.FromEmailDocument(reply.Document).CreateMessage();
 
@@ -243,6 +243,68 @@ public sealed class PreparedMailFileTests : IDisposable {
         string path = Write(name, content);
 
         Assert.Contains(name, Assert.Throws<MessageContentException>(() => PreparedMailFile.Load(path)).Message);
+    }
+
+    [Fact]
+    public async Task SendingAnOutlookFileOfASignedMessageReportsTheRemovedSignature() {
+        using var source = MailFileReader.Read(Write("in.eml", "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=a; h=from; bh=AAAA; b=BBBB\r\n" +
+            "From: author@example.test\r\nTo: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n"));
+        string msg = Path.Combine(_folder, "out.msg");
+        source.OfficeDocument.Save(msg, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
+        var inbox = new InMemoryMailInbox();
+        var profiles = new InMemoryMailProfileStore();
+        await profiles.SaveAsync(new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp });
+        var service = new RoutedMailSendService(profiles, new[] { inbox.CreateSendHandler(MailProfileKind.Smtp) });
+
+        var result = await service.SendAsync(new SendMessageRequest { ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(msg) });
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Contains("DKIM", Assert.Single(result.Warnings));
+    }
+
+    [Fact]
+    public async Task SendingASignedMessageWithTheSenderOfTheProfileReportsTheRemovedSignature() {
+        string path = Write("signed.eml", "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=a; h=to; bh=AAAA; b=BBBB\r\n" +
+            "To: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n");
+        var inbox = new InMemoryMailInbox();
+        var profiles = new InMemoryMailProfileStore();
+        await profiles.SaveAsync(new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp, DefaultSender = "default@example.test" });
+        var service = new RoutedMailSendService(profiles, new[] { inbox.CreateSendHandler(MailProfileKind.Smtp) });
+
+        var result = await service.SendAsync(new SendMessageRequest { ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(path) });
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Contains("DKIM", Assert.Single(result.Warnings));
+    }
+
+    [Fact]
+    public async Task AnInvalidRequestIsRefusedBeforeACustomHandlerSendsAndItsWarningsAreKept() {
+        string path = Write("signed.eml", "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=a; h=to; bh=AAAA; b=BBBB\r\n" +
+            "To: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n");
+        var handler = new WarningHandler();
+        var profiles = new InMemoryMailProfileStore();
+        await profiles.SaveAsync(new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp, DefaultSender = "default@example.test" });
+        var service = new RoutedMailSendService(profiles, new[] { handler });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.SendAsync(new SendMessageRequest {
+            ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(path), Message = new DraftMessage { TextBody = "Lost" }
+        }));
+        Assert.Equal(0, handler.Sent);
+
+        var result = await service.SendAsync(new SendMessageRequest { ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(path) });
+
+        Assert.Equal(1, handler.Sent);
+        Assert.Contains(result.Warnings, warning => warning.Contains("DKIM"));
+        Assert.Contains("From the handler", result.Warnings);
+    }
+
+    private sealed class WarningHandler : IMailSendHandler {
+        internal int Sent { get; private set; }
+        public MailProfileKind Kind => MailProfileKind.Smtp;
+        public Task<SendResult> SendAsync(MailProfile profile, SendMessageRequest request, CancellationToken cancellationToken = default) {
+            Sent++;
+            return Task.FromResult(new SendResult { Succeeded = true, Warnings = new[] { "From the handler" } });
+        }
     }
 
     [Fact]

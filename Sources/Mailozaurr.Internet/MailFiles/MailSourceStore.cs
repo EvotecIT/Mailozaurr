@@ -8,10 +8,10 @@ namespace Mailozaurr;
 /// <summary>An open mail archive that several message reads can share.</summary>
 public sealed class MailSourceStore : IDisposable {
     private readonly MailSourceFile _source;
-    private readonly EmailDataOpenResult _data;
+    private readonly EmailDataArtifact _data;
     private bool _disposed;
 
-    private MailSourceStore(MailSourceFile source, EmailDataOpenResult data) {
+    private MailSourceStore(MailSourceFile source, EmailDataArtifact data) {
         _source = source;
         _data = data;
     }
@@ -21,7 +21,7 @@ public sealed class MailSourceStore : IDisposable {
 
     internal static MailSourceStore Open(string path, CancellationToken cancellationToken = default) {
         var source = new MailSourceFile(path);
-        EmailDataOpenResult data = source.Open(content: false, cancellationToken);
+        EmailDataArtifact data = source.Open(content: false, cancellationToken);
         if (data.Store == null) {
             data.Dispose();
             throw new ArgumentException("A mailbox store file is required.", nameof(path));
@@ -52,10 +52,17 @@ internal sealed class MailSourceQuery {
     internal int First { get; set; } = 1000;
     internal int MaxItemsScanned { get; set; } = 1_000_000;
 
-    internal EmailStoreQuery ToStoreQuery(EmailStoreFolderId? folderId = null) => new(folderId,
-        includeDescendants: Recurse, itemKind: OutlookItemKind.Message, subjectContains: SubjectContains,
-        senderContains: SenderContains, since: Since, before: Before,
-        maxItemsScanned: MaxItemsScanned, maxResults: First);
+    internal EmailStoreQuery ToStoreQuery(EmailStoreFolderId? folderId) => new() {
+        Scope = { FolderId = folderId, IncludeDescendants = Recurse },
+        ItemKind = OutlookItemKind.Message,
+        SubjectContains = SubjectContains,
+        SenderContains = SenderContains,
+        Since = Since,
+        Before = Before,
+        MaxItemsScanned = MaxItemsScanned,
+        MaxResults = First,
+        ContinueOnError = false // the result has no place for skipped items
+    };
 }
 
 internal sealed class MailSourceReadResult {
@@ -72,19 +79,19 @@ internal static class MailSourceReader {
     internal static MailSourceReadResult Read(string path, MailSourceQuery query,
         CancellationToken cancellationToken = default) {
         var source = new MailSourceFile(path);
-        using EmailDataOpenResult data = source.Open(content: false, cancellationToken);
+        using EmailDataArtifact data = source.Open(content: false, cancellationToken);
         return Read(source, data, query, cancellationToken);
     }
 
-    internal static MailSourceReadResult Read(MailSourceFile source, EmailDataOpenResult data,
+    internal static MailSourceReadResult Read(MailSourceFile source, EmailDataArtifact data,
         MailSourceQuery query, CancellationToken cancellationToken) {
         source.Validate();
-        EmailStoreQuery filter = query.ToStoreQuery(); // also validates dates and limits for individual files
+        query.ToStoreQuery(folderId: null).Validate();
         var messages = new List<MailSourceMessage>();
         if (data.Store != null) {
-            EmailStoreSession store = data.Store;
+            EmailStore store = data.Store;
             EmailStoreSearchReport report = store.Search(
-                query.ToStoreQuery(ResolveFolder(store, query.Folder)), cancellationToken);
+                query.ToStoreQuery(ResolveFolder(store, query.Folder)), cancellationToken: cancellationToken);
             foreach (EmailStoreSearchResult match in report.Results) {
                 cancellationToken.ThrowIfCancellationRequested();
                 EmailStoreItem item = store.ReadItem(match.Reference, new EmailStoreItemReadOptions {
@@ -98,13 +105,13 @@ internal static class MailSourceReader {
             return new MailSourceReadResult(messages.AsReadOnly(), report.StoppedAtItemLimit);
         }
 
-        EmailDocument document = data.EmailDocument ??
+        EmailDocument document = data.Email ??
             throw new InvalidDataException("The source is not an email or mail store.");
         if (!string.IsNullOrWhiteSpace(query.Folder))
             throw new ArgumentException("Folder filtering requires a mail store.", nameof(query));
         DateTimeOffset? date = document.ReceivedDate ?? document.Date;
-        if (Contains(document.Subject, filter.SubjectContains) &&
-            Contains(document.From?.ToString(), filter.SenderContains) &&
+        if (Contains(document.Subject, query.SubjectContains) &&
+            Contains(document.From?.ToString(), query.SenderContains) &&
             (!query.Since.HasValue || date >= query.Since) && (!query.Before.HasValue || date < query.Before))
             messages.Add(new MailSourceMessage(source, document));
         source.Validate();
@@ -114,10 +121,10 @@ internal static class MailSourceReader {
     private static bool Contains(string? value, string? fragment) => string.IsNullOrWhiteSpace(fragment) ||
         (value ?? string.Empty).IndexOf(fragment!, StringComparison.OrdinalIgnoreCase) >= 0;
 
-    private static string FolderPath(EmailStoreSession store, EmailStoreFolderId id) =>
+    private static string FolderPath(EmailStore store, EmailStoreFolderId id) =>
         string.Join("/", store.FolderCatalog.GetPath(id).Select(folder => folder.Name));
 
-    private static EmailStoreFolderId? ResolveFolder(EmailStoreSession store, string? path) {
+    private static EmailStoreFolderId? ResolveFolder(EmailStore store, string? path) {
         if (string.IsNullOrWhiteSpace(path)) return null;
         string normalized = path!.Replace('\\', '/').Trim('/');
         var folders = store.Folders.Select(folder => (folder.Id, folder.Name, Path: FolderPath(store, folder.Id))).ToArray();
@@ -156,15 +163,15 @@ internal sealed class MailSourceFile {
             throw new IOException("The email source changed or was removed. Read it again before saving attachments or exporting.");
     }
 
-    internal EmailDataOpenResult Open(bool content, CancellationToken cancellationToken) {
-        EmailDataOpenResult data = EmailDataArtifact.Open(Path, new EmailDataOpenOptions {
+    internal EmailDataArtifact Open(bool content, CancellationToken cancellationToken) {
+        EmailDataArtifact data = EmailDataArtifact.Open(Path, new EmailDataOpenOptions {
             Email = new EmailLoadOptions {
-                IncludeAttachmentContent = content, IncludeEmbeddedMessages = content
-            },
-            UseStreamingEmailReader = content
+                IncludeAttachmentContent = content, IncludeEmbeddedMessages = content,
+                ContentStorage = content ? EmailReadContentStorage.TemporaryFiles : EmailReadContentStorage.Memory
+            }
         }, cancellationToken);
-        if (data.Email?.HasErrors != true) return data;
-        string errors = string.Join("; ", data.Email.Diagnostics
+        if (data.EmailReport?.HasErrors != true) return data;
+        string errors = string.Join("; ", data.EmailReport.NativeDiagnostics
             .Where(diagnostic => diagnostic.Severity == OfficeDiagnosticSeverity.Error)
             .Select(diagnostic => diagnostic.Code + ": " + diagnostic.Message));
         data.Dispose();

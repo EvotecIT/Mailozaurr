@@ -83,10 +83,9 @@ public sealed class CmdletExportMailFile : AsyncPSCmdlet {
                     : (input is MailFileMessage legacy ? legacy.OfficeDocument : (EmailDocument)input).SaveAsHtml(output, options, CancelToken);
                 diagnostics = report.Diagnostics;
             } else {
-                var options = new EmailSaveOptions {
-                    LossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail,
-                    FileConflict = fileConflict
-                };
+                var options = new EmailSaveOptions { FileConflict = fileConflict };
+                // The default refuses lost content, but not a DKIM signature that no longer matches. A chosen Fail refuses both.
+                if (AllowLoss.IsPresent) options.LossPolicy = OfficeLossPolicy.Report;
                 EmailSaveReport report = input is MailSourceMessage view
                     ? view.UseDocument(document => document.Save(output, options, CancelToken), CancelToken)
                     : await (input is MailFileMessage legacy ? legacy.OfficeDocument : (EmailDocument)input)

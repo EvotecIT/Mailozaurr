@@ -41,7 +41,7 @@ The ImapConnectionInfo object representing the active IMAP connection. This is t
 
 ```yaml
 Type: ImapConnectionInfo
-Parameter Sets: Root, Open
+Parameter Sets: Open, Root
 Aliases: None
 Possible values:
 

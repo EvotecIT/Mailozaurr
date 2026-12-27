@@ -28,8 +28,31 @@
 - `Get-EmailGraphMessage -MgGraphRequest -Delete` deletes the messages it finds, on every page or up to `-Limit`, and returns them like the command does with a connection. It ignored `-Delete` before.
 - `Clear-GraphJunk -MgGraphRequest` reads every page and applies its skip parameters. It could not delete anything before.
 - `Get-EmailGraphMessage` applies `-Priority`, which it ignored before. An `or` in `-Filter` no longer goes around the other conditions.
+- Sending an existing message warns when the DKIM, DomainKeys or ARC signatures of its original delivery are removed. That happens with an Outlook file, with changed headers, and with every ARC signature. The warning is also in `PreparedMessage.Warnings`, in `SendResult.Warnings`, and in the output of `mailozaurr send` and the MCP tools.
 - A signed Outlook message (`.msg`) with an added or removed attachment or a changed RTF body is refused instead of being sent without the change.
 - An IMAP folder given as `Parent/Sent.Items` without a separate name is recognized as the Sent folder.
+
+**Mail files and archives use OfficeIMO 4.1.** Cmdlet names and parameters stay the same. Check scripts that use the returned objects or OfficeIMO types directly:
+
+- `Import-MailData` returns an `EmailDataArtifact`. The message of an email file is in `Email` instead of `EmailDocument`, and its load report in `EmailReport` instead of `Email`. A script that still reads `$data.EmailDocument` gets nothing, without an error.
+- `ConvertFrom-MsgToEml`, `Export-MailFile` and `Export-MailStore` convert ordinary Outlook messages without `-AllowLoss`. A message with something EML has no place for, such as a follow-up flag, a vote or the mark that you replied, is still refused without it.
+- `Search-MailStore` skips a message it can't read, writes an error for it and returns the rest. A search without `-Term` stopped there before.
+- Search checkpoints saved with an earlier version of `Search-MailStore -Term` or `Search-MailAddressBook` can't be continued. Start those searches again. Checkpoints of a mailbox export to PST still work.
+- `Import-MailData`, `Search-MailStore`, `Export-MailStore`, `ConvertTo-MailPst` and `Copy-MailToMailbox` also read Zimbra TGZ exports and Notes NSF databases.
+- `Copy-MailToMailbox` uploads the original bytes of messages from Outlook Express DBX files and Zimbra exports.
+- Renamed types: `EmailStoreSession` is `EmailStore`, `EmailDataOpenResult` is `EmailDataArtifact`, `EmailStoreContentSearchFields` is `EmailStoreTextFields`, `EmailStoreContentSearchCheckpoint` is `EmailStoreSearchCheckpoint`, and `EmailStoreContentMatchMode` and `OfflineAddressBookSearchMatchMode` are both `OfficeIMO.Email.EmailSearchMatchMode`.
+- Use `$mail.OfficeDocument.Reply($from, $text)`, `ReplyAll` or `Forward` instead of `[OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $from, $text)`.
+- `Export-MailStore` returns the same report for every format, with the target in `DestinationPath`. It was `DestinationDirectory`, and Mbox had a report of its own. The report of `ConvertTo-MailPst` has `HasLoss` instead of `Disposition`, and diagnostics have `LossKind` instead of `DataLossRisk`.
+- The reports of `ConvertTo-MailPst`, `Merge-MailStore`, `Export-MailStore` and `Test-MailStore` count with the same names. A script that still reads an old name gets nothing, without an error:
+  - `ItemsWritten` was `ConvertedItems`, `WrittenItems` or `SucceededCount`, and `ItemCount` in `WriteReport`.
+  - `ItemsScanned` was `InspectedItems` or `ItemsExamined`.
+  - `ItemsSkipped` was `SkippedItems`, and `ItemsFailed` of an export was `FailedCount`.
+- `Export-MailStore`, `Export-MailFile` and `ConvertFrom-MsgToEml` write received messages with a DKIM or ARC signature without `-AllowLoss`. They refused them before, because a message that is written again no longer matches its signature. That signature is left out, with a warning. `EmailMessage.ConvertMsgToEml` lists it in the new `Warnings` of its result.
+- Reader options have shorter names, such as `MaxItems`, `MaxFolders` and `MaxAttachments`. The [OfficeIMO upgrade guide](https://github.com/EvotecIT/OfficeIMO/blob/master/MIGRATION.md) lists all of them.
+- `Export-MailStore` copies the original messages, with their signatures, from mbox, Maildir, EMLX, DBX and Zimbra sources, for every format except MSG, OFT and TNEF. It broke the signature before, or refused the message.
+- **Data loss in earlier versions:** a folder with Outlook files (`.msg`, `.oft`) gave an empty PST, export or search result without a warning. The folder reader only reads EML, MIME, EMLX and Maildir messages. `ConvertTo-MailPst`, `Export-MailStore`, `Merge-MailStore` and `Search-MailStore` now warn with the number of files they left out, also when other files in the folder were read, and when a folder has files but no messages. `Copy-MailToMailbox` counts it as failed. Check PST files that you made from such folders before you delete the originals.
+- `Copy-MailToMailbox` also reports a failure when a damaged store can't list all of its messages, and `Search-MailStore` writes a warning. Both only used the messages they found before, without a word about the rest.
+- In .NET, the split settings of a mailbox export to PST no longer have `PerItemOverheadBytes`.
 
 #### 3.1.0 - 2026.11.15
 

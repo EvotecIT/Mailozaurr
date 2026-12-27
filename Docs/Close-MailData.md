@@ -8,12 +8,12 @@ schema: 2.0.0
 ## SYNOPSIS
 Closes an imported email-data artifact and its owned resources.
 
-Disposes the result returned by Import-MailData, closing PST/OST/OLM/Mbox/mailbox-directory or OAB sessions and releasing file-backed email attachment content.
+Disposes the result returned by Import-MailData, closing PST/OST/OLM/Mbox/mailbox-directory or OAB data and releasing file-backed email attachment content.
 
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Close-MailData [-InputObject] <EmailDataOpenResult> [<CommonParameters>]
+Close-MailData [-InputObject] <EmailDataArtifact> [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -35,7 +35,7 @@ Close-MailData -InputObject 'Value'
 The owner result returned by Import-MailData.
 
 ```yaml
-Type: EmailDataOpenResult
+Type: EmailDataArtifact
 Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:
@@ -52,7 +52,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## INPUTS
 
-- `OfficeIMO.Email.Data.EmailDataOpenResult`
+- `OfficeIMO.Email.Data.EmailDataArtifact`
 
 ## OUTPUTS
 

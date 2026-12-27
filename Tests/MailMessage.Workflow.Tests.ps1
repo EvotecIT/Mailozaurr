@@ -132,7 +132,11 @@ Describe 'Message-centric local email workflows' {
     It 'requires explicit metadata-loss acknowledgment for MSG conversion' {
         $mail = Get-MailMessage $script:eml -ErrorAction Stop
         $msg = Join-Path $TestDrive 'portable.msg'
-        $mail | Export-MailFile $msg -ErrorAction Stop
+        # Outlook shows a replied-to message with its own icon, which EML has no place for.
+        $replied = [OfficeIMO.Email.EmailDocument]::Load($script:eml)
+        $replied.MessageMetadata.IconIndex = 261
+        $null = $replied.Save($msg)
+        $replied.Dispose()
         $destination = Join-Path $TestDrive 'converted-msg'
 
         $strict = ConvertFrom-MsgToEml -InputPath $msg -OutputFolder $destination -ErrorAction SilentlyContinue -ErrorVariable failure

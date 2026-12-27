@@ -22,4 +22,6 @@ public class MsgConversionResult {
     public bool Status { get; set; }
     /// <summary>Error message when conversion failed.</summary>
     public string? Error { get; set; }
+    /// <summary>What the EML file does not keep, such as a DKIM signature that no longer matches the message.</summary>
+    public IReadOnlyList<string> Warnings { get; set; } = Array.Empty<string>();
 }

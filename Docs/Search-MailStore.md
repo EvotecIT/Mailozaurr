@@ -18,7 +18,7 @@ Search-MailStore [-InputObject] <Object> [-FolderId <string>] [-IncludeDescendan
 
 ### Content
 ```powershell
-Search-MailStore [-InputObject] <Object> -Term <string[]> [-FolderId <string>] [-IncludeDescendants] [-IncludeAssociatedItems] [-IncludeOrphanedItems] [-ItemKind <OutlookItemKind>] [-SubjectContains <string>] [-SenderContains <string>] [-Since <DateTimeOffset>] [-Before <DateTimeOffset>] [-HasAttachments <Boolean>] [-IsRead <Boolean>] [-MaxItemsScanned <int>] [-MaxResults <int>] [-Fields <EmailStoreContentSearchFields>] [-MatchMode <EmailStoreContentMatchMode>] [-SnippetCharacters <int>] [-ResumeFrom <EmailStoreContentSearchCheckpoint>] [-ResultsOnly] [<CommonParameters>]
+Search-MailStore [-InputObject] <Object> -Term <string[]> [-FolderId <string>] [-IncludeDescendants] [-IncludeAssociatedItems] [-IncludeOrphanedItems] [-ItemKind <OutlookItemKind>] [-SubjectContains <string>] [-SenderContains <string>] [-Since <DateTimeOffset>] [-Before <DateTimeOffset>] [-HasAttachments <Boolean>] [-IsRead <Boolean>] [-MaxItemsScanned <int>] [-MaxResults <int>] [-Fields <EmailStoreTextFields>] [-MatchMode <EmailSearchMatchMode>] [-SnippetCharacters <int>] [-ResumeFrom <EmailStoreSearchCheckpoint>] [-ResultsOnly] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -62,7 +62,7 @@ Accept wildcard characters: False
 Semantic fields searched when Term is supplied.
 
 ```yaml
-Type: EmailStoreContentSearchFields
+Type: EmailStoreTextFields
 Parameter Sets: Content
 Aliases: None
 Possible values: None, Subject, Sender, Recipients, TextBody, HtmlBody, RtfBody, Bodies, AttachmentNames, All
@@ -155,7 +155,7 @@ Accept wildcard characters: False
 ```
 
 ### -InputObject
-An Import-MailData result containing a store, or a native EmailStoreSession.
+An Import-MailData result containing a store, or a native EmailStore.
 
 ```yaml
 Type: Object
@@ -206,7 +206,7 @@ Accept wildcard characters: False
 Whether every term or any term must match.
 
 ```yaml
-Type: EmailStoreContentMatchMode
+Type: EmailSearchMatchMode
 Parameter Sets: Content
 Aliases: None
 Possible values: AnyTerm, AllTerms
@@ -270,7 +270,7 @@ Accept wildcard characters: False
 Checkpoint returned by a previous bounded content-search batch.
 
 ```yaml
-Type: EmailStoreContentSearchCheckpoint
+Type: EmailStoreSearchCheckpoint
 Parameter Sets: Content
 Aliases: None
 Possible values:
@@ -372,8 +372,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## OUTPUTS
 
 - `OfficeIMO.Email.Store.EmailStoreSearchResult`
-- `OfficeIMO.Email.Store.EmailStoreContentSearchReport`
-- `OfficeIMO.Email.Store.EmailStoreContentSearchResult`
+- `OfficeIMO.Email.Store.EmailStoreSearchReport`
 
 ## RELATED LINKS
 

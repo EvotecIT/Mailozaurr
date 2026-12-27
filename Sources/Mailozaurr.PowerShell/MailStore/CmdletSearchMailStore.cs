@@ -1,3 +1,4 @@
+using OfficeIMO;
 using OfficeIMO.Email;
 using OfficeIMO.Email.Store;
 
@@ -16,12 +17,12 @@ namespace Mailozaurr.PowerShell;
 /// </example>
 /// </summary>
 [Cmdlet(VerbsCommon.Search, "MailStore", DefaultParameterSetName = MetadataParameterSet)]
-[OutputType(typeof(EmailStoreSearchResult), typeof(EmailStoreContentSearchReport), typeof(EmailStoreContentSearchResult))]
+[OutputType(typeof(EmailStoreSearchResult), typeof(EmailStoreSearchReport))]
 public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
     private const string MetadataParameterSet = "Metadata";
     private const string ContentParameterSet = "Content";
 
-    /// <summary>An Import-MailData result containing a store, or a native EmailStoreSession.</summary>
+    /// <summary>An Import-MailData result containing a store, or a native EmailStore.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]
     [Alias("Store")]
     [ValidateNotNull]
@@ -88,11 +89,11 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
 
     /// <summary>Semantic fields searched when Term is supplied.</summary>
     [Parameter(ParameterSetName = ContentParameterSet)]
-    public EmailStoreContentSearchFields Fields { get; set; } = EmailStoreContentSearchFields.All;
+    public EmailStoreTextFields Fields { get; set; } = EmailStoreTextFields.All;
 
     /// <summary>Whether every term or any term must match.</summary>
     [Parameter(ParameterSetName = ContentParameterSet)]
-    public EmailStoreContentMatchMode MatchMode { get; set; } = EmailStoreContentMatchMode.AllTerms;
+    public EmailSearchMatchMode MatchMode { get; set; } = EmailSearchMatchMode.AllTerms;
 
     /// <summary>Maximum characters retained in a content-search snippet.</summary>
     [Parameter(ParameterSetName = ContentParameterSet)]
@@ -101,7 +102,7 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
 
     /// <summary>Checkpoint returned by a previous bounded content-search batch.</summary>
     [Parameter(ParameterSetName = ContentParameterSet)]
-    public EmailStoreContentSearchCheckpoint? ResumeFrom { get; set; }
+    public EmailStoreSearchCheckpoint? ResumeFrom { get; set; }
 
     /// <summary>Writes content-search matches instead of the report containing completion and resume state.</summary>
     [Parameter(ParameterSetName = ContentParameterSet)]
@@ -110,28 +111,16 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
     /// <summary>Executes bounded metadata or content search.</summary>
     protected override Task ProcessRecordAsync() {
         try {
-            EmailStoreSession session = GetStoreSession(InputObject);
-            EmailStoreQuery metadata = CreateMetadataQuery();
-            if (ParameterSetName == ContentParameterSet) {
-                var query = new EmailStoreContentQuery(
-                    Term!,
-                    Fields,
-                    MatchMode,
-                    metadata,
-                    MaxItemsScanned,
-                    MaxResults,
-                    snippetCharacters: SnippetCharacters,
-                    resumeFrom: ResumeFrom);
-                EmailStoreContentSearchReport report = session.SearchContent(query, cancellationToken: CancelToken);
-                if (ResultsOnly.IsPresent) {
-                    foreach (EmailStoreContentSearchResult result in report.Results) WriteObject(result);
-                } else {
-                    WriteObject(report);
-                }
-                WriteStoreDiagnostics(report.Diagnostics, InputObject);
+            EmailStore store = GetStore(InputObject);
+            EmailStoreSearchReport report = store.Search(CreateQuery(), cancellationToken: CancelToken);
+            if (ParameterSetName == ContentParameterSet && !ResultsOnly.IsPresent) {
+                WriteObject(report);
             } else {
-                foreach (EmailStoreSearchResult result in session.Search(metadata, CancelToken).Results) WriteObject(result);
+                WriteObject(report.Results, enumerateCollection: true);
             }
+            // The report only has findings of the search. What the store left out when it was opened can't be found either.
+            WriteEmailDiagnostics(store.Diagnostics.Where(finding => finding.LossKind is OfficeConversionLossKind.Omission or OfficeConversionLossKind.Failure)
+                .Concat(report.Diagnostics), InputObject);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {
@@ -140,18 +129,32 @@ public sealed class CmdletSearchMailStore : MailStoreCmdletBase {
         return Task.CompletedTask;
     }
 
-    private EmailStoreQuery CreateMetadataQuery() => new EmailStoreQuery(
-        ParseFolderId(FolderId),
-        IncludeDescendants.IsPresent,
-        IncludeAssociatedItems.IsPresent,
-        IncludeOrphanedItems.IsPresent,
-        ItemKind,
-        SubjectContains,
-        SenderContains,
-        Since,
-        Before,
-        HasAttachments,
-        IsRead,
-        MaxItemsScanned,
-        MaxResults);
+    private EmailStoreQuery CreateQuery() {
+        var query = new EmailStoreQuery {
+            Scope = {
+                FolderId = ParseFolderId(FolderId),
+                IncludeDescendants = IncludeDescendants.IsPresent,
+                IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
+                IncludeOrphanedItems = IncludeOrphanedItems.IsPresent
+            },
+            ItemKind = ItemKind,
+            SubjectContains = SubjectContains,
+            SenderContains = SenderContains,
+            Since = Since,
+            Before = Before,
+            HasAttachments = HasAttachments,
+            IsRead = IsRead,
+            MaxItemsScanned = MaxItemsScanned,
+            MaxResults = MaxResults
+        };
+        if (ParameterSetName != ContentParameterSet) return query;
+        query.Terms(Term!);
+        // Only a report carries a checkpoint, and creating one reads the complete store.
+        query.Resumable = !ResultsOnly.IsPresent;
+        query.TextFields = Fields;
+        query.MatchMode = MatchMode;
+        query.SnippetCharacters = SnippetCharacters;
+        query.ContinueFrom = ResumeFrom;
+        return query;
+    }
 }

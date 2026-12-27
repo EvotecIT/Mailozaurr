@@ -323,7 +323,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
     }
 
     [Fact]
-    public async Task ResumeAllowsRaisingPartLimitButRejectsChangedOverhead() {
+    public async Task ResumeAllowsRaisingPartLimitButRejectsChangedPartSize() {
         var options = NewOptions("part-limit.pst", GraphMailboxExportItemTypes.Mail);
         options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024, MaxParts = 1 };
         options.Verify = false;
@@ -333,7 +333,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
 
         int requests = _graph.MimeRequests.Count;
         options.Resume = true;
-        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 40 * 1024, PerItemOverheadBytes = 8 * 1024, MaxParts = 10 };
+        options.Split = new EmailStorePstSplitOptions { MaxEstimatedBytesPerPart = 50 * 1024, MaxParts = 10 };
         InvalidOperationException mismatch = await Assert.ThrowsAsync<InvalidOperationException>(() => NewExporter(options).ExportAsync());
         Assert.Contains("split settings", mismatch.Message);
         Assert.Equal(requests, _graph.MimeRequests.Count);
@@ -435,7 +435,7 @@ public sealed partial class GraphMailboxPstExportTests : IDisposable {
     }
 
     private static List<(string Folder, EmailDocument Document)> ReadPart(string path) {
-        using EmailStoreSession session = EmailStoreSession.Open(path);
+        using EmailStore session = EmailStore.Open(path);
         Dictionary<EmailStoreFolderId, EmailStoreFolderInfo> folders = session.Folders.ToDictionary(folder => folder.Id);
         var result = new List<(string, EmailDocument)>();
         foreach (EmailStoreItemReference reference in session.EnumerateItems().ToList()) {

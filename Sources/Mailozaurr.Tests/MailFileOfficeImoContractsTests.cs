@@ -116,6 +116,7 @@ public sealed class MailFileOfficeImoContractsTests {
                 CompanyName = "Analytical"
             };
             document.Contact!.Email1.Address = "ada@example.com";
+            document.MessageMetadata.IconIndex = 0x105;
             document.Save(path, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
 
             MailFileMessage result = MailFileReader.Read(path);
@@ -150,14 +151,8 @@ public sealed class MailFileOfficeImoContractsTests {
             EmlConversionResult toMsg = await EmailMessage.ConvertEmlToMsgAsync(
                 new FileInfo(emlPath), new FileInfo(msgPath), true);
             MailFileMessage imported = await MailFileReader.ReadAsync(msgPath);
-            MsgConversionResult blocked = await EmailMessage.ConvertMsgToEmlAsync(
-                new FileInfo(msgPath), new FileInfo(roundTripPath), true, default);
-            Assert.False(blocked.Status);
-            Assert.Contains("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", blocked.Error!, StringComparison.Ordinal);
-            Assert.False(File.Exists(roundTripPath));
             MsgConversionResult toEml = await EmailMessage.ConvertMsgToEmlAsync(
-                new FileInfo(msgPath), new FileInfo(roundTripPath), true,
-                new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report }, default);
+                new FileInfo(msgPath), new FileInfo(roundTripPath), true, default);
 
             Assert.True(toMsg.Status, toMsg.Error);
             Assert.Equal("Async owner", imported.Subject);
@@ -180,10 +175,7 @@ public sealed class MailFileOfficeImoContractsTests {
             MailFileMessage message = MailFileMessage.Load(emlPath);
             await message.SaveAsync(msgPath);
             MailFileMessage converted = await MailFileMessage.LoadAsync(msgPath);
-            InvalidDataException blocked = Assert.Throws<InvalidDataException>(() => converted.Save(roundTripPath));
-            Assert.Contains("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", blocked.Message, StringComparison.Ordinal);
-            Assert.False(File.Exists(roundTripPath));
-            converted.Save(roundTripPath, new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report });
+            converted.Save(roundTripPath);
 
             Assert.Equal("Simple Mailozaurr API", message.Subject);
             Assert.False(message.HasErrors);
@@ -264,14 +256,9 @@ public sealed class MailFileOfficeImoContractsTests {
             WriteEml(directory, "stale.eml", "Fresh metadata", "Fresh body");
 
             EmlConversionResult toMsg = await EmailMessage.ConvertEmlToMsgAsync(emlFile, msgFile, true);
-            MsgConversionResult blocked = EmailMessage.ConvertMsgToEml(msgFile, roundTripFile, true);
-            Assert.False(blocked.Status);
-            Assert.Contains("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", blocked.Error!, StringComparison.Ordinal);
-            Assert.False(File.Exists(roundTripPath));
-            var writerOptions = new EmailSaveOptions { LossPolicy = OfficeLossPolicy.Report };
-            MsgConversionResult toEml = EmailMessage.ConvertMsgToEml(msgFile, roundTripFile, true, writerOptions);
+            MsgConversionResult toEml = EmailMessage.ConvertMsgToEml(msgFile, roundTripFile, true);
             MsgConversionResult bulk = Assert.Single(EmailMessage.ConvertMsgToEml(
-                new[] { msgFile.FullName }, Path.Combine(directory, "bulk"), true, writerOptions));
+                new[] { msgFile.FullName }, Path.Combine(directory, "bulk"), true));
 
             Assert.True(toMsg.Status, toMsg.Error);
             Assert.True(toEml.Status, toEml.Error);
@@ -332,7 +319,7 @@ public sealed class MailFileOfficeImoContractsTests {
 
             Assert.True(result.SignatureIsValid);
             Assert.NotNull(result.SignatureVerification);
-            Assert.True(result.SignatureVerification!.IsCryptographicallyValid);
+            Assert.True(result.SignatureVerification!.IsValid);
             Assert.Equal(expectedSignerName, result.SignedBy);
             Assert.Equal(expectedSigningTime, result.SignedOn);
             EmailAttachment signedAttachment = Assert.Single(result.SignatureVerification.SignedContent!.Attachments);

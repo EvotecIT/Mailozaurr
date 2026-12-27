@@ -1500,7 +1500,7 @@ or server settings.</maml:para>
       <command:noun>MailData</command:noun>
       <maml:description>
         <maml:para>Closes an imported email-data artifact and its owned resources.</maml:para>
-        <maml:para>Disposes the result returned by Import-MailData, closing PST/OST/OLM/Mbox/mailbox-directory or OAB sessions and releasing file-backed email attachment content.</maml:para>
+        <maml:para>Disposes the result returned by Import-MailData, closing PST/OST/OLM/Mbox/mailbox-directory or OAB data and releasing file-backed email attachment content.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -1515,9 +1515,9 @@ or server settings.</maml:para>
           <maml:description>
             <maml:para>The owner result returned by Import-MailData.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">EmailDataOpenResult</command:parameterValue>
+          <command:parameterValue required="true" variableLength="false">EmailDataArtifact</command:parameterValue>
           <dev:type>
-            <maml:name>EmailDataOpenResult</maml:name>
+            <maml:name>EmailDataArtifact</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -1530,9 +1530,9 @@ or server settings.</maml:para>
         <maml:description>
           <maml:para>The owner result returned by Import-MailData.</maml:para>
         </maml:description>
-        <command:parameterValue required="true" variableLength="false">EmailDataOpenResult</command:parameterValue>
+        <command:parameterValue required="true" variableLength="false">EmailDataArtifact</command:parameterValue>
         <dev:type>
-          <maml:name>EmailDataOpenResult</maml:name>
+          <maml:name>EmailDataArtifact</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -1541,7 +1541,7 @@ or server settings.</maml:para>
     <command:inputTypes>
       <command:inputType>
         <dev:type>
-          <maml:name>OfficeIMO.Email.Data.EmailDataOpenResult</maml:name>
+          <maml:name>OfficeIMO.Email.Data.EmailDataArtifact</maml:name>
         </dev:type>
       </command:inputType>
     </command:inputTypes>
@@ -8552,7 +8552,7 @@ or server settings.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>OfficeIMO.Email.Store.EmailStorePstConversionReport</maml:name>
+          <maml:name>OfficeIMO.Email.Store.EmailStorePstExportReport</maml:name>
         </dev:type>
       </command:returnValue>
       <command:returnValue>
@@ -10852,7 +10852,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="Store">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+            <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -11042,7 +11042,7 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="Store">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+          <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -11111,11 +11111,6 @@ ensure credentials are disposed and not kept in memory.</maml:para>
       <command:returnValue>
         <dev:type>
           <maml:name>OfficeIMO.Email.Store.EmailStoreExportReport</maml:name>
-        </dev:type>
-      </command:returnValue>
-      <command:returnValue>
-        <dev:type>
-          <maml:name>OfficeIMO.Email.Store.EmailStoreMboxExportReport</maml:name>
         </dev:type>
       </command:returnValue>
     </command:returnValues>
@@ -18251,7 +18246,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>Import-MailData result containing a store, or a native session.</maml:para>
+            <maml:para>Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -18278,7 +18273,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>Import-MailData result containing a store, or a native session.</maml:para>
+          <maml:para>Import-MailData result containing a store, or a native EmailStore.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -18362,7 +18357,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+            <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -18452,7 +18447,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+          <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -18623,7 +18618,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+            <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -18757,7 +18752,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+          <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -18893,7 +18888,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>Import-MailData result containing a store, or a native session.</maml:para>
+            <maml:para>Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -18920,7 +18915,7 @@ For Gmail, synchronize the mailbox in full and start from a new history identifi
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>Import-MailData result containing a store, or a native session.</maml:para>
+          <maml:para>Import-MailData result containing a store, or a native EmailStore.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -19554,7 +19549,7 @@ executed for each update.</maml:para>
       <command:noun>MailData</command:noun>
       <maml:description>
         <maml:para>Opens an email-data artifact through its OfficeIMO.Email owner.</maml:para>
-        <maml:para>Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address-book session, or streaming email content.</maml:para>
+        <maml:para>Detects EML, MSG, OFT, TNEF, ICS, VCF, PST, OST, OLM, EMLX, Mbox, Maildir, Apple Mail directories, and Outlook Offline Address Book data. The returned owner result must be closed when it contains a store, address book, or streaming email content.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
@@ -19762,7 +19757,7 @@ executed for each update.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>OfficeIMO.Email.Data.EmailDataOpenResult</maml:name>
+          <maml:name>OfficeIMO.Email.Data.EmailDataArtifact</maml:name>
         </dev:type>
       </command:returnValue>
     </command:returnValues>
@@ -32215,7 +32210,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>Import-MailData result containing an OAB, or a native OAB session.</maml:para>
+            <maml:para>Import-MailData result containing an OAB, or a native OfflineAddressBook.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -32229,13 +32224,13 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
           <maml:description>
             <maml:para>Whether all terms or any term must match.</maml:para>
           </maml:description>
-          <command:parameterValue required="false" variableLength="false">OfflineAddressBookSearchMatchMode</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">EmailSearchMatchMode</command:parameterValue>
           <command:parameterValueGroup>
             <command:parameterValue required="false" variableLength="false">AnyTerm</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">AllTerms</command:parameterValue>
           </command:parameterValueGroup>
           <dev:type>
-            <maml:name>OfflineAddressBookSearchMatchMode</maml:name>
+            <maml:name>EmailSearchMatchMode</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -32383,7 +32378,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>Import-MailData result containing an OAB, or a native OAB session.</maml:para>
+          <maml:para>Import-MailData result containing an OAB, or a native OfflineAddressBook.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -32397,13 +32392,13 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <maml:description>
           <maml:para>Whether all terms or any term must match.</maml:para>
         </maml:description>
-        <command:parameterValue required="false" variableLength="false">OfflineAddressBookSearchMatchMode</command:parameterValue>
+        <command:parameterValue required="false" variableLength="false">EmailSearchMatchMode</command:parameterValue>
         <command:parameterValueGroup>
           <command:parameterValue required="false" variableLength="false">AnyTerm</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">AllTerms</command:parameterValue>
         </command:parameterValueGroup>
         <dev:type>
-          <maml:name>OfflineAddressBookSearchMatchMode</maml:name>
+          <maml:name>EmailSearchMatchMode</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -32638,7 +32633,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+            <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -32761,7 +32756,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
           <maml:description>
             <maml:para>Semantic fields searched when Term is supplied.</maml:para>
           </maml:description>
-          <command:parameterValue required="false" variableLength="false">EmailStoreContentSearchFields</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">EmailStoreTextFields</command:parameterValue>
           <command:parameterValueGroup>
             <command:parameterValue required="false" variableLength="false">None</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">Subject</command:parameterValue>
@@ -32775,7 +32770,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
             <command:parameterValue required="false" variableLength="false">All</command:parameterValue>
           </command:parameterValueGroup>
           <dev:type>
-            <maml:name>EmailStoreContentSearchFields</maml:name>
+            <maml:name>EmailStoreTextFields</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -32843,7 +32838,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+            <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -32891,13 +32886,13 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
           <maml:description>
             <maml:para>Whether every term or any term must match.</maml:para>
           </maml:description>
-          <command:parameterValue required="false" variableLength="false">EmailStoreContentMatchMode</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">EmailSearchMatchMode</command:parameterValue>
           <command:parameterValueGroup>
             <command:parameterValue required="false" variableLength="false">AnyTerm</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">AllTerms</command:parameterValue>
           </command:parameterValueGroup>
           <dev:type>
-            <maml:name>EmailStoreContentMatchMode</maml:name>
+            <maml:name>EmailSearchMatchMode</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -32943,9 +32938,9 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
           <maml:description>
             <maml:para>Checkpoint returned by a previous bounded content-search batch.</maml:para>
           </maml:description>
-          <command:parameterValue required="false" variableLength="false">EmailStoreContentSearchCheckpoint</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">EmailStoreSearchCheckpoint</command:parameterValue>
           <dev:type>
-            <maml:name>EmailStoreContentSearchCheckpoint</maml:name>
+            <maml:name>EmailStoreSearchCheckpoint</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -33030,7 +33025,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <maml:description>
           <maml:para>Semantic fields searched when Term is supplied.</maml:para>
         </maml:description>
-        <command:parameterValue required="false" variableLength="false">EmailStoreContentSearchFields</command:parameterValue>
+        <command:parameterValue required="false" variableLength="false">EmailStoreTextFields</command:parameterValue>
         <command:parameterValueGroup>
           <command:parameterValue required="false" variableLength="false">None</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">Subject</command:parameterValue>
@@ -33044,7 +33039,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
           <command:parameterValue required="false" variableLength="false">All</command:parameterValue>
         </command:parameterValueGroup>
         <dev:type>
-          <maml:name>EmailStoreContentSearchFields</maml:name>
+          <maml:name>EmailStoreTextFields</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -33112,7 +33107,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+          <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>
@@ -33160,13 +33155,13 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <maml:description>
           <maml:para>Whether every term or any term must match.</maml:para>
         </maml:description>
-        <command:parameterValue required="false" variableLength="false">EmailStoreContentMatchMode</command:parameterValue>
+        <command:parameterValue required="false" variableLength="false">EmailSearchMatchMode</command:parameterValue>
         <command:parameterValueGroup>
           <command:parameterValue required="false" variableLength="false">AnyTerm</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">AllTerms</command:parameterValue>
         </command:parameterValueGroup>
         <dev:type>
-          <maml:name>EmailStoreContentMatchMode</maml:name>
+          <maml:name>EmailSearchMatchMode</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -33212,9 +33207,9 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <maml:description>
           <maml:para>Checkpoint returned by a previous bounded content-search batch.</maml:para>
         </maml:description>
-        <command:parameterValue required="false" variableLength="false">EmailStoreContentSearchCheckpoint</command:parameterValue>
+        <command:parameterValue required="false" variableLength="false">EmailStoreSearchCheckpoint</command:parameterValue>
         <dev:type>
-          <maml:name>EmailStoreContentSearchCheckpoint</maml:name>
+          <maml:name>EmailStoreSearchCheckpoint</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -33295,12 +33290,7 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
       </command:returnValue>
       <command:returnValue>
         <dev:type>
-          <maml:name>OfficeIMO.Email.Store.EmailStoreContentSearchReport</maml:name>
-        </dev:type>
-      </command:returnValue>
-      <command:returnValue>
-        <dev:type>
-          <maml:name>OfficeIMO.Email.Store.EmailStoreContentSearchResult</maml:name>
+          <maml:name>OfficeIMO.Email.Store.EmailStoreSearchReport</maml:name>
         </dev:type>
       </command:returnValue>
     </command:returnValues>
@@ -44795,7 +44785,7 @@ Mailozaurr can enforce typed provider, tenant, client, origin, and purpose metad
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
           <maml:name>InputObject</maml:name>
           <maml:description>
-            <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+            <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
           <dev:type>
@@ -44899,7 +44889,7 @@ Mailozaurr can enforce typed provider, tenant, client, origin, and purpose metad
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="Store">
         <maml:name>InputObject</maml:name>
         <maml:description>
-          <maml:para>An Import-MailData result containing a store, or a native EmailStoreSession.</maml:para>
+          <maml:para>An Import-MailData result containing a store, or a native EmailStore.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
         <dev:type>

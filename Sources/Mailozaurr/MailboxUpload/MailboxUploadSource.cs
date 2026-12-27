@@ -68,7 +68,7 @@ internal static class MailboxUploadSource {
 
     private static IEnumerable<MailboxUploadItem> ReadCore(MailboxUploadSourceFolder root, string path, Func<string, bool> isSelected, CancellationToken cancellationToken) {
         if (Directory.Exists(path)) {
-            using EmailStoreSession directory = OpenStore(path, cancellationToken);
+            using EmailStore directory = OpenStore(path, cancellationToken);
             foreach (MailboxUploadItem item in ReadStore(directory, path, isSelected, cancellationToken)) yield return item;
             yield break;
         }
@@ -78,9 +78,9 @@ internal static class MailboxUploadSource {
             yield break;
         }
         if (extension.Equals(".emlx", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".partial.emlx", StringComparison.OrdinalIgnoreCase)) {
-            using EmailStoreSession single = OpenStore(path, cancellationToken);
+            using EmailStore single = OpenStore(path, cancellationToken);
             foreach (EmailStoreItemReference reference in single.EnumerateItems(cancellationToken: cancellationToken)) {
-                yield return FromBytes(root, null, ReadEmlx(path), single.ReadItem(reference, cancellationToken).Document);
+                yield return ReadStoreItem(single, root, reference, holdsMime: true, cancellationToken);
             }
             yield break;
         }
@@ -88,11 +88,11 @@ internal static class MailboxUploadSource {
             foreach (MailboxUploadItem item in ReadMbox(path, isSelected, cancellationToken)) yield return item;
             yield break;
         }
-        using EmailDataOpenResult opened = EmailDataArtifact.Open(path, cancellationToken: cancellationToken);
+        using EmailDataArtifact opened = EmailDataArtifact.Open(path, cancellationToken: cancellationToken);
         if (opened.Store != null) {
             foreach (MailboxUploadItem item in ReadStore(opened.Store, path, isSelected, cancellationToken)) yield return item;
-        } else if (opened.EmailDocument != null) {
-            yield return FromDocument(root, null, opened.EmailDocument, Hash(ReadFile(path)));
+        } else if (opened.Email != null) {
+            yield return FromDocument(root, null, opened.Email, Hash(ReadFile(path)));
         } else {
             yield return new MailboxUploadItem(root, null, null) { IsMail = false };
         }
@@ -121,35 +121,44 @@ internal static class MailboxUploadSource {
     internal static bool IsReadError(Exception exception) => exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException or FormatException or
         OfficeLimitExceededException or MessageContentException or ArgumentException or InvalidOperationException or KeyNotFoundException or OverflowException;
 
-    private static EmailStoreSession OpenStore(string path, CancellationToken cancellationToken) => EmailStoreSession.Open(path, cancellationToken: cancellationToken);
+    private static EmailStore OpenStore(string path, CancellationToken cancellationToken) => EmailStore.Open(path, cancellationToken: cancellationToken);
 
-    private static IEnumerable<MailboxUploadItem> ReadStore(EmailStoreSession session, string path, Func<string, bool> isSelected, CancellationToken cancellationToken) {
-        // These formats hold MIME messages, so an item is always mail, also when it carries a calendar.
-        bool holdsMime = session.Format is EmailStoreFormat.MailboxDirectory or EmailStoreFormat.Emlx or EmailStoreFormat.Mbox or EmailStoreFormat.Dbx;
-        using var raw = new RawDirectoryReader(path);
-        foreach (EmailStoreFolderInfo info in session.Folders) {
+    private static IEnumerable<MailboxUploadItem> ReadStore(EmailStore store, string path, Func<string, bool> isSelected, CancellationToken cancellationToken) {
+        bool holdsMime = store.Format is EmailStoreFormat.MailboxDirectory or EmailStoreFormat.Emlx or EmailStoreFormat.Mbox or EmailStoreFormat.Dbx or EmailStoreFormat.ZimbraTgz;
+        string[] leftOut = store.Diagnostics.Where(IsMailLeftOut)
+            .Select(finding => finding.Location == null ? finding.Message : $"{finding.Message} ({finding.Location})").ToArray();
+        foreach (EmailStoreFolderInfo info in store.Folders) {
             // Search folders list messages of other folders.
             if (info.IsSearchFolder || IsRoot(info) && info.ItemCount == 0) continue;
-            MailboxUploadSourceFolder folder = CreateFolder(session, info, path);
+            MailboxUploadSourceFolder folder = CreateFolder(store, info, path);
             // Messages at the top of a store, such as those of a Maildir, go to the Inbox.
             if (!isSelected(folder.Path.Length > 0 ? folder.Path : "Inbox")) continue;
-            foreach (EmailStoreItemReference reference in session.EnumerateItems(EmailStoreEnumerationOptions.ForFolder(info.Id), cancellationToken)) {
-                yield return ReadStoreItem(session, folder, reference, holdsMime, raw, cancellationToken);
+            foreach (EmailStoreItemReference reference in store.EnumerateItems(new EmailStoreScope { FolderId = info.Id }, cancellationToken)) {
+                yield return ReadStoreItem(store, folder, reference, holdsMime, cancellationToken);
             }
         }
+        // Last, so that StopOnItemError still uploads what can be read.
+        var root = new MailboxUploadSourceFolder(path, Array.Empty<string>(), new MailboxUploadFolderPath(MailboxUploadFolderRole.None, Array.Empty<string>()));
+        foreach (string message in leftOut) yield return new MailboxUploadItem(root, null, null) { Error = message };
     }
 
-    private static MailboxUploadItem ReadStoreItem(EmailStoreSession session, MailboxUploadSourceFolder folder, EmailStoreItemReference reference, bool holdsMime,
-        RawDirectoryReader raw, CancellationToken cancellationToken) {
+    // Documents and other items of a Zimbra export that aren't mail don't make an upload incomplete.
+    private static bool IsMailLeftOut(EmailDiagnostic finding) =>
+        finding.LossKind is OfficeConversionLossKind.Omission or OfficeConversionLossKind.Failure && finding.Code != "EMAIL_STORE_ZIMBRA_ITEMS_UNSUPPORTED";
+
+    private static MailboxUploadItem ReadStoreItem(EmailStore store, MailboxUploadSourceFolder folder, EmailStoreItemReference reference, bool holdsMime,
+        CancellationToken cancellationToken) {
         string id = reference.Id.Value;
         try {
             if (holdsMime) {
-                EmailDocument document = session.ReadItem(reference, cancellationToken).Document;
-                if (session.Format == EmailStoreFormat.MailboxDirectory && raw.Read(document, id, cancellationToken) is { } content) return FromBytes(folder, id, content, document);
-                return FromDocument(folder, id, document, Hash(GetSummaryText(document.MessageId, document.Date, document.ReceivedDate, document.Subject)), isMime: true);
+                EmailDocument document = store.ReadItem(reference, cancellationToken).Document;
+                if (store.TryReadOriginalMessage(reference, out byte[]? content, cancellationToken)) return FromBytes(folder, id, StripEnvelopeLine(content), document);
+                return FromDocument(folder, id, document, Hash(GetSummaryText(document.MessageId, document.Date, document.ReceivedDate, document.Subject)),
+                    // A MIME message is always mail, also when it carries a calendar. Only a Zimbra export has other items next to its messages.
+                    isMime: store.Format != EmailStoreFormat.ZimbraTgz);
             }
-            EmailStoreItemSummary summary = reference.Summary ?? session.ReadSummary(reference, cancellationToken);
-            return new MailboxUploadItem(folder, id, summary.Subject, token => ToMessage(session.ReadItem(reference, token).Document)) {
+            EmailStoreItemSummary summary = reference.Summary ?? store.ReadSummary(reference, cancellationToken);
+            return new MailboxUploadItem(folder, id, summary.Subject, token => ToMessage(store.ReadItem(reference, token).Document)) {
                 Identity = Hash(GetSummaryText(summary.MessageId, summary.SentAt, summary.ReceivedAt, summary.Subject)),
                 Date = summary.ReceivedAt ?? summary.SentAt,
                 IsMail = IsMail(summary.OutlookItemKind, summary.MessageClass),
@@ -169,35 +178,18 @@ internal static class MailboxUploadSource {
         int index = 0;
         foreach (EmailMailboxEntry entry in ReadMboxEntries(path, cancellationToken)) {
             string id = "mbox:item:" + index++.ToString("D8", CultureInfo.InvariantCulture);
-            yield return FromBytes(folder, id, GetMboxContent(entry), entry.Document, entry.EnvelopeDate ?? ReadSeparatorDate(entry.RawFromLine));
+            yield return FromBytes(folder, id, entry.Document.RawSource ?? throw new InvalidDataException("The bytes of the message are not available."),
+                entry.Document, entry.EnvelopeDate);
         }
     }
 
     private static IEnumerable<EmailMailboxEntry> ReadMboxEntries(string path, CancellationToken cancellationToken) {
         var options = new EmailMailboxLoadOptions {
             MaxInputBytes = long.MaxValue,
-            MaxMessageCount = int.MaxValue,
-            MessageOptions = new EmailLoadOptions { PreserveRawSource = true }
+            MaxItems = int.MaxValue,
+            LoadOptions = new EmailLoadOptions { PreserveRawSource = true }
         };
-        return new EmailMailboxReader(options).ReadEntries(path, cancellationToken).Select(result => result.Entry);
-    }
-
-    // The reader doesn't know days from 1 to 9, which the format pads with a space, or the form of Gmail Takeout with a time zone.
-    private static DateTimeOffset? ReadSeparatorDate(string? line) {
-        Match match = Regex.Match(line ?? string.Empty, @" ([A-Z][a-z]{2}) +(\d{1,2}) (\d{2}:\d{2}:\d{2})(?: ([+-]\d{2})(\d{2}))? (\d{4})$");
-        if (!match.Success) return null;
-        string zone = match.Groups[4].Success ? $"{match.Groups[4].Value}:{match.Groups[5].Value}" : "+00:00";
-        return DateTimeOffset.TryParseExact($"{match.Groups[2].Value} {match.Groups[1].Value} {match.Groups[6].Value} {match.Groups[3].Value} {zone}", "d MMM yyyy HH:mm:ss zzz",
-            CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset date) ? date : null;
-    }
-
-    // The blank line before the next "From " line belongs to the mbox format.
-    private static byte[] GetMboxContent(EmailMailboxEntry entry) {
-        byte[] content = entry.Document.RawSource ?? throw new InvalidDataException("The bytes of the message are not available.");
-        int length = content.Length;
-        if (length >= 4 && content[length - 1] == '\n' && content[length - 2] == '\r' && content[length - 3] == '\n') length -= 2;
-        else if (length >= 2 && content[length - 1] == '\n' && content[length - 2] == '\n') length--;
-        return length == content.Length ? content : content.Take(length).ToArray();
+        return EmailMailbox.ReadMessages(path, options, cancellationToken).Select(result => result.Entry);
     }
 
     private static MailboxUploadItem FromBytes(MailboxUploadSourceFolder folder, string? id, byte[] content, EmailDocument? document, DateTimeOffset? envelopeDate = null) {
@@ -278,13 +270,13 @@ internal static class MailboxUploadSource {
     private static bool IsRoot(EmailStoreFolderInfo folder) =>
         folder.SpecialFolderKind is EmailStoreSpecialFolderKind.Root or EmailStoreSpecialFolderKind.IpmSubtree || folder.Id.Value == "directory:folder:.";
 
-    private static MailboxUploadSourceFolder CreateFolder(EmailStoreSession session, EmailStoreFolderInfo info, string sourcePath) {
-        EmailStoreFolderInfo[] path = session.FolderCatalog.GetPath(info.Id).SkipWhile(IsRoot).ToArray();
+    private static MailboxUploadSourceFolder CreateFolder(EmailStore store, EmailStoreFolderInfo info, string sourcePath) {
+        EmailStoreFolderInfo[] path = store.FolderCatalog.GetPath(info.Id).SkipWhile(IsRoot).ToArray();
         var role = MailboxUploadFolderRole.None;
         int start = 0;
         for (int index = 0; index < path.Length; index++) {
             // A name alone only counts at the top. "Projects\Sent" is an ordinary folder.
-            if (index > 0 && path[index].ClassificationSource == EmailStoreFolderClassificationSource.DisplayName) continue;
+            if (index > 0 && !path[index].IsRoleFromSource) continue;
             MailboxUploadFolderRole found = GetRole(path[index].SpecialFolderKind);
             if (found == MailboxUploadFolderRole.None) continue;
             role = found;
@@ -331,16 +323,6 @@ internal static class MailboxUploadSource {
         return File.ReadAllBytes(path);
     }
 
-    /// <summary>An EMLX file starts with the length of the message on its own line. Properties follow the message.</summary>
-    private static byte[] ReadEmlx(string path) {
-        byte[] file = ReadFile(path);
-        int end = Array.IndexOf(file, (byte)'\n');
-        if (end < 0 || !int.TryParse(Encoding.ASCII.GetString(file, 0, end).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int length) || length > file.Length - end - 1) {
-            throw new InvalidDataException("The EMLX file has no valid message length.");
-        }
-        return file.Skip(end + 1).Take(length).ToArray();
-    }
-
     // Some programs save a message with the separator line of the mbox format.
     private static byte[] StripEnvelopeLine(byte[] content) {
         if (content.Length < 5 || Encoding.ASCII.GetString(content, 0, 5) != "From ") return content;
@@ -379,41 +361,5 @@ internal static class MailboxUploadSource {
     internal static string Hash(Stream content) {
         using SHA256 sha = SHA256.Create();
         return BitConverter.ToString(sha.ComputeHash(content), 0, 16).Replace("-", string.Empty);
-    }
-
-    /// <summary>Finds the stored bytes of a message in a mailbox directory, because a store session only returns the parsed message.</summary>
-    private sealed class RawDirectoryReader : IDisposable {
-        private readonly string _root;
-        private IEnumerator<EmailMailboxEntry>? _entries;
-        private string? _mbox;
-        private int _next;
-
-        internal RawDirectoryReader(string root) => _root = root;
-
-        internal byte[]? Read(EmailDocument document, string id, CancellationToken cancellationToken) {
-            if (!document.Properties.TryGetValue("EmailStore:RelativePath", out object? value) || value is not string relative) return null;
-            string path = Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar));
-            const string mboxItem = ":mbox:item:";
-            int position = id.LastIndexOf(mboxItem, StringComparison.Ordinal);
-            if (position >= 0) return ReadMbox(path, int.Parse(id.Substring(position + mboxItem.Length), CultureInfo.InvariantCulture), cancellationToken);
-            if (path.EndsWith(".partial.emlx", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".dbx", StringComparison.OrdinalIgnoreCase)) return null;
-            if (document.Properties.ContainsKey("Emlx:DeclaredMessageBytes")) return ReadEmlx(path);
-            return StripEnvelopeLine(ReadFile(path));
-        }
-
-        private byte[] ReadMbox(string path, int index, CancellationToken cancellationToken) {
-            if (_entries == null || _mbox != path || index < _next) {
-                _entries?.Dispose();
-                _entries = ReadMboxEntries(path, cancellationToken).GetEnumerator();
-                _mbox = path;
-                _next = 0;
-            }
-            while (_entries.MoveNext()) {
-                if (_next++ == index) return GetMboxContent(_entries.Current);
-            }
-            throw new InvalidDataException("The mbox file changed while it was read.");
-        }
-
-        public void Dispose() => _entries?.Dispose();
     }
 }

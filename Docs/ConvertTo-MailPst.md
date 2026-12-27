@@ -282,7 +282,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## OUTPUTS
 
-- `OfficeIMO.Email.Store.EmailStorePstConversionReport`
+- `OfficeIMO.Email.Store.EmailStorePstExportReport`
 - `OfficeIMO.Email.Store.EmailStorePstSplitReport`
 
 ## RELATED LINKS

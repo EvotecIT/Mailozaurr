@@ -17,8 +17,6 @@ public static class MailFileMimeAdapter {
             report = document.Save(stream, effective);
         } catch (OfficeConversionException exception) when (exception.Report is EmailSaveReport refused) {
             return new MailFileMimeMessageConversionResult(null, refused);
-        } catch (InvalidDataException) {
-            return new MailFileMimeMessageConversionResult(null, CollectWriteErrors(document, effective));
         }
         stream.Position = 0;
         return new MailFileMimeMessageConversionResult(MimeMessage.Load(stream), report);
@@ -36,23 +34,10 @@ public static class MailFileMimeAdapter {
             report = await document.SaveAsync(stream, effective, cancellationToken).ConfigureAwait(false);
         } catch (OfficeConversionException exception) when (exception.Report is EmailSaveReport refused) {
             return new MailFileMimeMessageConversionResult(null, refused);
-        } catch (InvalidDataException) {
-            return new MailFileMimeMessageConversionResult(null, CollectWriteErrors(document, effective));
         }
         stream.Position = 0;
         MimeMessage message = await MimeMessage.LoadAsync(stream, cancellationToken).ConfigureAwait(false);
         return new MailFileMimeMessageConversionResult(message, report);
-    }
-
-    // A write that fails while serializing throws without its report. Writing the message once more as a
-    // mailbox entry returns the same diagnostics; the bytes are discarded.
-    private static EmailSaveReport CollectWriteErrors(EmailDocument document, EmailSaveOptions options) {
-        EmailSaveReport report = new EmailMailboxWriter(new EmailMailboxSaveOptions {
-            MessageOptions = options,
-            LossPolicy = OfficeLossPolicy.Report
-        }).WriteEntries(new[] { new EmailMailboxEntry(document) }, Stream.Null);
-        return report.HasErrors ? report : throw new InvalidDataException(
-            "The email document could not be projected to MIME.");
     }
 
     /// <summary>Creates a MimeKit message from an OfficeIMO email or Outlook message document.</summary>

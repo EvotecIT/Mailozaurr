@@ -149,7 +149,7 @@ public sealed class CmdletExportGraphMailboxToPst : MailStoreCmdletBase {
                 if (issue.Kind == GraphMailboxExportIssueKind.Failed) WriteWarning(message);
                 else WriteVerbose(message);
             }
-            WriteStoreDiagnostics(report.NativeDiagnostics, destination);
+            WriteEmailDiagnostics(report.NativeDiagnostics, destination);
             foreach (GraphMailboxPstExportPart part in report.Parts.Where(part => part.Verified == false)) {
                 WriteError(new ErrorRecord(
                     new InvalidDataException($"PST part '{part.Path}' contains {part.VerifiedItemCount} items; {part.ItemCount} were written."),

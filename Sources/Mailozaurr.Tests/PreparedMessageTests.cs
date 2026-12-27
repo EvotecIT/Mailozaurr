@@ -80,10 +80,14 @@ public sealed class PreparedMessageTests {
         var original = Parse("Sender: assistant@example.test\r\nFrom: old@example.test\r\nTo: one@example.test\r\nBcc: hidden@example.test\r\n" +
             "Subject: Old\r\nImportance: Low\r\nX-Priority: 5\r\nDKIM-Signature: v=1; d=example.test\r\n\r\nBody\r\n");
 
-        var message = PreparedMessage.FromMimeMessage(original).WithOverrides(new PreparedMessageOverrides {
+        var unchanged = PreparedMessage.FromMimeMessage(original);
+        var prepared = unchanged.WithOverrides(new PreparedMessageOverrides {
             From = MailboxAddress.Parse("new@example.test"), Subject = "New", Priority = MessagePriority.High, Cc = new[] { MailboxAddress.Parse("copy@example.test") }
-        }).CreateMessage();
+        });
+        var message = prepared.CreateMessage();
 
+        Assert.Empty(unchanged.Warnings);
+        Assert.Single(prepared.Warnings);
         Assert.Null(message.Sender);
         Assert.Equal("new@example.test", message.From.ToString());
         Assert.Equal("New", message.Subject);

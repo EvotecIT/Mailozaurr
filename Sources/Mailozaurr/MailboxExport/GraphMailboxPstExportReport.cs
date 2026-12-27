@@ -1,3 +1,4 @@
+using OfficeIMO.Email;
 using OfficeIMO.Email.Store;
 
 namespace Mailozaurr.MailboxExport;
@@ -6,7 +7,7 @@ namespace Mailozaurr.MailboxExport;
 public sealed class GraphMailboxPstExportReport {
     internal GraphMailboxPstExportReport(string mailbox, IReadOnlyList<GraphMailboxPstExportPart> parts,
         GraphMailboxExportCounts written, int skipped, int failed,
-        IReadOnlyList<GraphMailboxExportIssue> issues, IReadOnlyList<EmailStoreDiagnostic> diagnostics,
+        IReadOnlyList<GraphMailboxExportIssue> issues, IReadOnlyList<EmailDiagnostic> diagnostics,
         bool resumed, TimeSpan duration) {
         Mailbox = mailbox;
         Parts = parts;
@@ -41,7 +42,7 @@ public sealed class GraphMailboxPstExportReport {
     public IReadOnlyList<GraphMailboxExportIssue> Issues { get; }
 
     /// <summary>Diagnostics reported by the OfficeIMO PST writer.</summary>
-    public IReadOnlyList<EmailStoreDiagnostic> NativeDiagnostics { get; }
+    public IReadOnlyList<EmailDiagnostic> NativeDiagnostics { get; }
 
     /// <summary>Whether this run continued from a checkpoint.</summary>
     public bool Resumed { get; }

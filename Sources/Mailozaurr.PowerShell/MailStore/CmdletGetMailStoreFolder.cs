@@ -14,7 +14,7 @@ namespace Mailozaurr.PowerShell;
 [Cmdlet(VerbsCommon.Get, "MailStoreFolder")]
 [OutputType(typeof(EmailStoreFolderInfo))]
 public sealed class CmdletGetMailStoreFolder : MailStoreCmdletBase {
-    /// <summary>An Import-MailData result containing a store, or a native EmailStoreSession.</summary>
+    /// <summary>An Import-MailData result containing a store, or a native EmailStore.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]
     [Alias("Store")]
     [ValidateNotNull]
@@ -39,11 +39,11 @@ public sealed class CmdletGetMailStoreFolder : MailStoreCmdletBase {
     /// <summary>Writes matching lightweight folder records.</summary>
     protected override Task ProcessRecordAsync() {
         try {
-            EmailStoreSession session = GetStoreSession(InputObject);
+            EmailStore store = GetStore(InputObject);
             WildcardPattern? pattern = string.IsNullOrWhiteSpace(Name)
                 ? null
                 : new WildcardPattern(Name, WildcardOptions.IgnoreCase);
-            foreach (EmailStoreFolderInfo folder in session.Folders) {
+            foreach (EmailStoreFolderInfo folder in store.Folders) {
                 if (pattern != null && !pattern.IsMatch(folder.Name)) continue;
                 if (SpecialFolderKind.HasValue && folder.SpecialFolderKind != SpecialFolderKind.Value) continue;
                 if (RootOnly.IsPresent && folder.ParentId != null) continue;

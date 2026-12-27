@@ -14,7 +14,7 @@ namespace Mailozaurr.PowerShell;
 [Cmdlet(VerbsDiagnostic.Test, "MailStore")]
 [OutputType(typeof(EmailStoreValidationReport))]
 public sealed class CmdletTestMailStore : MailStoreCmdletBase {
-    /// <summary>An Import-MailData result containing a store, or a native EmailStoreSession.</summary>
+    /// <summary>An Import-MailData result containing a store, or a native EmailStore.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]
     [Alias("Store")]
     [ValidateNotNull]
@@ -52,17 +52,19 @@ public sealed class CmdletTestMailStore : MailStoreCmdletBase {
     /// <summary>Returns the native OfficeIMO validation report.</summary>
     protected override Task ProcessRecordAsync() {
         try {
-            EmailStoreSession session = GetStoreSession(InputObject);
+            EmailStore store = GetStore(InputObject);
             var options = new EmailStoreValidationOptions {
                 Mode = Mode,
-                FolderId = ParseFolderId(FolderId),
-                IncludeDescendants = IncludeDescendants.IsPresent,
-                IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
-                IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent,
+                Scope = {
+                    FolderId = ParseFolderId(FolderId),
+                    IncludeDescendants = IncludeDescendants.IsPresent,
+                    IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
+                    IncludeOrphanedItems = !ExcludeOrphanedItems.IsPresent
+                },
                 MaxItems = MaxItems,
                 VerifyStructuralIntegrity = VerifyStructuralIntegrity.IsPresent
             };
-            EmailStoreValidationReport report = session.Validate(options, CancelToken);
+            EmailStoreValidationReport report = store.Validate(options, CancelToken);
             WriteObject(report);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;

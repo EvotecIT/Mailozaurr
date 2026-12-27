@@ -21,7 +21,7 @@ namespace Mailozaurr.PowerShell;
 [Cmdlet(VerbsCommon.Search, "MailAddressBook")]
 [OutputType(typeof(OfflineAddressBookSearchReport), typeof(OfflineAddressBookSearchResult))]
 public sealed class CmdletSearchMailAddressBook : MailStoreCmdletBase {
-    /// <summary>Import-MailData result containing an OAB, or a native OAB session.</summary>
+    /// <summary>Import-MailData result containing an OAB, or a native OfflineAddressBook.</summary>
     [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]
     [ValidateNotNull]
     public object? InputObject { get; set; }
@@ -37,7 +37,7 @@ public sealed class CmdletSearchMailAddressBook : MailStoreCmdletBase {
 
     /// <summary>Whether all terms or any term must match.</summary>
     [Parameter]
-    public OfflineAddressBookSearchMatchMode MatchMode { get; set; } = OfflineAddressBookSearchMatchMode.AllTerms;
+    public EmailSearchMatchMode MatchMode { get; set; } = EmailSearchMatchMode.AllTerms;
 
     /// <summary>Optional address-list scope.</summary>
     [Parameter]
@@ -78,26 +78,25 @@ public sealed class CmdletSearchMailAddressBook : MailStoreCmdletBase {
     /// <summary>Executes the native bounded search.</summary>
     protected override Task ProcessRecordAsync() {
         try {
-            var query = new OfflineAddressBookSearchQuery(Term!, Fields, MatchMode,
-                AddressListId, ObjectType, MaxEntriesScanned, MaxResults,
-                MaxSearchableCharactersPerEntry, SnippetCharacters, resumeFrom: ResumeFrom);
-            var report = GetAddressBookSession(InputObject).Search(query, cancellationToken: CancelToken);
+            var query = new OfflineAddressBookSearchQuery {
+                Fields = Fields,
+                MatchMode = MatchMode,
+                AddressListId = AddressListId,
+                ObjectType = ObjectType,
+                MaxEntriesScanned = MaxEntriesScanned,
+                MaxResults = MaxResults,
+                MaxSearchableCharactersPerEntry = MaxSearchableCharactersPerEntry,
+                SnippetCharacters = SnippetCharacters,
+                ContinueFrom = ResumeFrom
+            };
+            query.Terms(Term!);
+            var report = GetAddressBook(InputObject).Search(query, cancellationToken: CancelToken);
             if (ResultsOnly.IsPresent) {
                 foreach (var result in report.Results) WriteObject(result);
             } else {
                 WriteObject(report);
             }
-            foreach (var diagnostic in report.Diagnostics) {
-                var message = $"{diagnostic.Code}: {diagnostic.Message}";
-                if (diagnostic.Severity == OfficeDiagnosticSeverity.Error) {
-                    WriteError(new ErrorRecord(new InvalidDataException(message), diagnostic.Code,
-                        ErrorCategory.InvalidData, InputObject));
-                } else if (diagnostic.Severity == OfficeDiagnosticSeverity.Warning) {
-                    WriteWarning(message);
-                } else {
-                    WriteVerbose(message);
-                }
-            }
+            WriteEmailDiagnostics(report.Diagnostics, InputObject);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {

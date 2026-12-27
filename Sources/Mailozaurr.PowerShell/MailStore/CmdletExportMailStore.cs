@@ -23,9 +23,9 @@ namespace Mailozaurr.PowerShell;
 ///   <code>Export-MailStore -InputObject $data -OutputPath './archive.mbox' -Format Mbox -FolderId $folder.Id -IncludeDescendants</code>
 /// </example>
 [Cmdlet(VerbsData.Export, "MailStore", SupportsShouldProcess = true)]
-[OutputType(typeof(EmailStoreExportReport), typeof(EmailStoreMboxExportReport))]
+[OutputType(typeof(EmailStoreExportReport))]
 public sealed class CmdletExportMailStore : MailStoreCmdletBase {
-    /// <summary>An Import-MailData result containing a store, or a native EmailStoreSession.</summary>
+    /// <summary>An Import-MailData result containing a store, or a native EmailStore.</summary>
     [Parameter(Mandatory = true)]
     [Alias("Store")]
     [ValidateNotNull]
@@ -88,48 +88,51 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
         string? outputPath = OutputPath;
         if (string.IsNullOrWhiteSpace(outputPath)) return Task.CompletedTask;
         try {
-            EmailStoreSession session = GetStoreSession(InputObject);
+            EmailStore store = GetStore(InputObject);
             string destination = GetUnresolvedProviderPathFromPSPath(outputPath);
             if (!ShouldProcess(destination, $"Export mail store as {Format}")) return Task.CompletedTask;
 
-            var selection = new EmailStoreSelection {
+            var scope = new EmailStoreScope {
                 FolderId = ParseFolderId(FolderId),
                 IncludeDescendants = IncludeDescendants.IsPresent,
                 IncludeAssociatedItems = IncludeAssociatedItems.IsPresent,
-                IncludeOrphanedItems = IncludeOrphanedItems.IsPresent,
-                MaxItems = MaxItems
-            };
-            var output = new EmailStoreOutput {
-                PreserveFolderHierarchy = !Flatten.IsPresent,
-                WriteManifest = !NoManifest.IsPresent,
-                ContinueOnError = !StopOnError.IsPresent
+                IncludeOrphanedItems = IncludeOrphanedItems.IsPresent
             };
             OfficeFileConflictPolicy fileConflict = Force.IsPresent
                 ? OfficeFileConflictPolicy.Replace
                 : OfficeFileConflictPolicy.Fail;
             OfficeLossPolicy lossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail;
-            OfficeConversionReport report;
+            // Nearly every received message has a DKIM signature. One that no longer matches is removed with a warning, also without -AllowLoss.
+            const OfficeSignatureMutationPolicy signaturePolicy = OfficeSignatureMutationPolicy.RemoveInvalidatedSignatures;
+            EmailStoreExportReport report;
             try {
                 if (Format.Equals("Mbox", StringComparison.OrdinalIgnoreCase)) {
-                    report = session.SaveAsMbox(destination, new EmailStoreMboxExportOptions {
-                        Selection = selection,
+                    report = store.SaveAsMbox(destination, new EmailStoreMboxExportOptions {
+                        Scope = scope,
+                        MaxItems = MaxItems,
                         ContinueOnError = !StopOnError.IsPresent,
                         FileConflict = fileConflict,
-                        LossPolicy = lossPolicy
+                        LossPolicy = lossPolicy,
+                        MessageOptions = { SignatureMutationPolicy = signaturePolicy }
                     }, CancelToken);
                 } else if (Format.Equals("Maildir", StringComparison.OrdinalIgnoreCase) ||
                            Format.Equals("Emlx", StringComparison.OrdinalIgnoreCase)) {
-                    report = session.SaveAsMailDirectory(destination, new EmailStoreNativeDirectoryExportOptions {
+                    report = store.SaveAsMailDirectory(destination, new EmailStoreMailDirectoryExportOptions {
                         Format = Format.Equals("Maildir", StringComparison.OrdinalIgnoreCase)
-                            ? EmailStoreNativeDirectoryFormat.Maildir
-                            : EmailStoreNativeDirectoryFormat.Emlx,
-                        Selection = selection,
-                        Output = output,
+                            ? EmailStoreMailDirectoryFormat.Maildir
+                            : EmailStoreMailDirectoryFormat.Emlx,
+                        Scope = scope,
+                        MaxItems = MaxItems,
+                        PreserveFolderHierarchy = !Flatten.IsPresent,
+                        WriteManifest = !NoManifest.IsPresent,
+                        ContinueOnError = !StopOnError.IsPresent,
                         FileConflict = fileConflict,
-                        LossPolicy = lossPolicy
+                        LossPolicy = lossPolicy,
+                        MessageOptions = { SignatureMutationPolicy = signaturePolicy }
                     }, CancelToken);
                 } else {
-                    report = session.SaveAsMessages(destination, new EmailStoreExportOptions {
+                    bool isEml = Format.Equals("Eml", StringComparison.OrdinalIgnoreCase);
+                    report = store.SaveAsMessages(destination, new EmailStoreExportOptions {
                         Format = Format.ToUpperInvariant() switch {
                             "EML" => EmailFileFormat.Eml,
                             "MSG" => EmailFileFormat.OutlookMsg,
@@ -137,22 +140,23 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                             "TNEF" => EmailFileFormat.Tnef,
                             _ => throw new PSArgumentException($"Unsupported mail-store export format '{Format}'.")
                         },
-                        Selection = selection,
-                        Output = output,
+                        Scope = scope,
+                        MaxItems = MaxItems,
+                        PreserveFolderHierarchy = !Flatten.IsPresent,
+                        WriteManifest = !NoManifest.IsPresent,
+                        ContinueOnError = !StopOnError.IsPresent,
                         FileConflict = fileConflict,
-                        LossPolicy = lossPolicy
+                        LossPolicy = lossPolicy,
+                        // An Outlook file keeps the received header, so nothing is removed there.
+                        MessageOptions = { SignatureMutationPolicy = isEml ? signaturePolicy : null }
                     }, CancelToken);
                 }
-            } catch (OfficeConversionException exception) when (
-                exception.Report is EmailStoreExportReport or EmailStoreMboxExportReport) {
+            } catch (OfficeConversionException exception) when (exception.Report is EmailStoreExportReport refused) {
                 // A refused loss still has a report that says which items were written and why others were not.
-                report = (OfficeConversionReport)exception.Report;
+                report = refused;
             }
-            IReadOnlyList<EmailStoreDiagnostic> diagnostics = report is EmailStoreMboxExportReport mbox
-                ? mbox.NativeDiagnostics
-                : ((EmailStoreExportReport)report).NativeDiagnostics;
             WriteObject(report);
-            WriteStoreDiagnostics(diagnostics, destination);
+            WriteEmailDiagnostics(report.NativeDiagnostics, destination);
         } catch (OperationCanceledException) when (CancelToken.IsCancellationRequested) {
             throw;
         } catch (Exception exception) {

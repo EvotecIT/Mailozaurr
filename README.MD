@@ -250,7 +250,7 @@ Get-ChildItem '.\Outbox' -Filter *.msg | Send-EmailMessage @smtp -To 'archive@ex
 $mail = Import-MailFile '.\question.eml'
 $me = [OfficeIMO.Email.EmailAddress]::new('support@example.com', 'Support')
 try {
-    [OfficeIMO.Email.EmailComposer]::Reply($mail.OfficeDocument, $me, 'It is fixed now.') | Send-EmailMessage @smtp
+    $mail.OfficeDocument.Reply($me, 'It is fixed now.') | Send-EmailMessage @smtp
 } finally {
     $mail.Dispose()
 }
@@ -305,7 +305,7 @@ Import-MailFile './message.msg' | Export-MailFile './message.eml'
 Import-MailFile './message.eml' | Export-MailFile './message.msg'
 ```
 
-EML has no place for some Outlook metadata, so converting MSG to EML stops with an error when that metadata would be lost. Add `-AllowLoss` to write the message without it.
+Ordinary Outlook messages convert to EML as they are. EML has no place for some Outlook data, such as follow-up flags, votes or the mark that you replied, and converting stops with an error when a message has any. Add `-AllowLoss` to write the message without it.
 
 `Export-MailFile` consumes and disposes each input message after an attempted export, including when conversion reports an error. Previewed or rejected operations such as `-WhatIf` or an existing destination without `-Force` leave the message open. Add `-KeepInputOpen` when a retained `$mail` variable must remain usable after export. Add `-Force` to replace an existing destination or `-PassThru` to return its `FileInfo`. Use `-IncludeHeaders` when merged headers are needed, `-ExcludeAttachments` for message metadata only, or `-ExcludeAttachmentContent` to retain attachment names and sizes without loading decoded bytes. EML input also exposes its native `MimeMessage`; MSG input can produce one with `$mail.ToMimeMessage()` when it needs to enter a Mailozaurr cryptography workflow. To send a file, see [Sending an existing message](#sending-an-existing-message).
 
@@ -365,8 +365,8 @@ try {
 using OfficeIMO.Email.Data;
 using OfficeIMO.Email.Store;
 
-using EmailDataOpenResult data = EmailDataArtifact.Open("offline.ost");
-EmailStoreSession store = data.Store ?? throw new InvalidDataException("Not a mail store.");
+using EmailDataArtifact data = EmailDataArtifact.Open("offline.ost");
+EmailStore store = data.Store ?? throw new InvalidDataException("Not a mail store.");
 foreach (EmailStoreFolderInfo folder in store.Folders) {
     Console.WriteLine($"{folder.Name}: {folder.ItemCount}");
 }
