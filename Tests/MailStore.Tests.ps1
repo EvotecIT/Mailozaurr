@@ -229,18 +229,46 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         }
     }
 
-    It 'exports a DKIM-signed message with AllowLoss as <Format>' -ForEach @{ Format = 'Eml' }, @{ Format = 'Mbox' }, @{ Format = 'Maildir' } {
+    It 'copies a DKIM-signed message as <Format>' -ForEach @{ Format = 'Eml' }, @{ Format = 'Mbox' }, @{ Format = 'Maildir' } {
         $source = Join-Path $TestDrive "dkim-$Format.mbox"
         [IO.File]::WriteAllText($source, "From a@example.test Thu Jan  2 08:00:00 2020`nDKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA`nFrom: a@example.test`nDate: Thu, 02 Jan 2020 08:00:00 +0000`nSubject: News`n`nBody`n`n")
         $data = Import-MailData $source -ErrorAction Stop
         try {
-            $report = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive "dkim-out-$Format") -Format $Format -AllowLoss -WarningVariable warnings -WarningAction SilentlyContinue -ErrorAction Stop
+            $report = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive "dkim-out-$Format") -Format $Format -WarningVariable warnings -ErrorAction Stop
         } finally {
             $data | Close-MailData
         }
 
         $report.ItemsWritten | Should -Be 1
-        $warnings -join "`n" | Should -Match 'EMAIL_TRANSPORT_SIGNATURE_INVALIDATED'
+        $warnings | Should -BeNullOrEmpty
+        [IO.File]::ReadAllText(($report.Entries[0].DestinationPath)) | Should -Match 'DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA'
+    }
+
+    It 'leaves out a DKIM signature with a warning when the message has to be written again' {
+        $folder = Join-Path $TestDrive 'dkim-source'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        $source = Join-Path $folder 'message.eml'
+        [IO.File]::WriteAllText($source, "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA`r`nFrom: a@example.test`r`nTo: b@example.test`r`nDate: Thu, 02 Jan 2020 08:00:00 +0000`r`nSubject: News`r`n`r`nBody`r`n")
+        $pst = Join-Path $TestDrive 'dkim.pst'
+        $msg = Join-Path $TestDrive 'dkim.msg'
+        $null = ConvertTo-MailPst $folder $pst -WarningAction SilentlyContinue -ErrorAction Stop
+        Import-MailFile $source | Export-MailFile -OutputPath $msg -ErrorAction Stop
+        $data = Import-MailData $pst -ErrorAction Stop
+        try {
+            $report = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive 'dkim-pst') -Format Eml -WarningVariable storeWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+        $converted = ConvertFrom-MsgToEml $msg (Join-Path $TestDrive 'dkim-msg') -WarningVariable convertWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+        $file = Join-Path $TestDrive 'dkim-file.eml'
+        Import-MailFile $msg | Export-MailFile -OutputPath $file -WarningVariable fileWarnings -WarningAction SilentlyContinue -ErrorAction Stop
+
+        foreach ($warnings in $storeWarnings, $convertWarnings, $fileWarnings) {
+            $warnings -join "`n" | Should -Match 'EMAIL_TRANSPORT_SIGNATURE_INVALIDATED'
+        }
+        foreach ($path in $report.Entries[0].DestinationPath, $converted.EmlFile, $file) {
+            [IO.File]::ReadAllText($path) | Should -Not -Match 'DKIM-Signature'
+        }
     }
 
     It 'says which files of a directory were left out' {

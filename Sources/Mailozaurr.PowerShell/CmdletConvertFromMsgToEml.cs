@@ -69,12 +69,15 @@ public sealed class CmdletConvertFromMsgToEml : AsyncPSCmdlet {
             return Task.CompletedTask;
         }
 
-        var options = new EmailSaveOptions { LossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail };
+        // The default loss policy refuses lost content, but not a DKIM signature that no longer matches. A chosen Fail refuses both.
+        var options = new EmailSaveOptions();
+        if (AllowLoss.IsPresent) options.LossPolicy = OfficeLossPolicy.Report;
         string[] inputPaths = PowerShellFileSystemPath.ResolveInputFiles(this, InputPath);
         string outputFolder = PowerShellFileSystemPath.Resolve(SessionState, OutputFolder);
         var outputMessage = EmailMessage.ConvertMsgToEml(inputPaths, outputFolder, Force, options);
         foreach (var obj in outputMessage) {
             WriteObject(obj);
+            foreach (string warning in obj.Warnings) WriteWarning($"{obj.MsgFile}: {warning}");
             if (!obj.Status) {
                 WriteError(new ErrorRecord(new IOException($"'{obj.MsgFile}' was not converted: {obj.Error}"),
                     "MailFileConversionFailed", ErrorCategory.WriteError, obj.MsgFile));

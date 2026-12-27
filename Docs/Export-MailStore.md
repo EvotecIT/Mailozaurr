@@ -49,7 +49,7 @@ Export-MailStore -InputObject $data -OutputPath './archive.mbox' -Format Mbox -F
 ## PARAMETERS
 
 ### -AllowLoss
-Allows unsupported source metadata to be omitted from exported messages, and also DKIM and ARC signatures that no longer match a message that is written again.
+Allows unsupported source metadata to be omitted from exported messages.
 
 ```yaml
 Type: SwitchParameter

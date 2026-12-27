@@ -92,10 +92,10 @@ public static class EmailMessage {
         string tempFile = CreateTempOutputPath(emlFile);
         try {
             using MailFileMessage source = MailFileMessage.Load(msgFile, RichReadOptions());
-            MailFileDocumentIO.Save(source.OfficeDocument, tempFile, options, EmailFileFormat.Eml);
+            EmailSaveReport report = MailFileDocumentIO.Save(source.OfficeDocument, tempFile, options, EmailFileFormat.Eml);
             return TryFinalizeConvertedFile(tempFile, emlFile.FullName, force, "EML file already exists",
                 out string? error)
-                ? new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Status = true }
+                ? new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Status = true, Warnings = Warnings(report) }
                 : new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Error = error };
         } catch (Exception ex) {
             return new MsgConversionResult {
@@ -124,11 +124,11 @@ public static class EmailMessage {
         try {
             using MailFileMessage source = await MailFileMessage.LoadAsync(msgFile, RichReadOptions(), cancellationToken)
                 .ConfigureAwait(false);
-            await MailFileDocumentIO.SaveAsync(source.OfficeDocument, tempFile, options, EmailFileFormat.Eml,
+            EmailSaveReport report = await MailFileDocumentIO.SaveAsync(source.OfficeDocument, tempFile, options, EmailFileFormat.Eml,
                 cancellationToken).ConfigureAwait(false);
             return TryFinalizeConvertedFile(tempFile, emlFile.FullName, force, "EML file already exists",
                 out string? error)
-                ? new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Status = true }
+                ? new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Status = true, Warnings = Warnings(report) }
                 : new MsgConversionResult { MsgFile = msgFile.FullName, EmlFile = emlFile.FullName, Error = error };
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
@@ -165,6 +165,10 @@ public static class EmailMessage {
         string? directory = targetFile.DirectoryName;
         if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
     }
+
+    private static string[] Warnings(EmailSaveReport report) => report.NativeDiagnostics
+        .Where(item => item.Severity == OfficeIMO.OfficeDiagnosticSeverity.Warning)
+        .Select(item => $"{item.Code}: {item.Message}").ToArray();
 
     private static EmlConversionResult MissingEml(FileInfo source, FileInfo target) => new EmlConversionResult {
         EmlFile = source.FullName,

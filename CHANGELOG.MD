@@ -46,9 +46,9 @@
   - `ItemsWritten` was `ConvertedItems`, `WrittenItems` or `SucceededCount`, and `ItemCount` in `WriteReport`.
   - `ItemsScanned` was `InspectedItems` or `ItemsExamined`.
   - `ItemsSkipped` was `SkippedItems`, and `ItemsFailed` of an export was `FailedCount`.
-- `Export-MailStore -AllowLoss` writes messages with a DKIM or ARC signature. It refused them before, because a message that is written again no longer matches its signature. That signature is left out, with a warning.
+- `Export-MailStore`, `Export-MailFile` and `ConvertFrom-MsgToEml` write received messages with a DKIM or ARC signature without `-AllowLoss`. They refused them before, because a message that is written again no longer matches its signature. That signature is left out, with a warning. `EmailMessage.ConvertMsgToEml` lists it in the new `Warnings` of its result.
 - Reader options have shorter names, such as `MaxItems`, `MaxFolders` and `MaxAttachments`. The [OfficeIMO upgrade guide](https://github.com/EvotecIT/OfficeIMO/blob/master/MIGRATION.md) lists all of them.
-- `Export-MailStore` keeps the signature of signed messages from mbox, Maildir, EMLX, DBX and Zimbra sources, for every format except MSG, OFT and TNEF. It broke the signature before, or refused the message without `-AllowLoss`.
+- `Export-MailStore` copies the original messages, with their signatures, from mbox, Maildir, EMLX, DBX and Zimbra sources, for every format except MSG, OFT and TNEF. It broke the signature before, or refused the message.
 - **Data loss in earlier versions:** a folder with Outlook files (`.msg`, `.oft`) gave an empty PST, export or search result without a warning. The folder reader only reads EML, MIME, EMLX and Maildir messages. `ConvertTo-MailPst`, `Export-MailStore`, `Merge-MailStore` and `Search-MailStore` now warn with the number of files they left out, also when other files in the folder were read, and when a folder has files but no messages. `Copy-MailToMailbox` counts it as failed. Check PST files that you made from such folders before you delete the originals.
 - `Copy-MailToMailbox` also reports a failure when a damaged store can't list all of its messages, and `Search-MailStore` writes a warning. Both only used the messages they found before, without a word about the rest.
 - In .NET, the split settings of a mailbox export to PST no longer have `PerItemOverheadBytes`.

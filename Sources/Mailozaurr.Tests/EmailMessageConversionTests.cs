@@ -74,6 +74,7 @@ public class EmailMessageConversionTests {
 
         Assert.Single(results);
         Assert.True(results[0].Status);
+        Assert.Contains(results[0].Warnings, warning => warning.StartsWith("EMAIL_SOURCE_METADATA_NOT_REPRESENTED_IN_EML", StringComparison.Ordinal));
         Assert.True(Directory.Exists(outputDir));
         Assert.True(File.Exists(Path.Combine(outputDir, "sample.eml")));
 

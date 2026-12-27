@@ -74,7 +74,7 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
     [Parameter]
     public SwitchParameter Force { get; set; }
 
-    /// <summary>Allows unsupported source metadata to be omitted from exported messages, and also DKIM and ARC signatures that no longer match a message that is written again.</summary>
+    /// <summary>Allows unsupported source metadata to be omitted from exported messages.</summary>
     [Parameter]
     public SwitchParameter AllowLoss { get; set; }
 
@@ -102,10 +102,8 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                 ? OfficeFileConflictPolicy.Replace
                 : OfficeFileConflictPolicy.Fail;
             OfficeLossPolicy lossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail;
-            // The signature policy is separate from the loss policy and refuses the message by default.
-            OfficeSignatureMutationPolicy signaturePolicy = AllowLoss.IsPresent
-                ? OfficeSignatureMutationPolicy.RemoveInvalidatedSignatures
-                : OfficeSignatureMutationPolicy.BlockSave;
+            // Nearly every received message has a DKIM signature. One that no longer matches is removed with a warning, also without -AllowLoss.
+            const OfficeSignatureMutationPolicy signaturePolicy = OfficeSignatureMutationPolicy.RemoveInvalidatedSignatures;
             EmailStoreExportReport report;
             try {
                 if (Format.Equals("Mbox", StringComparison.OrdinalIgnoreCase)) {
@@ -133,6 +131,7 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                         MessageOptions = { SignatureMutationPolicy = signaturePolicy }
                     }, CancelToken);
                 } else {
+                    bool isEml = Format.Equals("Eml", StringComparison.OrdinalIgnoreCase);
                     report = store.SaveAsMessages(destination, new EmailStoreExportOptions {
                         Format = Format.ToUpperInvariant() switch {
                             "EML" => EmailFileFormat.Eml,
@@ -148,7 +147,8 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                         ContinueOnError = !StopOnError.IsPresent,
                         FileConflict = fileConflict,
                         LossPolicy = lossPolicy,
-                        MessageOptions = { SignatureMutationPolicy = signaturePolicy }
+                        // An Outlook file keeps the received header, so nothing is removed there.
+                        MessageOptions = { SignatureMutationPolicy = isEml ? signaturePolicy : null }
                     }, CancelToken);
                 }
             } catch (OfficeConversionException exception) when (exception.Report is EmailStoreExportReport refused) {
