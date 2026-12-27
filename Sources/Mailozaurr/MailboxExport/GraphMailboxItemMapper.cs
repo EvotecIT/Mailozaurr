@@ -201,7 +201,7 @@ internal static class GraphMailboxItemMapper {
                 long windowTicks = Math.Max(0, lowerBound.UtcTicks - TimeSpan.TicksPerDay);
                 OutlookRecurrenceExpansionResult expansion = mapped.Expand(
                     new OutlookRecurrenceExpansionOptions { WindowStart = new DateTime(windowTicks) });
-                if (expansion.Truncated) return false;
+                if (expansion.WasTruncated) return false;
                 OutlookRecurrenceOccurrence? final = expansion.Occurrences.LastOrDefault();
                 if (final == null) return true;
                 if (final.Sequence != mapped.OccurrenceCount) return false;

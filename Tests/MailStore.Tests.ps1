@@ -77,9 +77,9 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $script:pstOne | Should -Exist
         $script:pstTwo | Should -Exist
         $script:conversionOne.SourceFormat.ToString() | Should -Be 'MailboxDirectory'
-        $script:conversionOne.ConvertedItems | Should -Be 2
+        $script:conversionOne.ItemsWritten | Should -Be 2
         $script:conversionOne.Verification | Should -BeNullOrEmpty
-        $script:conversionTwo.ConvertedItems | Should -Be 1
+        $script:conversionTwo.ItemsWritten | Should -Be 1
     }
 
     It 'keeps single-destination write commands off the pipeline' {
@@ -116,7 +116,7 @@ Describe 'OfficeIMO.Email mail-store workflows' {
 
         $report.GetType().FullName | Should -Be 'OfficeIMO.Email.Store.EmailStorePstSplitReport'
         $report.IsSuccessful | Should -BeTrue
-        $report.WrittenItems | Should -Be 3
+        $report.ItemsWritten | Should -Be 3
         @($report.Parts).Count | Should -Be 3
         $total = 0
         foreach ($number in 1..3) {
@@ -188,7 +188,7 @@ Describe 'OfficeIMO.Email mail-store workflows' {
 
         $report.IsValid | Should -BeTrue
         $report.IsComplete | Should -BeTrue
-        $report.ItemsExamined | Should -Be 2
+        $report.ItemsScanned | Should -Be 2
         $report.StructuralIntegritySupported | Should -BeTrue
     }
 
@@ -214,10 +214,10 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $maildir = Export-MailStore -InputObject $script:data -OutputPath $maildirPath -Format Maildir -Flatten -AllowLoss -ErrorAction Stop
         $emlx = Export-MailStore -InputObject $script:data -OutputPath $emlxPath -Format Emlx -Flatten -AllowLoss -ErrorAction Stop
 
-        $eml.SucceededCount | Should -Be 2
-        $mbox.SucceededCount | Should -Be 2
-        $maildir.SucceededCount | Should -Be 2
-        $emlx.SucceededCount | Should -Be 2
+        $eml.ItemsWritten | Should -Be 2
+        $mbox.ItemsWritten | Should -Be 2
+        $maildir.ItemsWritten | Should -Be 2
+        $emlx.ItemsWritten | Should -Be 2
         $mboxPath | Should -Exist
 
         $mboxData = Import-MailData $mboxPath -ErrorAction Stop
@@ -227,6 +227,20 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         } finally {
             $mboxData | Close-MailData
         }
+    }
+
+    It 'exports a DKIM-signed message with AllowLoss as <Format>' -ForEach @{ Format = 'Eml' }, @{ Format = 'Mbox' }, @{ Format = 'Maildir' } {
+        $source = Join-Path $TestDrive "dkim-$Format.mbox"
+        [IO.File]::WriteAllText($source, "From a@example.test Thu Jan  2 08:00:00 2020`nDKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA`nFrom: a@example.test`nDate: Thu, 02 Jan 2020 08:00:00 +0000`nSubject: News`n`nBody`n`n")
+        $data = Import-MailData $source -ErrorAction Stop
+        try {
+            $report = Export-MailStore -InputObject $data -OutputPath (Join-Path $TestDrive "dkim-out-$Format") -Format $Format -AllowLoss -WarningVariable warnings -WarningAction SilentlyContinue -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+
+        $report.ItemsWritten | Should -Be 1
+        $warnings -join "`n" | Should -Match 'EMAIL_TRANSPORT_SIGNATURE_INVALIDATED'
     }
 
     It 'says which files of a directory were left out' {
@@ -253,8 +267,8 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         $report = Merge-MailStore $script:pstOne, $script:pstTwo $mergedPath -ErrorAction Stop
 
         $mergedPath | Should -Exist
-        $report.WrittenItems | Should -Be 3
-        $report.SkippedItems | Should -Be 0
+        $report.ItemsWritten | Should -Be 3
+        $report.ItemsSkipped | Should -Be 0
     }
 
     It 'does not create export, conversion, or merge output under WhatIf' {

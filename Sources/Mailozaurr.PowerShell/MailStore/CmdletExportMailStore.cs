@@ -74,7 +74,7 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
     [Parameter]
     public SwitchParameter Force { get; set; }
 
-    /// <summary>Allows unsupported source metadata to be omitted from exported messages.</summary>
+    /// <summary>Allows unsupported source metadata to be omitted from exported messages, and also DKIM and ARC signatures that no longer match a message that is written again.</summary>
     [Parameter]
     public SwitchParameter AllowLoss { get; set; }
 
@@ -102,6 +102,10 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                 ? OfficeFileConflictPolicy.Replace
                 : OfficeFileConflictPolicy.Fail;
             OfficeLossPolicy lossPolicy = AllowLoss.IsPresent ? OfficeLossPolicy.Report : OfficeLossPolicy.Fail;
+            // The signature policy is separate from the loss policy and refuses the message by default.
+            OfficeSignatureMutationPolicy signaturePolicy = AllowLoss.IsPresent
+                ? OfficeSignatureMutationPolicy.RemoveInvalidatedSignatures
+                : OfficeSignatureMutationPolicy.BlockSave;
             EmailStoreExportReport report;
             try {
                 if (Format.Equals("Mbox", StringComparison.OrdinalIgnoreCase)) {
@@ -110,7 +114,8 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                         MaxItems = MaxItems,
                         ContinueOnError = !StopOnError.IsPresent,
                         FileConflict = fileConflict,
-                        LossPolicy = lossPolicy
+                        LossPolicy = lossPolicy,
+                        MessageOptions = { SignatureMutationPolicy = signaturePolicy }
                     }, CancelToken);
                 } else if (Format.Equals("Maildir", StringComparison.OrdinalIgnoreCase) ||
                            Format.Equals("Emlx", StringComparison.OrdinalIgnoreCase)) {
@@ -124,7 +129,8 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                         WriteManifest = !NoManifest.IsPresent,
                         ContinueOnError = !StopOnError.IsPresent,
                         FileConflict = fileConflict,
-                        LossPolicy = lossPolicy
+                        LossPolicy = lossPolicy,
+                        MessageOptions = { SignatureMutationPolicy = signaturePolicy }
                     }, CancelToken);
                 } else {
                     report = store.SaveAsMessages(destination, new EmailStoreExportOptions {
@@ -141,7 +147,8 @@ public sealed class CmdletExportMailStore : MailStoreCmdletBase {
                         WriteManifest = !NoManifest.IsPresent,
                         ContinueOnError = !StopOnError.IsPresent,
                         FileConflict = fileConflict,
-                        LossPolicy = lossPolicy
+                        LossPolicy = lossPolicy,
+                        MessageOptions = { SignatureMutationPolicy = signaturePolicy }
                     }, CancelToken);
                 }
             } catch (OfficeConversionException exception) when (exception.Report is EmailStoreExportReport refused) {
