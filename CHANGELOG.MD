@@ -28,6 +28,7 @@
 - `Get-EmailGraphMessage -MgGraphRequest -Delete` deletes the messages it finds, on every page or up to `-Limit`, and returns them like the command does with a connection. It ignored `-Delete` before.
 - `Clear-GraphJunk -MgGraphRequest` reads every page and applies its skip parameters. It could not delete anything before.
 - `Get-EmailGraphMessage` applies `-Priority`, which it ignored before. An `or` in `-Filter` no longer goes around the other conditions.
+- Sending an existing message warns when the DKIM, DomainKeys or ARC signatures of its original delivery are removed. That happens with an Outlook file, with changed headers, and with every ARC signature. The warning is also in `PreparedMessage.Warnings`, in `SendResult.Warnings`, and in the output of `mailozaurr send` and the MCP tools.
 - A signed Outlook message (`.msg`) with an added or removed attachment or a changed RTF body is refused instead of being sent without the change.
 - An IMAP folder given as `Parent/Sent.Items` without a separate name is recognized as the Sent folder.
 

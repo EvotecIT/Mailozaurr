@@ -101,7 +101,7 @@ public static class PreparedMailFile {
             throw new MessageContentException($"{failure}: {exception.Message}", exception);
         }
         ThrowIfErrors(conversion.Diagnostics, failure);
-        return PreparedMessage.FromMimeMessage(conversion.Message ?? throw new MessageContentException(failure + "."));
+        return PreparedMessage.FromMimeMessage(conversion.Message ?? throw new MessageContentException(failure + "."), RemovesSignature(conversion));
     }
 
     /// <summary>Converts a document for storage in a mailbox. What can't be kept is listed, not refused.</summary>
@@ -130,8 +130,11 @@ public static class PreparedMailFile {
             throw new MessageContentException("The protected message can't be sent. Use its .eml file.");
         }
         SetProtectedPayload(conversion.Message, payload);
-        return PreparedMessage.FromMimeMessage(conversion.Message);
+        return PreparedMessage.FromMimeMessage(conversion.Message, RemovesSignature(conversion));
     }
+
+    private static bool RemovesSignature(MailFileMimeMessageConversionResult conversion) =>
+        conversion.Diagnostics.Any(item => item.Code == "EMAIL_TRANSPORT_SIGNATURE_INVALIDATED");
 
     private static void SetProtectedPayload(MimeMessage message, MimeEntity payload) {
         if (payload is MimePart part) {

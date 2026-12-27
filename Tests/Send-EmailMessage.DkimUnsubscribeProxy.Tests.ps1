@@ -141,6 +141,15 @@ Describe 'Send-EmailMessage DKIM and unsubscribe headers' {
         { Send-EmailMessage @arguments @Extra -WhatIf -ErrorAction Stop } | Should -Throw $Message
     }
 
+    It 'warns when a sent message loses its old DKIM signature' {
+        $path = Join-Path $TestDrive 'received.eml'
+        "DKIM-Signature: v=1; d=example.com`r`nFrom: a@example.com`r`nTo: b@example.com`r`nSubject: Old`r`n`r`nBody`r`n" | Set-Content -LiteralPath $path -NoNewline
+
+        $null = Send-EmailMessage -Content $path -Subject 'New' -Server '127.0.0.1' -WhatIf -WarningVariable warnings -WarningAction SilentlyContinue
+
+        @($warnings) -match 'DKIM' | Should -HaveCount 1
+    }
+
     It 'rejects List-Unsubscribe with Microsoft Graph' {
         $credential = [pscredential]::new('client@tenant', (ConvertTo-SecureString 'x' -AsPlainText -Force))
         { Send-EmailMessage -From 'sender@example.com' -To 'recipient@example.com' -Subject 's' -Text 't' -Graph -Credential $credential `

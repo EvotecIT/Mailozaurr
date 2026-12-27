@@ -124,7 +124,7 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
         if (result.Succeeded && result.RejectedRecipients.Count > 0) {
             WriteWarning($"Rejected recipients: {string.Join(", ", result.RejectedRecipients)}");
         }
-        foreach (string error in result.PostSendErrors) WriteWarning(error);
+        foreach (string warning in result.PostSendErrors.Concat(result.Warnings)) WriteWarning(warning);
         WriteOperationResult(result, result);
     }
 

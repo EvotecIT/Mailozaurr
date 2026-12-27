@@ -47,4 +47,6 @@ public sealed class SendResult : OperationResult {
     public string? ResponseText { get; set; }
     /// <summary>Failures after confirmed acceptance; these do not make delivery retryable.</summary>
     public IReadOnlyList<string> PostSendErrors { get; set; } = Array.Empty<string>();
+    /// <summary>What was sent differently from a prepared message, such as a removed DKIM signature.</summary>
+    public IReadOnlyList<string> Warnings { get; set; } = Array.Empty<string>();
 }

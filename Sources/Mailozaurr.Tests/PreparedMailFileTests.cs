@@ -246,6 +246,23 @@ public sealed class PreparedMailFileTests : IDisposable {
     }
 
     [Fact]
+    public async Task SendingAnOutlookFileOfASignedMessageReportsTheRemovedSignature() {
+        using var source = MailFileReader.Read(Write("in.eml", "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=a; h=from; bh=AAAA; b=BBBB\r\n" +
+            "From: author@example.test\r\nTo: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n"));
+        string msg = Path.Combine(_folder, "out.msg");
+        source.OfficeDocument.Save(msg, new EmailSaveOptions { Format = EmailFileFormat.OutlookMsg });
+        var inbox = new InMemoryMailInbox();
+        var profiles = new InMemoryMailProfileStore();
+        await profiles.SaveAsync(new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp });
+        var service = new RoutedMailSendService(profiles, new[] { inbox.CreateSendHandler(MailProfileKind.Smtp) });
+
+        var result = await service.SendAsync(new SendMessageRequest { ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(msg) });
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Contains("DKIM", Assert.Single(result.Warnings));
+    }
+
+    [Fact]
     public async Task ProfileSendUsesTheFileAndAddsOnlyAMissingSender() {
         string path = Write("draft.eml", "To: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n");
         var profile = new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp, DefaultSender = "default@example.test" };

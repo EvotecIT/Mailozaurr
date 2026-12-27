@@ -94,7 +94,10 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
 
         try {
             ResolveDeliveryOptions();
-            if (_prepared != null) _prepared = _prepared.WithOverrides(CreateOverrides());
+            if (_prepared != null) {
+                _prepared = _prepared.WithOverrides(CreateOverrides());
+                foreach (string warning in _prepared.Warnings) WriteWarning(warning);
+            }
             if (SendGrid || EmailProvider == EmailProvider.SendGrid) {
                 ProcessSendGrid(fromEmail, fromName);
             } else if (EmailProvider == EmailProvider.Mailgun) {

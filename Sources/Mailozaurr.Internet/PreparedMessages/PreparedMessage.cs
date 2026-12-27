@@ -22,13 +22,19 @@ public sealed class PreparedMessage {
 
     private readonly MimeMessage _message;
 
-    private PreparedMessage(MimeMessage message) {
+    private PreparedMessage(MimeMessage message, bool signaturesRemoved) {
         _message = message;
+        Warnings = signaturesRemoved
+            ? new[] { "The DKIM, DomainKeys or ARC signatures of the original delivery were removed. The message is sent without them." }
+            : Array.Empty<string>();
         IsProtected = MimeProtection.IsProtected(message.Body);
     }
 
     /// <summary>Whether the message contains S/MIME or PGP protected content. Only its recipients can be overridden.</summary>
     public bool IsProtected { get; }
+
+    /// <summary>What is sent differently from the original, such as a removed DKIM, DomainKeys or ARC signature.</summary>
+    public IReadOnlyList<string> Warnings { get; }
 
     /// <summary>Address the message is sent from: Sender when present, otherwise the first From address.</summary>
     public MailboxAddress? Sender => _message.Sender ?? _message.From.Mailboxes.FirstOrDefault();
@@ -42,7 +48,9 @@ public sealed class PreparedMessage {
     /// <summary>Uses a copy of a MIME message.</summary>
     /// <param name="message">Message to send. It is not modified.</param>
     /// <exception cref="MessageContentException">The message has headers only, or its content can't be read.</exception>
-    public static PreparedMessage FromMimeMessage(MimeMessage message) {
+    public static PreparedMessage FromMimeMessage(MimeMessage message) => FromMimeMessage(message, signaturesRemoved: false);
+
+    internal static PreparedMessage FromMimeMessage(MimeMessage message, bool signaturesRemoved) {
         if (message == null) throw new ArgumentNullException(nameof(message));
         // A mailbox search can return messages with headers only. A loaded message always has a body, even an empty one.
         if (message.Body == null) throw new MessageContentException("Only the headers of the message are loaded, so its content would be lost. Load the complete message.");
@@ -52,7 +60,7 @@ public sealed class PreparedMessage {
         } catch (Exception exception) when (exception is IOException or ObjectDisposedException or NotSupportedException) {
             throw new MessageContentException($"The content of the message can't be read: {exception.Message}", exception);
         }
-        return Prepare(copy);
+        return Prepare(copy, signaturesRemoved);
     }
 
     /// <summary>Returns a copy with some headers replaced. The body stays the same.</summary>
@@ -69,8 +77,8 @@ public sealed class PreparedMessage {
         MimeMessage copy = MimeTransport.Copy(_message);
         overrides.ApplyTo(copy);
         // The signature of the original transport covers headers that just changed.
-        RemoveHeaders(copy, header => header.Id is HeaderId.DkimSignature or HeaderId.DomainKeySignature);
-        return new PreparedMessage(copy);
+        bool removed = RemoveHeaders(copy, header => header.Id is HeaderId.DkimSignature or HeaderId.DomainKeySignature);
+        return new PreparedMessage(copy, removed || Warnings.Count > 0);
     }
 
     /// <summary>Creates an independent message for a transport, including its Bcc header.</summary>
@@ -86,16 +94,21 @@ public sealed class PreparedMessage {
     /// <summary>Identifies a queued message: its Message-ID, or an own value for each submission of a prepared message.</summary>
     internal static string? GetQueueId(MimeMessage message) => QueueIds.TryGetValue(message, out string? id) ? id : message.MessageId;
 
-    private static PreparedMessage Prepare(MimeMessage message) {
-        RemoveHeaders(message, header => DeliveryHeader.IsMatch(header.Field));
+    private static PreparedMessage Prepare(MimeMessage message, bool signaturesRemoved) {
+        signaturesRemoved |= RemoveHeaders(message, header => DeliveryHeader.IsMatch(header.Field));
         if (string.IsNullOrEmpty(message.MessageId)) message.MessageId = MimeKit.Utils.MimeUtils.GenerateMessageId();
         if (!message.Headers.Contains(HeaderId.Date)) message.Date = DateTimeOffset.Now;
-        return new PreparedMessage(message);
+        return new PreparedMessage(message, signaturesRemoved);
     }
 
-    private static void RemoveHeaders(MimeMessage message, Func<Header, bool> matches) {
+    /// <summary>Returns whether one of the removed headers was a transport signature.</summary>
+    private static bool RemoveHeaders(MimeMessage message, Func<Header, bool> matches) {
+        bool signature = false;
         for (int index = message.Headers.Count - 1; index >= 0; index--) {
-            if (matches(message.Headers[index])) message.Headers.RemoveAt(index);
+            if (!matches(message.Headers[index])) continue;
+            signature |= message.Headers[index].Id is HeaderId.DkimSignature or HeaderId.DomainKeySignature or HeaderId.ArcSeal or HeaderId.ArcMessageSignature;
+            message.Headers.RemoveAt(index);
         }
+        return signature;
     }
 }

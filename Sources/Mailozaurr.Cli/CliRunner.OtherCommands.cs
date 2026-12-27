@@ -161,6 +161,8 @@ public static partial class CliRunner {
         await WriteItemAsync(output, result, json, value => value.Message ?? (value.Queued
             ? $"Message queued: {value.QueueMessageId ?? "(unknown-id)"}"
             : $"Message sent: {value.ProviderMessageId ?? "(provider-id unavailable)"}")).ConfigureAwait(false);
+        // The JSON result has them too.
+        if (!json) foreach (string warning in result.Warnings) await error.WriteLineAsync($"Warning: {warning}").ConfigureAwait(false);
         return result.Succeeded ? 0 : 1;
     }
 
