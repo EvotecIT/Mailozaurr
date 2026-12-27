@@ -263,6 +263,21 @@ public sealed class PreparedMailFileTests : IDisposable {
     }
 
     [Fact]
+    public async Task SendingASignedMessageWithTheSenderOfTheProfileReportsTheRemovedSignature() {
+        string path = Write("signed.eml", "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=a; h=to; bh=AAAA; b=BBBB\r\n" +
+            "To: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n");
+        var inbox = new InMemoryMailInbox();
+        var profiles = new InMemoryMailProfileStore();
+        await profiles.SaveAsync(new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp, DefaultSender = "default@example.test" });
+        var service = new RoutedMailSendService(profiles, new[] { inbox.CreateSendHandler(MailProfileKind.Smtp) });
+
+        var result = await service.SendAsync(new SendMessageRequest { ProfileId = "mail", PreparedMessage = PreparedMailFile.Load(path) });
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Contains("DKIM", Assert.Single(result.Warnings));
+    }
+
+    [Fact]
     public async Task ProfileSendUsesTheFileAndAddsOnlyAMissingSender() {
         string path = Write("draft.eml", "To: one@example.test\r\nSubject: Report\r\n\r\nBody\r\n");
         var profile = new MailProfile { Id = "mail", DisplayName = "Mail", Kind = MailProfileKind.Smtp, DefaultSender = "default@example.test" };

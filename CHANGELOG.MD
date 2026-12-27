@@ -36,7 +36,7 @@
 
 - `Import-MailData` returns an `EmailDataArtifact`. The message of an email file is in `Email` instead of `EmailDocument`, and its load report in `EmailReport` instead of `Email`. A script that still reads `$data.EmailDocument` gets nothing, without an error.
 - `ConvertFrom-MsgToEml`, `Export-MailFile` and `Export-MailStore` convert ordinary Outlook messages without `-AllowLoss`. A message with something EML has no place for, such as a follow-up flag, a vote or the mark that you replied, is still refused without it.
-- `Search-MailStore` skips a message it can't read, writes a warning and returns the rest. A search without `-Term` stopped there before.
+- `Search-MailStore` skips a message it can't read, writes an error for it and returns the rest. A search without `-Term` stopped there before.
 - Search checkpoints saved with an earlier version of `Search-MailStore -Term` or `Search-MailAddressBook` can't be continued. Start those searches again. Checkpoints of a mailbox export to PST still work.
 - `Import-MailData`, `Search-MailStore`, `Export-MailStore`, `ConvertTo-MailPst` and `Copy-MailToMailbox` also read Zimbra TGZ exports and Notes NSF databases.
 - `Copy-MailToMailbox` uploads the original bytes of messages from Outlook Express DBX files and Zimbra exports.

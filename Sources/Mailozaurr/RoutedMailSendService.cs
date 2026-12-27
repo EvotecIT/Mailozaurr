@@ -42,7 +42,7 @@ public sealed class RoutedMailSendService : IMailSendService {
         }
 
         SendResult result = await handler.SendAsync(profile, request, cancellationToken).ConfigureAwait(false);
-        if (request.PreparedMessage != null) result.Warnings = request.PreparedMessage.Warnings;
+        if (request.PreparedMessage != null) result.Warnings = ProviderMailSendHandlerSupport.ResolvePreparedMessage(profile, request).Warnings;
         return result;
     }
 }
