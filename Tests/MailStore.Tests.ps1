@@ -244,6 +244,34 @@ Describe 'OfficeIMO.Email mail-store workflows' {
         [IO.File]::ReadAllText(($report.Entries[0].DestinationPath)) | Should -Match 'DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA'
     }
 
+    It 'copies a <Kind> message with an attached text to mbox without AllowLoss' -ForEach @(
+        @{ Kind = 'DKIM'; Signature = 'DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=s; h=From:Subject; bh=AAAA; b=AAAA' }
+        @{ Kind = 'S/MIME'; Signature = 'Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256; boundary=signed' }
+    ) {
+        $folder = Join-Path $TestDrive "text-$($Kind -replace '\W')"
+        $null = 'cur', 'new', 'tmp' | ForEach-Object { New-Item -ItemType Directory -Path (Join-Path $folder $_) -Force }
+        $content = "Content-Type: multipart/mixed; boundary=parts`n`n--parts`nContent-Type: text/plain`n`nBody`n--parts`nContent-Type: text/plain; name=a.txt`nContent-Disposition: attachment; filename=a.txt`n`none`ntwo`n--parts--`n"
+        if ($Kind -eq 'S/MIME') {
+            $content = "$Signature`n`n--signed`n$content`n--signed`nContent-Type: application/pkcs7-signature; name=smime.p7s`nContent-Transfer-Encoding: base64`n`nAAAA`n--signed--`n"
+        } else {
+            $content = "$Signature`n$content"
+        }
+        $message = "From: a@example.test`nTo: b@example.test`nDate: Thu, 02 Jan 2020 08:00:00 +0000`nSubject: News`nMIME-Version: 1.0`n$content"
+        [IO.File]::WriteAllText((Join-Path (Join-Path $folder 'cur') '1.host'), $message.Replace("`n", "`r`n"))
+        $mbox = "$folder.mbox"
+        $data = Import-MailData $folder -ErrorAction Stop
+        try {
+            $report = Export-MailStore -InputObject $data -OutputPath $mbox -Format Mbox -WarningVariable warnings -ErrorAction Stop
+        } finally {
+            $data | Close-MailData
+        }
+
+        $report.ItemsWritten | Should -Be 1
+        $warnings | Should -BeNullOrEmpty
+        # The export only adds the time the message was received to its header.
+        ([IO.File]::ReadAllText($mbox) -replace '(?m)^X-OfficeIMO-Received-Time: .*\n').Contains($message) | Should -BeTrue
+    }
+
     It 'leaves out a DKIM signature with a warning when the message has to be written again' {
         $folder = Join-Path $TestDrive 'dkim-source'
         New-Item -ItemType Directory -Path $folder | Out-Null
