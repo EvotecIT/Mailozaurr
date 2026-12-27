@@ -121,11 +121,12 @@ public sealed class CmdletSendJmapEmail : MailApplicationCmdletBase {
             WriteError(new ErrorRecord(exception, "MessageNotSent", ErrorCategory.InvalidData, Message));
             return;
         }
+        // First, so that -WarningAction Stop can't hide that the message was sent.
+        WriteOperationResult(result, result);
         if (result.Succeeded && result.RejectedRecipients.Count > 0) {
             WriteWarning($"Rejected recipients: {string.Join(", ", result.RejectedRecipients)}");
         }
         foreach (string warning in result.PostSendErrors.Concat(result.Warnings)) WriteWarning(warning);
-        WriteOperationResult(result, result);
     }
 
     private PreparedMessage? ResolvePreparedMessage() {
