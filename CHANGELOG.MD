@@ -1,4 +1,32 @@
-﻿#### Unreleased
+﻿#### 4.0.0 - 2026.12.28
+
+Mailozaurr 4.0.0 changes several defaults and the names of properties that commands return. Read **Check your scripts** before you update.
+
+**Check your scripts**
+
+- `Send-EmailMessage` sends with normal priority. It was High, so every message was marked urgent. Add `-Priority High` where you want that.
+- `-Content` refuses an object it can't read completely. It could send a message without its body or attachments before.
+- `-From` is no longer mandatory, because an existing message has its own sender. Leaving it out for a new message writes an error instead of asking for it.
+- `Test-MimeMessageSignature` returns `$false` for a PGP signature that doesn't match. It returned `$true` for every PGP signed message whose key was known, also after the content was changed.
+- Microsoft Graph commands without a connection stop with an error. They wrote a warning before, and the script went on as if the work was done.
+- `ConvertFrom-EmlToMsg` and `ConvertFrom-MsgToEml` write an error for each file that wasn't converted. Scripts with `-ErrorAction Stop` stop there.
+- An OAuth2 access token is no longer sent over an unencrypted SMTP, IMAP or POP3 connection. The connection fails and says why.
+- The renamed properties, the changes to `-Delete` and the message ranges are described below.
+
+**New**
+
+- `Send-EmailMessage` signs messages with DKIM (`-DkimDomain`, `-DkimSelector` and `-DkimPrivateKeyPath` or `-DkimPrivateKey`), and adds unsubscribe headers with `-ListUnsubscribe` and `-ListUnsubscribeOneClick`.
+- `Send-EmailMessage`, `Connect-IMAP`, `Connect-POP3` and `Test-SmtpConnection` can use a SOCKS or HTTP proxy.
+- `Send-EmailMessage -Message` sends an existing EML or MSG file or a loaded message as it is, with its signatures, invitations and inline images.
+- `Send-EmailMessage` accepts `Send-MailMessage` command lines after you change the command name. [Moving from Send-MailMessage](Docs/Send-MailMessage-Migration.md) lists the differences.
+- Sign in to Microsoft 365 without a user's password: with a managed identity for Microsoft Graph, or with an app registration for SMTP, IMAP and POP3. [OAuth sign-in](Docs/OAuthFlows.md) has the steps.
+- `Copy-MailToMailbox` uploads PST, mbox, EML and other saved mail to IMAP or Gmail with its folders. An interrupted upload continues with the same command.
+- `Get-MailChange` returns what changed in an IMAP folder since the last call. `Send-JMAPEmail` sends through a JMAP profile.
+- `InMemoryMailInbox` lets .NET applications test their mail code without a server.
+- After `Connect-IMAP`, `Connect-POP3` or `Connect-EmailGraph`, the next commands use that connection without `-Client` or `-Connection`. In 3.1.6 it was lost between commands.
+- File paths are resolved from the current PowerShell location. `Import-MailFile ./message.eml` failed after `cd` before.
+
+**Fixes and other changes**
 
 - **Data loss in earlier versions:** `-All -Delete` ignored the other filters. `Get-EmailGraphMessage`, `Get-IMAPMessage` and `Get-POP3Message` with, for example, `-All -Subject 'Report' -Delete` deleted every message, not only the matching ones. This now stops with an error before anything is deleted: leave out `-All` to delete the matching messages, or the filters to delete all. Check scripts that use both.
 - The same commands also stop with `-Delete` when a filter has no value, such as an empty variable for `-Subject`. The filter was ignored before, so everything else matched.
@@ -53,6 +81,8 @@
 - **Data loss in earlier versions:** a folder with Outlook files (`.msg`, `.oft`) gave an empty PST, export or search result without a warning. The folder reader only reads EML, MIME, EMLX and Maildir messages. `ConvertTo-MailPst`, `Export-MailStore`, `Merge-MailStore` and `Search-MailStore` now warn with the number of files they left out, also when other files in the folder were read, and when a folder has files but no messages. `Copy-MailToMailbox` counts it as failed. Check PST files that you made from such folders before you delete the originals.
 - `Copy-MailToMailbox` also reports a failure when a damaged store can't list all of its messages, and `Search-MailStore` writes a warning. Both only used the messages they found before, without a word about the rest.
 - In .NET, the split settings of a mailbox export to PST no longer have `PerItemOverheadBytes`.
+
+[Changes since 3.1.6](https://github.com/EvotecIT/Mailozaurr/compare/Mailozaurr-v3.1.6...Mailozaurr-v4.0.0)
 
 #### 3.1.0 - 2026.11.15
 
