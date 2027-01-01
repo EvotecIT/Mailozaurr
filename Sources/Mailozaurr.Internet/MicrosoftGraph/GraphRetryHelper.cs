@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 
 namespace Mailozaurr;
 
@@ -20,20 +18,11 @@ internal static class GraphRetryHelper {
         "Throttled"
     };
 
-    // A final send POST can have reached Exchange even if a gateway or client lost its response.
-    internal static bool IsSendRejection(HttpStatusCode status) =>
-        (int)status is >= 400 and < 500 && (int)status != StatusRequestTimeout;
+    internal static bool IsSendRejection(HttpStatusCode status) => HttpRetryPolicy.IsRejection(status);
 
-    internal static bool IsUnsubmittedSend(Exception exception) {
-        if (exception is GraphApiException response) return IsSendRejection(response.StatusCode);
-        if (exception is not HttpRequestException request) return false;
-#if NET8_0_OR_GREATER
-        if (request.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.SecureConnectionError) return true;
-#endif
-        return request.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound or SocketError.TryAgain }
-            or WebException { Status: WebExceptionStatus.NameResolutionFailure or WebExceptionStatus.ProxyNameResolutionFailure
-                or WebExceptionStatus.TrustFailure or WebExceptionStatus.SecureChannelFailure };
-    }
+    internal static bool IsUnsubmittedSend(Exception exception) => exception is GraphApiException response
+        ? IsSendRejection(response.StatusCode)
+        : HttpRetryPolicy.IsUnsubmitted(exception);
 
     internal static bool IsRetryableSendRejection(Exception exception) => exception is GraphApiException response
         ? (int)response.StatusCode == StatusTooManyRequests
@@ -63,31 +52,14 @@ internal static class GraphRetryHelper {
         }
     }
 
-    /// <summary>The longest wait a server can ask for that is still made. After a longer one the caller gets the error with the time.</summary>
-    internal static readonly TimeSpan MaximumServerWait = TimeSpan.FromMinutes(5);
-
-    /// <summary>Whether the server asks to wait longer than <see cref="MaximumServerWait"/>. The request must not be repeated then.</summary>
+    /// <summary>Whether the server asks to wait longer than <see cref="HttpRetryPolicy.MaximumServerWait"/>. The request must not be repeated then.</summary>
     internal static bool AsksToWaitTooLong(Exception exception) => AsksToWaitTooLong((exception as GraphApiException)?.RetryAfter);
 
-    internal static bool AsksToWaitTooLong(TimeSpan? requested) => requested > MaximumServerWait;
+    internal static bool AsksToWaitTooLong(TimeSpan? requested) => HttpRetryPolicy.AsksToWaitTooLong(requested);
 
-    /// <summary>Adds the requested wait to an error message when nobody waits for it here.</summary>
-    internal static string DescribeWait(string message, TimeSpan? requested) => AsksToWaitTooLong(requested)
-        ? $"{message} The server asks to wait {Math.Ceiling(requested!.Value.TotalMinutes).ToString("N0", CultureInfo.InvariantCulture)} minutes before the next request."
-        : message;
+    internal static string DescribeWait(string message, TimeSpan? requested) => HttpRetryPolicy.DescribeWait(message, requested);
 
-    /// <summary>Reads the Retry-After header, as seconds or as a date. Null means there is none or its time has passed.</summary>
-    internal static TimeSpan? ReadRetryAfter(HttpResponseMessage response) {
-        if (!response.Headers.TryGetValues("Retry-After", out var values)) return null;
-        string value = values.FirstOrDefault()?.Trim() ?? string.Empty;
-        if (value.Length > 0 && value.All(character => character is >= '0' and <= '9')) {
-            // A number that is too large must not read as no wait at all.
-            return TimeSpan.FromSeconds(int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) ? seconds : int.MaxValue);
-        }
-        if (!DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset date)) return null;
-        TimeSpan wait = date - DateTimeOffset.UtcNow;
-        return wait > TimeSpan.Zero ? wait : null;
-    }
+    internal static TimeSpan? ReadRetryAfter(HttpResponseMessage response) => HttpRetryPolicy.ReadRetryAfter(response);
 
     /// <summary>Returns the wait before a command repeats a request: the configured one, or a longer one the server asked for.</summary>
     internal static TimeSpan GetRetryDelay(Exception exception, int configuredMilliseconds) {

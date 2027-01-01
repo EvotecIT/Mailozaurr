@@ -68,15 +68,15 @@ public sealed class SendGridSendEmailAsyncTests {
     }
 
     [Fact]
-    public async Task SendEmailAsync_TimeoutRethrowPreservesProviderStack() {
+    public async Task SendEmailAsync_TimeoutIsUnknownAndKeepsProviderStack() {
         using var client = CreateClient(new TimeoutThrowingHandler());
         client.RetryCount = 0;
         client.ErrorAction = ActionPreference.Stop;
 
-        TaskCanceledException exception = await Assert.ThrowsAsync<TaskCanceledException>(
+        MailDeliveryUnknownException exception = await Assert.ThrowsAsync<MailDeliveryUnknownException>(
             () => client.SendEmailAsync());
 
-        Assert.Contains(nameof(TimeoutThrowingHandler.ThrowTimeout), exception.StackTrace);
+        Assert.Contains(nameof(TimeoutThrowingHandler.ThrowTimeout), Assert.IsType<TaskCanceledException>(exception.InnerException).StackTrace);
     }
 
     private static SendGridClient CreateClient(HttpMessageHandler handler) {

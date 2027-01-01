@@ -188,12 +188,24 @@ public partial class Graph : IDisposable {
     /// <summary>
     /// Number of times to retry sending the message when an error occurs.
     /// </summary>
-    public int RetryCount { get; set; } = 0;
+    /// <remarks>A value set here replaces the one of <see cref="MailozaurrOptions.DefaultGraphPolicy"/>, also zero. A policy given to <see cref="WithSendPolicy"/> comes first.</remarks>
+    public int RetryCount {
+        get => _retryCount ?? 0;
+        set => _retryCount = value;
+    }
+
+    private int? _retryCount;
 
     /// <summary>
     /// Delay in milliseconds between retry attempts.
     /// </summary>
-    public int RetryDelayMilliseconds { get; set; } = 0;
+    /// <remarks>A value set here replaces the one of <see cref="MailozaurrOptions.DefaultGraphPolicy"/>. A policy given to <see cref="WithSendPolicy"/> comes first.</remarks>
+    public int RetryDelayMilliseconds {
+        get => _retryDelayMilliseconds ?? 0;
+        set => _retryDelayMilliseconds = value;
+    }
+
+    private int? _retryDelayMilliseconds;
 
     /// <summary>
     /// Factor used to increase the delay for each subsequent retry. A value of
@@ -225,6 +237,17 @@ public partial class Graph : IDisposable {
     /// Optional policy controlling throttling/backoff and fallback behavior for Graph sends.
     /// </summary>
     public GraphSendPolicy? SendPolicy { get; private set; }
+
+    private GraphSendPolicy? EffectivePolicy {
+        get {
+            GraphSendPolicy? defaults = MailozaurrOptions.DefaultGraphPolicy;
+            if (SendPolicy != null || defaults == null || _retryCount == null && _retryDelayMilliseconds == null) return SendPolicy ?? defaults;
+            GraphSendPolicy policy = defaults.Clone();
+            policy.MaxRetries = _retryCount ?? policy.MaxRetries;
+            policy.BaseDelayMs = _retryDelayMilliseconds ?? policy.BaseDelayMs;
+            return policy;
+        }
+    }
 
     private Func<Smtp>? _smtpFallbackFactory;
 
@@ -332,6 +355,13 @@ public partial class Graph : IDisposable {
     public Graph WithSmtpFallback(Func<Smtp> factory) {
         _smtpFallbackFactory = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
+    }
+
+    private FileNotFoundException MissingAttachment(string attachmentPath) {
+        LogMissingAttachmentWarning(attachmentPath);
+        return SuppressSensitiveDiagnostics
+            ? new FileNotFoundException("Send-EmailMessage - Attachment file not found.")
+            : new FileNotFoundException($"Send-EmailMessage - Attachment file not found: {attachmentPath}", attachmentPath);
     }
 
     private void LogMissingAttachmentWarning(string attachmentPath) {

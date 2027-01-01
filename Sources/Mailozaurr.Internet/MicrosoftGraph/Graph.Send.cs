@@ -19,7 +19,7 @@ public partial class Graph {
     }
 
     private async Task<GraphSmtpResult> SendWithFallbackAsync(bool forceDraft, CancellationToken cancellationToken) {
-        var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
+        var policy = EffectivePolicy;
         try {
             var result = await SendMessageCoreAsync(forceDraft, policy, cancellationToken).ConfigureAwait(false);
             return await TrySmtpFallbackAsync(policy, result, cancellationToken).ConfigureAwait(false);
@@ -34,7 +34,7 @@ public partial class Graph {
     /// Runs any eligible fallback factory on the caller's thread, where script-backed delegates can access their runspace.
     /// </summary>
     internal GraphSmtpResult SendMessageOnCallingThread(CancellationToken cancellationToken = default) {
-        var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
+        var policy = EffectivePolicy;
         try {
             var result = Task.Run(() => SendMessageCoreAsync(forceDraft: false, policy, cancellationToken)).GetAwaiter().GetResult();
             var smtp = CreateSmtpFallback(policy, result, cancellationToken);
@@ -236,7 +236,7 @@ public partial class Graph {
                     return connection;
                 }
             }
-            var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
+            var policy = EffectivePolicy;
             if (policy?.MaxConcurrency > 0) MicrosoftGraphUtils.MaxConcurrentRequests = policy.MaxConcurrency;
             var result = await SendPreparedDraftAsync(messagePrepared: true, policy, operationStopwatch, cancellationToken).ConfigureAwait(false);
             return await TrySmtpFallbackAsync(policy, result, cancellationToken).ConfigureAwait(false);

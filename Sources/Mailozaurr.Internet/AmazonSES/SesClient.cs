@@ -179,7 +179,7 @@ public class SesClient : IDisposable {
             utcNow);
     }
 
-    private async Task<string?> QueuePendingMessageAsync(MimeMessage? message, string? mimeMessageBase64, CancellationToken cancellationToken) {
+    private async Task<string?> QueuePendingMessageAsync(MimeMessage? message, string? mimeMessageBase64, string? templateRequest, TimeSpan wait, CancellationToken cancellationToken) {
         if (PendingMessageRepository == null) {
             return null;
         }
@@ -224,7 +224,7 @@ public class SesClient : IDisposable {
             MessageId = messageId,
             MimeMessage = base64!,
             Timestamp = now,
-            NextAttemptAt = now,
+            NextAttemptAt = now + wait,
             Provider = EmailProvider.SES
         };
         var protector = CredentialProtection.Default;
@@ -235,6 +235,7 @@ public class SesClient : IDisposable {
         record.ProviderData.Remove(SesPendingMessageSender.SecretAccessKeyKey);
         record.ProviderData.Remove(SesPendingMessageSender.SecretAccessKeyBase64Key);
         record.ProviderData[SesPendingMessageSender.RegionKey] = Region;
+        if (templateRequest != null) record.ProviderData[SesPendingMessageSender.TemplateRequestKey] = templateRequest;
 
         try {
             await PendingMessageRepository.SaveAsync(record, cancellationToken).ConfigureAwait(false);
@@ -247,74 +248,29 @@ public class SesClient : IDisposable {
         }
     }
 
-    private async Task<SmtpResult> SendSesRequestAsync(string body, CancellationToken cancellationToken, MimeMessage? message = null, string? mimeMessageBase64 = null) {
+    private async Task<SmtpResult> SendSesRequestAsync(string body, CancellationToken cancellationToken, MimeMessage? message = null, string? mimeMessageBase64 = null, string? templateRequest = null) {
         if (DryRun) {
             LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping SES send.");
             return new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "SESApi", 0, Stopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
         }
-        int attempts = 0;
-        Exception? lastException = null;
-        while (true) {
-            try {
-                using HttpRequestMessage request = CreateRequest(body, DateTime.UtcNow);
-                AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
-                using HttpResponseMessage response = await _client.SendAsync(request, cancellationToken);
-                string respContent = await ProviderResponseParser
-                    .ReadContentAsync(response, cancellationToken)
-                    .ConfigureAwait(false);
-                if (response.IsSuccessStatusCode) {
-                    SmtpResult ok = new(true, EmailAction.Send, SentTo, SentFrom, "SESApi", 0, Stopwatch.Elapsed, response.StatusCode.ToString()) {
-                        MessageId = ProviderResponseParser
-                            .GetSesMessageId(respContent)
-                    };
-                    await Helpers.PostWebhookAsync(WebhookUrl, ok, cancellationToken, _client);
-                    return ok;
-                }
-
-                throw HttpRetryPolicy.CreateFailure(response.StatusCode, respContent);
-            } catch (HttpRequestException ex) {
-                lastException = ex;
-                LogCollector.LogWarning($"Send-EmailMessage - Error during sending using SES: {ex.Message}");
-            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-                throw;
-            } catch (TaskCanceledException ex) {
-                lastException = ex;
-                LogCollector.LogWarning($"Send-EmailMessage - SES request timed out: {ex.Message}");
-            }
-
-            if (!HttpRetryPolicy.ShouldRetry(
-                    lastException,
-                    attempts,
-                    RetryCount,
-                    RetryAlways,
-                    isKnownTransient: lastException is TaskCanceledException)) {
-                var queuedMessageId =
-                    await QueuePendingMessageAsync(
-                        message,
-                        mimeMessageBase64,
-                        cancellationToken).ConfigureAwait(false);
-                if (ErrorAction == ActionPreference.Stop && lastException != null) {
-                    ExceptionDispatchInfo.Capture(lastException).Throw();
-                    throw new InvalidOperationException("The SES failure could not be rethrown.");
-                }
-                SmtpResult fail = new(false, EmailAction.Send, SentTo, SentFrom, "SESApi", 0, Stopwatch.Elapsed, string.Empty, lastException?.Message) {
-                    MessageId = queuedMessageId,
-                    Queued = queuedMessageId != null
-                };
-                HttpRetryPolicy.RecordFailure(fail, lastException);
-                await Helpers.PostWebhookAsync(WebhookUrl, fail, cancellationToken, _client);
-                return fail;
-            }
-
-            await HttpRetryPolicy.DelayAsync(
-                RetryDelayMilliseconds,
-                RetryDelayBackoff,
-                attempts,
-                MaxDelayMilliseconds,
-                JitterMilliseconds,
-                cancellationToken).ConfigureAwait(false);
-            attempts++;
+        async Task<SmtpResult> PostAsync(HttpRequestMessage request) {
+            AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
+            using HttpResponseMessage response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            string content = await ProviderResponseParser.ReadContentAsync(response, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) throw HttpRetryPolicy.CreateFailure(response, content);
+            return new SmtpResult(true, EmailAction.Send, SentTo, SentFrom, "SESApi", 0, Stopwatch.Elapsed, response.StatusCode.ToString()) {
+                MessageId = ProviderResponseParser.GetSesMessageId(content)
+            };
         }
+
+        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(() => Task.FromResult(CreateRequest(body, DateTime.UtcNow)), PostAsync, RetryCount, RetryAlways,
+            RetryDelayMilliseconds, RetryDelayBackoff, MaxDelayMilliseconds, JitterMilliseconds,
+            ex => LogCollector.LogWarning($"Send-EmailMessage - Error during sending using SES: {ex.Message}"), cancellationToken).ConfigureAwait(false);
+        SmtpResult result = accepted ?? await HttpRetryPolicy.FailAsync(failure!, ErrorAction == ActionPreference.Stop,
+            wait => QueuePendingMessageAsync(message, mimeMessageBase64, templateRequest, wait, cancellationToken),
+            error => new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "SESApi", 0, Stopwatch.Elapsed, string.Empty, error)).ConfigureAwait(false);
+        await Helpers.PostWebhookAsync(WebhookUrl, result, cancellationToken, _client).ConfigureAwait(false);
+        return result;
     }
 
     /// <summary>
@@ -362,7 +318,7 @@ public class SesClient : IDisposable {
     private async Task<SmtpResult> SendTemplatedEmailCoreAsync(CancellationToken cancellationToken) {
         ThrowIfDisposed();
         if (_preparedMessage != null) throw new InvalidOperationException("A prepared message can't be combined with an SES template.");
-        StringBuilder sb = new("Action=SendTemplatedEmail&Version=2010-12-01");
+        StringBuilder sb = new(SesPendingMessageSender.TemplateRequestStart + "Version=2010-12-01");
         if (!string.IsNullOrEmpty(TemplateName)) sb.Append("&Template=").Append(Uri.EscapeDataString(TemplateName));
         sb.Append("&Source=").Append(Uri.EscapeDataString(SentFrom));
         if (To != null) {
@@ -383,7 +339,8 @@ public class SesClient : IDisposable {
         using MemoryStream stream = new();
         await message.WriteToAsync(stream, cancellationToken);
         var raw = Convert.ToBase64String(stream.ToArray());
-        return await SendSesRequestAsync(sb.ToString(), cancellationToken, message, raw);
+        string request = sb.ToString();
+        return await SendSesRequestAsync(request, cancellationToken, message, raw, request);
     }
 
     /// <summary>

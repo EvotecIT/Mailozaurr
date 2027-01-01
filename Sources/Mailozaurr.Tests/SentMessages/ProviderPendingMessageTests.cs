@@ -224,7 +224,7 @@ public sealed class ProviderPendingMessageTests {
         var repository = new CancellationOnSavePendingMessageRepository();
         client.PendingMessageRepository = repository;
 
-        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError) {
+        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)429) {
             Content = new StringContent("failure", Encoding.UTF8, "text/plain")
         }));
         var httpClientField = typeof(SendGridClient).GetField("_client", BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -343,7 +343,7 @@ public sealed class ProviderPendingMessageTests {
     }
 
     [Fact]
-    public async Task MailgunClient_HttpTimeoutQueuesPendingMessage() {
+    public async Task MailgunClient_HttpTimeoutIsUnknownAndNotQueued() {
         var repository = new InMemoryPendingMessageRepository();
         using var client = new MailgunClient {
             PendingMessageRepository = repository,
@@ -363,10 +363,9 @@ public sealed class ProviderPendingMessageTests {
         var result = await client.SendEmailAsync(CancellationToken.None);
 
         Assert.False(result.Status);
-        Assert.Equal(2, timeoutHandler.CallCount);
-        Assert.NotNull(repository.LastSaved);
-        Assert.Equal(repository.LastSaved!.MessageId, result.MessageId);
-        Assert.Equal(EmailProvider.Mailgun, repository.LastSaved.Provider);
+        Assert.True(result.DeliveryUnknown);
+        Assert.Equal(1, timeoutHandler.CallCount);
+        Assert.Null(repository.LastSaved);
     }
 
     [Fact]
@@ -381,7 +380,7 @@ public sealed class ProviderPendingMessageTests {
             Text = "body"
         };
 
-        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway) {
+        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)429) {
             Content = new StringContent("error", Encoding.UTF8, "text/plain")
         }));
         var httpClientField = typeof(MailgunClient).GetField("_client", BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -406,7 +405,7 @@ public sealed class ProviderPendingMessageTests {
             ClientSecret = "client-secret"
         };
         var repository = new InMemoryPendingMessageRepository();
-        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError) {
+        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)429) {
             Content = new StringContent("{\"error\":\"failed\"}", Encoding.UTF8, "application/json")
         }));
         using var failureClient = new HttpClient(failureHandler) {
@@ -423,7 +422,7 @@ public sealed class ProviderPendingMessageTests {
         message.Body = new TextPart("plain") { Text = "body" };
 
         var rejection = await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.SendAsync("me", message, CancellationToken.None));
-        Assert.Contains("500 (InternalServerError)", rejection.Message);
+        Assert.Contains("Gmail returned 429", rejection.Message);
         Assert.Contains("{\"error\":\"failed\"}", rejection.Message);
 
         var record = repository.LastSaved;
@@ -475,7 +474,7 @@ public sealed class ProviderPendingMessageTests {
             ClientSecret = "client-secret"
         };
         var repository = new CancellationOnSavePendingMessageRepository();
-        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError) {
+        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)429) {
             Content = new StringContent("{\"error\":\"failed\"}", Encoding.UTF8, "application/json")
         }));
         using var failureClient = new HttpClient(failureHandler) {
@@ -622,7 +621,7 @@ public sealed class ProviderPendingMessageTests {
     }
 
     [Fact]
-    public async Task SesClient_HttpTimeoutQueuesPendingMessage() {
+    public async Task SesClient_HttpTimeoutIsUnknownAndNotQueued() {
         var repository = new InMemoryPendingMessageRepository();
         using var client = new SesClient {
             PendingMessageRepository = repository,
@@ -643,10 +642,9 @@ public sealed class ProviderPendingMessageTests {
         var result = await client.SendEmailAsync(CancellationToken.None);
 
         Assert.False(result.Status);
-        Assert.Equal(2, timeoutHandler.CallCount);
-        Assert.NotNull(repository.LastSaved);
-        Assert.Equal(repository.LastSaved!.MessageId, result.MessageId);
-        Assert.Equal(EmailProvider.SES, repository.LastSaved.Provider);
+        Assert.True(result.DeliveryUnknown);
+        Assert.Equal(1, timeoutHandler.CallCount);
+        Assert.Null(repository.LastSaved);
     }
 
     [Fact]
@@ -662,7 +660,7 @@ public sealed class ProviderPendingMessageTests {
             Text = "body"
         };
 
-        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) {
+        var failureHandler = new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)429) {
             Content = new StringContent("failure", Encoding.UTF8, "text/plain")
         }));
         var httpClientField = typeof(SesClient).GetField("_client", BindingFlags.NonPublic | BindingFlags.Instance)!;

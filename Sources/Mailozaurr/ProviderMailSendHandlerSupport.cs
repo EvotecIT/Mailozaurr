@@ -126,6 +126,7 @@ internal static class ProviderMailSendHandlerSupport {
             DeliveryRejected = result.DeliveryRejected,
             DeliveryUnknown = result.DeliveryUnknown,
             IsTransient = result.IsTransient,
+            RetryAfter = result.RetryAfter,
             ProfileId = profile.Id,
             ProfileKind = profile.Kind,
             ProviderMessageId = result.Status ? result.MessageId : null,

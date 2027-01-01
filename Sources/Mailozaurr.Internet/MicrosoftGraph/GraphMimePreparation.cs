@@ -25,6 +25,7 @@ public static class GraphMimePreparation {
     /// <summary>
     /// Prepares a MIME message for Graph create-message APIs.
     /// </summary>
+    /// <exception cref="MessageContentException">The message has content that Graph can't store this way, such as a signature or an invitation.</exception>
     public static GraphPreparedMessage PrepareMessage(
         MimeMessage message,
         int maxInlineAttachmentBytes = DefaultMaxInlineAttachmentBytes,
@@ -42,8 +43,8 @@ public static class GraphMimePreparation {
         var inlineBytes = 0L;
 
         try {
-            foreach (var part in EnumerateAttachmentParts(message)) {
-                var decoded = DecodedMimeAttachment.DecodeToTempFile(part);
+            foreach (var (part, inline) in GetFiles(message)) {
+                var decoded = DecodedMimeAttachment.DecodeToTempFile(part, inline);
                 if (decoded.Length <= maxInlineAttachmentBytes &&
                     inlineBytes + decoded.Length <= maxInlineAttachmentBytes) {
                     inlineBytes += decoded.Length;
@@ -87,14 +88,50 @@ public static class GraphMimePreparation {
         }
     }
 
-    private static IEnumerable<MimePart> EnumerateAttachmentParts(MimeMessage message) {
-        foreach (var part in message.BodyParts.OfType<MimePart>()) {
-            var isInline = string.Equals(
-                part.ContentDisposition?.Disposition,
-                ContentDisposition.Inline,
-                StringComparison.OrdinalIgnoreCase);
-            if (part.IsAttachment || isInline && part is not TextPart) {
-                yield return part;
+    internal static bool IsInline(MimeEntity part) => string.Equals(
+        part.ContentDisposition?.Disposition, ContentDisposition.Inline, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Returns what goes along as a file, and refuses a message that would lose something else.</summary>
+    private static List<(MimeEntity Part, bool Inline)> GetFiles(MimeMessage message) {
+        var files = new List<(MimeEntity Part, bool Inline)>();
+        var losses = new List<string>();
+        if (MimeProtection.IsProtected(message.Body)) losses.Add("its S/MIME or PGP protection");
+        MapEntity(message.Body, resource: false, alternative: false);
+        if (losses.Count > 0) {
+            throw new MessageContentException($"Microsoft Graph can't store this message completely. It would lose: {string.Join(", ", losses.Distinct())}. Send it as a complete message instead.");
+        }
+        return files;
+
+        // Returns whether the entity has text of the body.
+        bool MapEntity(MimeEntity? entity, bool resource, bool alternative) {
+            switch (entity) {
+                case null:
+                    return false;
+                case MultipartRelated related:
+                    bool rootHasBody = false;
+                    foreach (MimeEntity child in related) {
+                        if (child == related.Root) rootHasBody = MapEntity(child, resource, alternative);
+                        else MapEntity(child, resource: true, alternative: false);
+                    }
+                    return rootHasBody;
+                case MultipartAlternative versions:
+                    bool anyBody = false;
+                    foreach (MimeEntity child in versions) anyBody |= MapEntity(child, resource, alternative: true);
+                    return anyBody;
+                case Multipart mixed:
+                    int bodies = mixed.Count(child => MapEntity(child, resource, alternative: false));
+                    // Graph has one body. These are shown one after the other.
+                    if (bodies > 1) losses.Add("a separate text part");
+                    return bodies > 0;
+                case TextPart text when text.ContentType.IsMimeType("text", "calendar") &&
+                    (!text.IsAttachment || text.ContentType.Parameters.Contains("method")):
+                    losses.Add("the calendar part that makes it an invitation or a reply");
+                    return false;
+                case TextPart { IsAttachment: false } text when !resource && string.IsNullOrEmpty(text.FileName) && (alternative || text.IsHtml || text.IsPlain):
+                    return true;
+                default:
+                    files.Add((entity, !entity.IsAttachment && (resource && !string.IsNullOrEmpty(entity.ContentId) || IsInline(entity))));
+                    return false;
             }
         }
     }
@@ -223,6 +260,7 @@ public sealed record GraphPreparedMessage(
 /// Decoded attachment materialized into a temp file.
 /// </summary>
 public sealed class DecodedMimeAttachment : IDisposable {
+    private static readonly char[] InvalidNameCharacters = { '<', '>', ':', '"', '/', '\\', '|', '?', '*', '\r', '\n', '\t' };
     private readonly string _tempPath;
 
     private DecodedMimeAttachment(
@@ -254,27 +292,33 @@ public sealed class DecodedMimeAttachment : IDisposable {
     /// <summary>
     /// Decodes a MIME part into a temp-file backed attachment.
     /// </summary>
-    public static DecodedMimeAttachment DecodeToTempFile(MimePart part) {
-        if (part == null) {
-            throw new ArgumentNullException(nameof(part));
-        }
+    public static DecodedMimeAttachment DecodeToTempFile(MimePart part) =>
+        DecodeToTempFile(part ?? throw new ArgumentNullException(nameof(part)), GraphMimePreparation.IsInline(part));
 
-        var fileName = (part.FileName ?? string.Empty).Trim();
+    internal static DecodedMimeAttachment DecodeToTempFile(MimeEntity entity, bool isInline) {
+        var fileName = ((entity as MimePart)?.FileName ?? entity.ContentDisposition?.FileName ?? entity.ContentType.Name ?? string.Empty).Trim();
         if (fileName.Length == 0) {
-            fileName = "attachment";
+            string? subject = (entity as MessagePart)?.Message?.Subject;
+            fileName = entity is not MessagePart ? "attachment"
+                : string.IsNullOrWhiteSpace(subject) ? "message.eml"
+                : string.Concat(subject!.Split(InvalidNameCharacters)).Trim() + ".eml";
         }
 
-        var isInline = part.ContentDisposition?.Disposition?.Equals(ContentDisposition.Inline, StringComparison.OrdinalIgnoreCase) == true;
-        var contentType = part.ContentType?.MimeType;
-        var contentId = isInline ? part.ContentId : null;
+        var contentType = entity.ContentType?.MimeType;
+        var contentId = isInline ? entity.ContentId : null;
         var tempPath = Path.Combine(Path.GetTempPath(), $"mailozaurr-mime-{Guid.NewGuid():N}.bin");
 
         try {
             using var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
-            if (part.Content != null) {
-                part.Content.DecodeTo(fs);
+            if (entity is MessagePart { Message: { } attached }) {
+                // With the line ends of mail on every system, so a signature in it stays valid.
+                FormatOptions format = FormatOptions.Default.Clone();
+                format.NewLineFormat = NewLineFormat.Dos;
+                attached.WriteTo(format, fs);
+            } else if (entity is MimePart { Content: { } content }) {
+                content.DecodeTo(fs);
             } else {
-                part.WriteTo(fs);
+                entity.WriteTo(fs);
             }
             fs.Flush(true);
             return new DecodedMimeAttachment(tempPath, fileName, contentType, isInline, contentId, fs.Length);

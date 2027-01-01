@@ -21,6 +21,9 @@ public sealed record MailDeliveryAttempt(string ProfileId, MailProfileKind Kind,
     string? Code = null, string? ProviderMessageId = null, bool Retryable = false) {
     /// <summary>Recipients the provider refused. An accepted attempt can have some when the provider reports results per recipient.</summary>
     public IReadOnlyList<string> RejectedRecipients { get; init; } = Array.Empty<string>();
+
+    /// <summary>The wait the provider asked for before this profile is tried again.</summary>
+    internal TimeSpan? RetryAfter { get; init; }
 }
 
 /// <summary>Ordered attempt history and the outcome of a route invocation.</summary>

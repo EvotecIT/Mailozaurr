@@ -138,6 +138,29 @@ public sealed class PowerShellSmtpDeliveryTests {
     }
 
     [Fact]
+    public async Task Command_UseSslNeverSendsWithoutEncryption() {
+        await using var server = new LoopbackSmtpServer();
+        RunCommand($$"""
+            $mail = @{ From = 'from@example.test'; To = 'to@example.test'; Text = 'body'; UseSsl = $true; ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
+            $attempts = @(
+                @{ Server = '127.0.0.1'; Port = {{server.Port}} }
+                foreach ($option in 'Auto', 'None', 'StartTlsWhenAvailable') {
+                    @{ Server = '127.0.0.1'; Port = {{server.Port}}; SecureSocketOptions = $option }
+                    @{ Server = '127.0.0.1'; Port = {{server.Port}}; SecureSocketOptions = $option; Strategy = 'RoundRobin' }
+                }
+                @{ Server = 'smtp://127.0.0.1:{{server.Port}}' }
+            )
+            foreach ($attempt in $attempts) {
+                $result = Send-EmailMessage @mail @attempt
+                if ($result.Status) { throw "Sent without encryption: $($attempt | Out-String)" }
+            }
+            Write-Output 'COMMAND_PROOF_PASSED'
+            """);
+        Assert.Equal(8, server.Connections);
+        Assert.Equal(0, server.ContentSubmissions);
+    }
+
+    [Fact]
     public async Task Command_ReusesCallerSessionAcrossInvocationsAndRefreshesSentLog() {
         await using var first = new LoopbackSmtpServer();
         await using var second = new LoopbackSmtpServer();

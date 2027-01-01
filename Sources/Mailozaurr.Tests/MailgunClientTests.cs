@@ -413,7 +413,7 @@ public class MailgunClientTests {
         var contentBytes = System.Text.Encoding.UTF8.GetBytes("repeatable-content");
         var source = new NonSeekableReadStream(contentBytes);
         var handler = new SequencedHandler(
-            HttpStatusCode.InternalServerError,
+            (HttpStatusCode)429,
             HttpStatusCode.OK);
         using var client = new MailgunClient(handler) {
             From = "sender@example.com",

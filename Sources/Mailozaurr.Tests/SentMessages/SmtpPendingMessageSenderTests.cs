@@ -102,7 +102,7 @@ public sealed class SmtpPendingMessageSenderTests {
 
         Assert.Equal("smtp.secure.example.com", client.Host);
         Assert.Equal(465, client.Port);
-        Assert.Equal(SecureSocketOptions.StartTls, client.Options);
+        Assert.Equal(SecureSocketOptions.SslOnConnect, client.Options);
         Assert.Equal(12345, client.Timeout);
         Assert.False(client.CheckCertificateRevocation);
 

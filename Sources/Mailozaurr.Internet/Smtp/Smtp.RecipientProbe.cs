@@ -116,7 +116,7 @@ public partial class Smtp {
             }
 
             using var transport = stream;
-            var effectiveOptions = secureSocketOptions.ResolveEffective(useSsl);
+            var effectiveOptions = secureSocketOptions.ResolveEffective(useSsl, port);
 
             if (effectiveOptions == SecureSocketOptions.SslOnConnect
                 || (effectiveOptions == SecureSocketOptions.Auto && port == 465)) {

@@ -12,6 +12,7 @@ public partial class Graph {
     /// <summary>
     /// Converts the <see cref="Attachments"/> collection into <see cref="GraphAttachment"/> instances.
     /// </summary>
+    /// <exception cref="FileNotFoundException">An attached file doesn't exist.</exception>
     public void CreateAttachments() {
         ConvertedAttachments.Clear();
         AttachmentsPlaceHolders.Clear();
@@ -104,22 +105,17 @@ public partial class Graph {
         ref long fileTotalBytes,
         ref long rawAttachmentBytes) {
         if (!File.Exists(path)) {
-            LogMissingAttachmentWarning(path);
-            return;
+            throw MissingAttachment(path);
         }
 
-        try {
-            if (!Definitions.AttachmentPathIdentity.Add(seenFilePaths, path)) {
-                return;
-            }
-            var source = new GraphFileAttachmentSource(path, descriptor);
-            fileAttachments.Add(source);
-            fileTotalBytes += EstimateStreamableAttachmentSize(source);
-            rawAttachmentBytes += source.Length;
-            _streamableAttachmentCount++;
-        } catch (Exception ex) {
-            LogCollector.LogError(SuppressSensitiveDiagnostics ? "Send-EmailMessage - Failed to read attachment." : $"Send-EmailMessage - Failed to read attachment '{path}': {ex.Message}");
+        if (!Definitions.AttachmentPathIdentity.Add(seenFilePaths, path)) {
+            return;
         }
+        var source = new GraphFileAttachmentSource(path, descriptor);
+        fileAttachments.Add(source);
+        fileTotalBytes += EstimateStreamableAttachmentSize(source);
+        rawAttachmentBytes += source.Length;
+        _streamableAttachmentCount++;
     }
 
     private static bool IsInlineDescriptor(Definitions.AttachmentDescriptor descriptor) =>

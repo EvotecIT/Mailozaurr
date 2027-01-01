@@ -39,8 +39,7 @@ public sealed partial class MailDeliveryEngine {
             if (profile.Settings.TryGetValue(MailProfileSettingsKeys.SecureSocketOptions, out var raw) &&
                 !Enum.TryParse(raw, true, out security))
                 throw new ArgumentException($"SMTP profile '{id}' has invalid transport security.");
-            if (profile.Settings.TryGetValue(MailProfileSettingsKeys.UseSsl, out var ssl) && bool.TryParse(ssl, out bool useSsl))
-                security = security.ResolveEffective(useSsl);
+            bool useSsl = profile.Settings.TryGetValue(MailProfileSettingsKeys.UseSsl, out var ssl) && bool.TryParse(ssl, out bool parsed) && parsed;
             if (profile.SmtpDelivery == null) {
                 int port = SmtpSessionFactory.GetIntSetting(profile, MailProfileSettingsKeys.Port) ?? 587;
                 profile.SmtpDelivery = new SmtpDeliveryOptions {
@@ -50,7 +49,7 @@ public sealed partial class MailDeliveryEngine {
                 };
             }
             SmtpSessionFactory.ValidateTransportSettings(profile);
-            SmtpEndpoint[] endpoints = profile.SmtpDelivery.ResolveEndpoints(security);
+            SmtpEndpoint[] endpoints = profile.SmtpDelivery.ResolveEndpoints(security, useSsl);
             if (authenticate && endpoints.Any(endpoint => endpoint.SecureSocketOptions is not (SecureSocketOptions.StartTls or SecureSocketOptions.SslOnConnect)))
                 throw new ArgumentException($"Authenticated SMTP profile '{id}' requires mandatory TLS on every server.");
         }

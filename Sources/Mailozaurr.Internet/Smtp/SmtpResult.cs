@@ -34,6 +34,9 @@ public class SmtpResult {
     // Positive evidence for cross-profile fallback, independently of same-host retry policy.
     internal bool DeliveryRejected { get; set; }
 
+    /// <summary>The wait the provider asked for before the next request.</summary>
+    internal TimeSpan? RetryAfter { get; set; }
+
     /// <summary>Envelope recipients accepted with a confirmed message submission.</summary>
     public IReadOnlyList<string> AcceptedRecipients { get; set; } = Array.Empty<string>();
     /// <summary>Envelope recipients explicitly rejected by the SMTP server.</summary>

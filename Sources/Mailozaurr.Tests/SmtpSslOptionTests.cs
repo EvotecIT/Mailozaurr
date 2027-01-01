@@ -16,25 +16,25 @@ public class SmtpSslOptionTests {
         }
     }
 
-    [Fact]
-    public void Connect_WithUseSslAndExplicitOption_DoesNotOverride() {
-        var smtp = new Smtp();
-        var fake = new FakeClient();
-        typeof(Smtp).GetField("<Client>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(smtp, fake);
+    [Theory]
+    [InlineData(25, SecureSocketOptions.None, SecureSocketOptions.StartTls)]
+    [InlineData(25, SecureSocketOptions.Auto, SecureSocketOptions.StartTls)]
+    [InlineData(25, SecureSocketOptions.StartTlsWhenAvailable, SecureSocketOptions.StartTls)]
+    [InlineData(25, SecureSocketOptions.SslOnConnect, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, SecureSocketOptions.Auto, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, SecureSocketOptions.None, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, SecureSocketOptions.StartTlsWhenAvailable, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, SecureSocketOptions.StartTls, SecureSocketOptions.StartTls)]
+    public async Task Connect_WithUseSsl_AlwaysRequiresEncryption(int port, SecureSocketOptions given, SecureSocketOptions used) {
+        foreach (bool asynchronous in new[] { false, true }) {
+            var smtp = new Smtp();
+            var fake = new FakeClient();
+            typeof(Smtp).GetField("<Client>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(smtp, fake);
 
-        smtp.Connect("h", 25, SecureSocketOptions.SslOnConnect, true);
+            if (asynchronous) await smtp.ConnectAsync("h", port, given, true);
+            else smtp.Connect("h", port, given, true);
 
-        Assert.Equal(SecureSocketOptions.SslOnConnect, fake.Options);
-    }
-
-    [Fact]
-    public async Task ConnectAsync_WithUseSslAndExplicitOption_DoesNotOverride() {
-        var smtp = new Smtp();
-        var fake = new FakeClient();
-        typeof(Smtp).GetField("<Client>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(smtp, fake);
-
-        _ = await smtp.ConnectAsync("h", 25, SecureSocketOptions.SslOnConnect, true);
-
-        Assert.Equal(SecureSocketOptions.SslOnConnect, fake.Options);
+            Assert.Equal(used, fake.Options);
+        }
     }
 }

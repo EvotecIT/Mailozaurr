@@ -91,11 +91,18 @@ public sealed class GmailPendingMessageSender : IPendingMessageSender {
                 "Pending Gmail message cannot be sent because the access token has expired and refresh data is unavailable.");
         }
 
-        using var client = clientFactory(credential, refresher);
+        bool submitted = false;
+        // The client only asks for a new token after Gmail refused the message, so a refresh that fails or times out leaves nothing unknown.
+        Func<CancellationToken, Task<string>>? refreshRefused = refresher == null ? null : cancellationToken => {
+            submitted = false;
+            return refresher(cancellationToken);
+        };
+        using var client = clientFactory(credential, refreshRefused);
         var retryAttempted = false;
         while (true) {
+            submitted = false;
             try {
-                _ = await client.SendAsync(userId, message, ct).ConfigureAwait(false);
+                _ = await client.SendAsync(userId, message, () => submitted = true, ct).ConfigureAwait(false);
                 break;
             } catch (GmailAuthenticationException ex) when (refresher == null) {
                 throw new InvalidOperationException(
@@ -103,6 +110,9 @@ public sealed class GmailPendingMessageSender : IPendingMessageSender {
             } catch (GmailAuthenticationException) when (!retryAttempted && refresher != null) {
                 retryAttempted = true;
                 continue;
+            } catch (Exception ex) when (submitted && (ex is GmailApiException or InvalidDataException or OperationCanceledException)) {
+                // Gmail took the message but its answer can't be read, or the caller canceled before the answer.
+                throw HttpRetryPolicy.CreateUnknown(ex);
             }
         }
     }

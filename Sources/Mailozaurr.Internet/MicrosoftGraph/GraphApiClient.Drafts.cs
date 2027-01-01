@@ -244,7 +244,8 @@ public sealed partial class GraphApiClient {
 #else
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
 #endif
-        if (resp.IsSuccessStatusCode || (int)resp.StatusCode == 202) {
+        if (resp.IsSuccessStatusCode) {
+            if (endInclusive + 1 == totalLength) Graph.ThrowIfUploadIncomplete(resp.StatusCode, body);
             return;
         }
 

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http;
 using System.Text.Json;
 
 namespace Mailozaurr;
@@ -15,6 +16,8 @@ public sealed partial class MailDeliveryEngine : IDisposable {
     private readonly Random _random = new();
     private readonly InMemoryMailInbox? _inbox;
     private bool _disposed;
+
+    internal Func<GmailSessionRequest, CancellationToken, Task<GmailSession>> ConnectGmailAsync { get; set; } = GmailSessionFactory.ConnectForSingleSendAsync;
 
     /// <summary>Snapshots and validates typed configuration without reading credentials or opening a connection.</summary>
     public MailDeliveryEngine(MailDeliveryConfiguration configuration, IMailCredentialResolver? credentials = null)
@@ -71,21 +74,28 @@ public sealed partial class MailDeliveryEngine : IDisposable {
             route.Next = (start + 1) % route.Profiles.Length;
             var eligible = new HashSet<string>(route.Profiles, StringComparer.OrdinalIgnoreCase);
             var attempts = new List<MailDeliveryAttempt>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var notBefore = new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase);
+            TimeSpan RemainingWait(string id) => notBefore.TryGetValue(id, out TimeSpan time) && time > clock.Elapsed ? time - clock.Elapsed : TimeSpan.Zero;
             for (int pass = 0; pass <= route.RetryCount && eligible.Count > 0; pass++) {
                 if (pass > 0) {
                     TimeSpan delay = RetryDelayCalculator.Calculate((int)route.Delay.TotalMilliseconds, route.Backoff,
                         pass - 1, (int)route.MaxDelay.TotalMilliseconds, 0);
                     await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
                 }
-                for (int index = 0; index < route.Profiles.Length; index++) {
-                    string id = route.Profiles[(start + index) % route.Profiles.Length];
-                    if (!eligible.Contains(id)) continue;
+                // A profile whose provider asked to wait comes after those that can send now.
+                string[] order = Enumerable.Range(0, route.Profiles.Length).Select(index => route.Profiles[(start + index) % route.Profiles.Length])
+                    .Where(eligible.Contains).OrderBy(RemainingWait).ToArray();
+                foreach (string id in order) {
                     cancellationToken.ThrowIfCancellationRequested();
+                    TimeSpan wait = RemainingWait(id);
+                    if (wait > TimeSpan.Zero) await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
                     MailDeliveryAttempt attempt = await SendAttemptAsync(_profiles[id], draft, cancellationToken).ConfigureAwait(false);
                     attempts.Add(attempt);
                     if (attempt.Outcome != MailDeliveryOutcome.SafeToFallback)
                         return new MailDeliveryResult(routeId, attempts.AsReadOnly());
                     if (!attempt.Retryable) eligible.Remove(id);
+                    else if (attempt.RetryAfter is { } requested) notBefore[id] = clock.Elapsed + requested;
                 }
             }
             return new MailDeliveryResult(routeId, attempts.AsReadOnly());
@@ -155,7 +165,7 @@ public sealed partial class MailDeliveryEngine : IDisposable {
         if (result.Succeeded && !result.Queued)
             return new MailDeliveryAttempt(profile.Id, profile.Kind, MailDeliveryOutcome.Accepted, ProviderMessageId: result.ProviderMessageId);
         return result.DeliveryRejected && !result.DeliveryUnknown && !result.Queued
-            ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "provider_rejected", result.IsTransient)
+            ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "provider_rejected", result.IsTransient, result.RetryAfter)
             // The identifier lets the caller look for the message before sending it again.
             : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed") with { ProviderMessageId = result.ProviderMessageId };
     }
@@ -175,20 +185,20 @@ public sealed partial class MailDeliveryEngine : IDisposable {
             return Failure(profile, MailDeliveryOutcome.SafeToFallback, "graph_connection_failed", true);
         }
         using (session) {
-            HttpStatusCode status = await session.Client.SendMimeMessageAsync(mime, session.UserId, cancellationToken).ConfigureAwait(false);
+            var (status, retryAfter) = await session.Client.SendMimeMessageAsync(mime, session.UserId, cancellationToken).ConfigureAwait(false);
             if (status == HttpStatusCode.Accepted)
                 return new MailDeliveryAttempt(profile.Id, profile.Kind, MailDeliveryOutcome.Accepted);
             return (int)status is 400 or 401 or 403 or 404 or 413 or 422 or 429
-                ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "graph_rejected", (int)status == 429)
+                ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "graph_rejected", (int)status == 429, retryAfter)
                 : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed");
         }
     }
 
-    private static async Task<MailDeliveryAttempt> SendGmailAsync(
+    private async Task<MailDeliveryAttempt> SendGmailAsync(
         MailProfile profile, IMailSecretStore secrets, MimeKit.MimeMessage mime, CancellationToken cancellationToken) {
         GmailSession session;
         try {
-            var factory = new GmailSessionFactory(secrets, connectAsync: GmailSessionFactory.ConnectForSingleSendAsync);
+            var factory = new GmailSessionFactory(secrets, connectAsync: ConnectGmailAsync);
             session = await factory.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
         } catch (Exception exception) when (IsOperational(exception, cancellationToken)) {
             return Failure(profile, MailDeliveryOutcome.SafeToFallback, "gmail_connection_failed", true);
@@ -199,10 +209,8 @@ public sealed partial class MailDeliveryEngine : IDisposable {
                 return new MailDeliveryAttempt(profile.Id, profile.Kind, MailDeliveryOutcome.Accepted, ProviderMessageId: sent.Id);
             } catch (GmailAuthenticationException) {
                 return Failure(profile, MailDeliveryOutcome.SafeToFallback, "gmail_rejected");
-            } catch (GmailSubmissionException exception) {
-                return (int)exception.SubmissionStatus is >= 400 and < 500 && (int)exception.SubmissionStatus != 408
-                    ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "gmail_rejected", (int)exception.SubmissionStatus == 429)
-                    : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed");
+            } catch (HttpRequestException exception) when (HttpRetryPolicy.IsUnsubmitted(exception)) {
+                return Failure(profile, MailDeliveryOutcome.SafeToFallback, "gmail_rejected", HttpRetryPolicy.IsRetryable(exception), HttpRetryPolicy.GetRetryAfter(exception));
             }
         }
     }
@@ -218,8 +226,8 @@ public sealed partial class MailDeliveryEngine : IDisposable {
     private static bool IsOperational(Exception exception, CancellationToken token) =>
         !token.IsCancellationRequested && exception is not OutOfMemoryException and not StackOverflowException and not AccessViolationException;
 
-    private static MailDeliveryAttempt Failure(MailProfile profile, MailDeliveryOutcome outcome, string code, bool retryable = false) =>
-        new(profile.Id, profile.Kind, outcome, code, Retryable: retryable);
+    private static MailDeliveryAttempt Failure(MailProfile profile, MailDeliveryOutcome outcome, string code, bool retryable = false, TimeSpan? retryAfter = null) =>
+        new(profile.Id, profile.Kind, outcome, code, Retryable: retryable && !HttpRetryPolicy.AsksToWaitTooLong(retryAfter)) { RetryAfter = retryAfter };
 
     /// <summary>Closes owned SMTP connections after outstanding delivery completes.</summary>
     public void Dispose() {

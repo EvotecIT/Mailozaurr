@@ -74,8 +74,7 @@ public sealed partial class CmdletSendEmailMessage {
             smtpClient.DryRun = !ShouldProcess(smtpClient.SentTo, "Sending email message");
             if (smtpClient.DryRun) {
                 logCollector.LogVerbose("Send-EmailMessage - Skipping authentication");
-                var useSslFlagDryRun = UseSsl.IsPresent && !this.MyInvocation.BoundParameters.ContainsKey(nameof(SecureSocketOptions));
-                smtpClient.Connect(Server?.FirstOrDefault() ?? string.Empty, Port, SecureSocketOptions, useSslFlagDryRun);
+                smtpClient.Connect(Server?.FirstOrDefault() ?? string.Empty, Port, SecureSocketOptions, UseSsl);
                 ComposeMessage(smtpClient);
                 var dryRunStatus = smtpClient.Send();
                 LogEmitter.EmitLogs(logCollector, this);
@@ -85,7 +84,6 @@ public sealed partial class CmdletSendEmailMessage {
                 return;
             }
 
-            var useSslFlag = UseSsl.IsPresent && !this.MyInvocation.BoundParameters.ContainsKey(nameof(SecureSocketOptions));
             if (!UseDefaultCredentials && Credential != null) {
                 smtpClient.ConfigureAuthentication(new NetworkCredential(Credential.UserName, Credential.Password),
                     OAuth2 ? ProtocolAuthMode.OAuth2 : ProtocolAuthMode.Basic);
@@ -93,7 +91,7 @@ public sealed partial class CmdletSendEmailMessage {
                 smtpClient.ConfigureAuthentication(new NetworkCredential(Username,
                     smtpClient.ConvertSecureStringToPlainString(Password ?? string.Empty, AsSecureString)));
             }
-            var status = smtpClient.Connect(Server?.FirstOrDefault() ?? string.Empty, Port, SecureSocketOptions, useSslFlag);
+            var status = smtpClient.Connect(Server?.FirstOrDefault() ?? string.Empty, Port, SecureSocketOptions, UseSsl);
 
             // Emit logs after Connect operation
             LogEmitter.EmitLogs(logCollector, this);

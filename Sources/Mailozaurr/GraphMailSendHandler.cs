@@ -88,7 +88,7 @@ public sealed class GraphMailSendHandler : IMailSendHandler {
                 Code = "delivery_unconfirmed",
                 Message = ex.Message
             };
-        } catch (Exception ex) when (request.QueueOnFailure && _pendingMessageRepository != null) {
+        } catch (Exception ex) when (ex is not MessageContentException && request.QueueOnFailure && _pendingMessageRepository != null) {
             var queued = await QueueMessageAsync(profile, session, message, request.PreparedMessage != null, null, cancellationToken).ConfigureAwait(false);
             return new SendResult {
                 Succeeded = true,

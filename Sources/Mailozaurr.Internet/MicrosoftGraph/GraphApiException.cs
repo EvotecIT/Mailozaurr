@@ -10,7 +10,7 @@ namespace Mailozaurr;
 /// Includes the HTTP status code and the response body so that
 /// callers can inspect additional error information.
 /// </remarks>
-public class GraphApiException : Exception {
+public class GraphApiException : Exception, IServerWait {
     /// <summary>
     /// HTTP status code returned by the Graph API.
     /// </summary>

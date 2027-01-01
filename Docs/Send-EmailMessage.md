@@ -1501,9 +1501,9 @@ Accept wildcard characters: False
 ```
 
 ### -UseSsl
-Enables the use of SSL/TLS for the SMTP connection. If
-SecureSocketOptions remains Auto, this switch causes
-StartTls to be used automatically.
+Makes encryption mandatory for the SMTP connection. StartTls and SslOnConnect in
+SecureSocketOptions are used as given. With any other value, port 465 uses SslOnConnect
+and every other port StartTls. Nothing is sent when the server doesn't offer encryption.
 
 ```yaml
 Type: SwitchParameter

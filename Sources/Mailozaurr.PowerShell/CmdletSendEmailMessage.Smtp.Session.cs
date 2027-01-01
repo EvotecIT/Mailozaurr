@@ -12,11 +12,8 @@ namespace Mailozaurr.PowerShell;
 public sealed partial class CmdletSendEmailMessage {
     /// <summary>Composes once and delegates all endpoint selection and retries to the core session.</summary>
     private void ProcessSmtpDeliverySession(Smtp smtpClient, LogCollector logCollector) {
-        bool useSsl = UseSsl.IsPresent && !MyInvocation.BoundParameters.ContainsKey(nameof(SecureSocketOptions));
-        var secureOptions = useSsl && SecureSocketOptions == SecureSocketOptions.Auto
-            ? SecureSocketOptions.StartTls : SecureSocketOptions;
         var options = new SmtpDeliveryOptions {
-            Servers = (Server ?? Array.Empty<string>()).Select(server => SmtpEndpoint.Parse(server, Port, secureOptions)).ToList(),
+            Servers = (Server ?? Array.Empty<string>()).Select(server => SmtpEndpoint.Parse(server, Port, SecureSocketOptions)).ToList(),
             Strategy = Strategy,
             CircuitBreakMinutes = CircuitBreakMinutes,
             MaxAttempts = (int)Math.Min(int.MaxValue, Math.Max((long)(Server?.Length ?? 0), (long)RetryCount + 1))
@@ -40,6 +37,7 @@ public sealed partial class CmdletSendEmailMessage {
         string password = networkCredential?.Password ?? smtpClient.ConvertSecureStringToPlainString(Password ?? string.Empty, AsSecureString);
         var request = new SmtpSessionRequest {
             TimeoutMs = Timeout,
+            UseSsl = UseSsl,
             RetryCount = 0,
             RetryDelayMilliseconds = RetryDelayMilliseconds,
             RetryDelayBackoff = RetryDelayBackoff,

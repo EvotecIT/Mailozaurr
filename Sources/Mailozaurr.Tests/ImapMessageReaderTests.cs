@@ -19,7 +19,7 @@ public sealed class ImapMessageReaderTests {
         message.Subject = "subject";
         message.Date = new DateTimeOffset(2026, 3, 17, 10, 0, 0, TimeSpan.Zero);
         var builder = new BodyBuilder {
-            TextBody = "1234567890",
+            TextBody = "123456€90",
             HtmlBody = "<p>abcdefghij</p>"
         };
         builder.Attachments.Add("report.txt", new byte[] { 1, 2, 3 });
@@ -63,6 +63,8 @@ public sealed class ImapMessageReaderTests {
         Assert.Equal(42L, result.Uid);
         Assert.Equal("Inbox/Sub", result.Folder);
         Assert.Equal("subject", result.Subject);
+        // The euro sign takes three bytes, and only two fit.
+        Assert.Equal("123456", result.TextBody);
         Assert.True(result.TextTruncated);
         Assert.True(result.HtmlTruncated);
         Assert.True(result.HasAttachments);

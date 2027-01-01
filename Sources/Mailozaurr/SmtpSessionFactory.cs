@@ -40,7 +40,7 @@ public sealed class SmtpSessionFactory : ISmtpSessionFactory {
         if (profile.Kind != MailProfileKind.Smtp) throw new InvalidOperationException("An SMTP profile is required.");
         var secureOptions = GetSecureSocketOptions(profile);
         var useSsl = GetBoolSetting(profile, MailProfileSettingsKeys.UseSsl) ?? false;
-        var endpoint = profile.SmtpDelivery?.ResolveEndpoints(secureOptions.ResolveEffective(useSsl)).First();
+        var endpoint = profile.SmtpDelivery?.ResolveEndpoints(secureOptions, useSsl).First();
         var server = endpoint?.Server ?? RequireSetting(profile, MailProfileSettingsKeys.Server);
         var port = GetIntSetting(profile, MailProfileSettingsKeys.Port) ?? 587;
         var authenticationEnabled = GetBoolSetting(profile, MailProfileSettingsKeys.AuthenticationEnabled) ?? true;
@@ -89,8 +89,8 @@ public sealed class SmtpSessionFactory : ISmtpSessionFactory {
 
     /// <summary>Validates and resolves the endpoint policy without acquiring credentials or connecting.</summary>
     internal static SmtpEndpoint[] ResolveDeliveryEndpoints(MailProfile profile) =>
-        profile.SmtpDelivery!.ResolveEndpoints(GetSecureSocketOptions(profile).ResolveEffective(
-            GetBoolSetting(profile, MailProfileSettingsKeys.UseSsl) ?? false));
+        profile.SmtpDelivery!.ResolveEndpoints(GetSecureSocketOptions(profile),
+            GetBoolSetting(profile, MailProfileSettingsKeys.UseSsl) ?? false);
 
     internal static async Task<Smtp> DefaultConnectAsync(SmtpSessionRequest request, CancellationToken cancellationToken) {
         cancellationToken.ThrowIfCancellationRequested();

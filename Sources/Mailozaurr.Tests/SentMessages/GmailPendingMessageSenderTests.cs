@@ -144,6 +144,33 @@ public sealed class GmailPendingMessageSenderTests {
     }
 
     [Fact]
+    public async Task SendAsync_ATokenRefreshThatTimesOutAfterARefusalIsNoUnknownDelivery() {
+        Helpers.SharedHttpClient = new HttpClient(new TestHandler((_, _) => throw new TaskCanceledException("The request timed out.")));
+        try {
+            using var gmailClient = new HttpClient(new TestHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized) {
+                Content = new StringContent("{}", Encoding.UTF8, "application/json")
+            }))) { BaseAddress = new Uri("https://gmail.googleapis.com/gmail/v1/") };
+            var sender = new GmailPendingMessageSender((credential, refresher) => new GmailApiClient(gmailClient, refresher, credential));
+            var message = new MimeMessage { Body = new TextPart("plain") { Text = "body" } };
+            message.From.Add(MailboxAddress.Parse("sender@example.com"));
+            message.To.Add(MailboxAddress.Parse("recipient@example.com"));
+            using var ms = new MemoryStream();
+            await message.WriteToAsync(ms);
+            var record = new PendingMessageRecord { MimeMessage = Convert.ToBase64String(ms.ToArray()) };
+            record.ProviderData[GmailPendingMessageSender.UserIdKey] = "me";
+            record.ProviderData[GmailPendingMessageSender.ExpiresOnKey] = DateTimeOffset.UtcNow.AddHours(1).ToString("o", CultureInfo.InvariantCulture);
+            record.ProviderData[GmailPendingMessageSender.AccessTokenProtectedKey] = CredentialProtection.Default.Protect("revoked-token");
+            record.ProviderData[GmailPendingMessageSender.RefreshTokenProtectedKey] = CredentialProtection.Default.Protect("refresh-token");
+            record.ProviderData[GmailPendingMessageSender.ClientIdKey] = "client-123";
+            record.ProviderData[GmailPendingMessageSender.ClientSecretProtectedKey] = CredentialProtection.Default.Protect("client-secret");
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sender.SendAsync(record, CancellationToken.None));
+        } finally {
+            Helpers.SharedHttpClient = new HttpClient();
+        }
+    }
+
+    [Fact]
     public async Task ProcessAsync_MintsServiceAccountTokenAndSendsMessage() {
         var mintedToken = "service-access-token";
         var tokenRequestCount = 0;

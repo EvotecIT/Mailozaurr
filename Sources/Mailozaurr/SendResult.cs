@@ -39,6 +39,9 @@ public sealed class SendResult : OperationResult {
 
     internal bool DeliveryRejected { get; set; }
 
+    /// <summary>The wait the provider asked for before the next request.</summary>
+    internal TimeSpan? RetryAfter { get; set; }
+
     /// <summary>Envelope recipients accepted with a confirmed submission, for providers that report them.</summary>
     public IReadOnlyList<string> AcceptedRecipients { get; set; } = Array.Empty<string>();
     /// <summary>Envelope recipients explicitly rejected by the server. Can be set on a successful send that reached the others.</summary>

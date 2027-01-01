@@ -27,7 +27,8 @@ internal sealed class SendGridMessageMapper {
         client.Attachments = new List<AttachmentDescriptor>();
         client.InlineAttachments = null;
         mapper.MapHeaders(message);
-        mapper.MapEntity(message.Body, resource: false);
+        if (MimeProtection.IsProtected(message.Body)) mapper._losses.Add("its S/MIME or PGP protection");
+        else mapper.MapEntity(message.Body, resource: false);
         mapper.CheckLocations();
         if (mapper._losses.Count > 0) {
             throw new MessageContentException(
@@ -78,10 +79,6 @@ internal sealed class SendGridMessageMapper {
                 return;
             case Multipart mixed when !resource && mixed.ContentType.IsMimeType("multipart", "mixed"):
                 MapMixed(mixed);
-                return;
-            case Multipart when MimeProtection.IsProtected(entity):
-            case MimePart when MimeProtection.IsProtected(entity):
-                _losses.Add("its S/MIME or PGP protection");
                 return;
             case MessagePart:
                 _losses.Add("an attached message");
