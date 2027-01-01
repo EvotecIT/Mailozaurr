@@ -49,7 +49,7 @@ Parameters keep their names, short names and positions: `Send-EmailMessage <to> 
 | `-SmtpServer`, `-ComputerName` | Same. With several servers, the next one is tried after a temporary failure, such as a server that can't be reached. A permanent failure, such as a rejected recipient or a refused sign-in, stops the message. So does a connection lost while sending, because the message may already have been accepted. |
 | `$PSEmailServer` | Same, including port 25. It is used when no server is given. |
 | `-Port` | **Different default:** 587 instead of 25, except with `$PSEmailServer`. |
-| `-UseSsl` | Same: STARTTLS is required, and nothing is sent when the server doesn't offer it. Port 465 uses TLS from the start. For another port that expects it, use `-SecureSocketOptions SslOnConnect`. |
+| `-UseSsl` | Same: STARTTLS is required, and nothing is sent when the server doesn't offer it. Port 465 uses TLS from the start, unless `-SecureSocketOptions StartTls` is given. For another port that expects it, use `-SecureSocketOptions SslOnConnect`. |
 | `-Credential` | **Stricter:** when the server refuses the sign-in, nothing is sent. `Send-MailMessage` tries to send anyway. |
 | No `-Credential` | **Different:** no sign-in. `Send-MailMessage` without `-UseSsl` offers the Windows account of the user. Add `-UseDefaultCredentials $true` if the server needs it. |
 | `-Attachments`, `-PsPath` | Same. **Different** for a missing file: `Send-EmailMessage` warns and sends the message without it. |
