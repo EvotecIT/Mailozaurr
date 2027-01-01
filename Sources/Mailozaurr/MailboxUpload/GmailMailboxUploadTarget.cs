@@ -177,17 +177,16 @@ public sealed class GmailMailboxUploadTarget : MailboxUploadTarget {
                 return await action().ConfigureAwait(false);
             }
         } catch (GmailAuthenticationException exception) {
-            string answer = exception.ResponseContent;
-            if (answer.IndexOf("rateLimitExceeded", StringComparison.OrdinalIgnoreCase) >= 0) {
-                throw new MailboxUploadException(MailboxUploadFailure.Throttled, "Gmail asks to slow down.", exception);
-            }
             throw new MailboxUploadException(MailboxUploadFailure.Stop, exception.StatusCode == HttpStatusCode.Unauthorized
                 ? "Gmail does not accept the sign-in any more. Sign in again and run the same upload; it continues from the journal."
-                : $"Gmail refused access: {Shorten(answer)}", exception);
+                : $"Gmail refused access: {Shorten(exception.ResponseContent)}", exception);
         } catch (GmailApiException exception) when (exception.StatusCode != null) {
+            if (GmailApiClient.IsRateLimit(exception.StatusCode, exception.ResponseContent)) {
+                throw new MailboxUploadException(MailboxUploadFailure.Throttled, "Gmail asks to slow down.", exception);
+            }
             int status = (int)exception.StatusCode.Value;
             string answer = $"{exception.Message} {Shorten(exception.ResponseContent)}";
-            throw new MailboxUploadException(status == 429 ? MailboxUploadFailure.Throttled : status is >= 500 or 408 ? MailboxUploadFailure.NoAnswer : MailboxUploadFailure.Refused, answer, exception);
+            throw new MailboxUploadException(status is >= 500 or 408 ? MailboxUploadFailure.NoAnswer : MailboxUploadFailure.Refused, answer, exception);
         } catch (Exception exception) when (!cancellationToken.IsCancellationRequested && exception is HttpRequestException or IOException or SocketException or OperationCanceledException or GmailApiException or InvalidDataException) {
             throw new MailboxUploadException(MailboxUploadFailure.NoAnswer, $"Gmail did not answer: {exception.Message}", exception);
         }

@@ -123,6 +123,33 @@ Describe 'Send-EmailMessage - MgGraphRequest attachments' {
         $script:mgGraphRequestCalls[3].Uri | Should -Be 'v1.0/users/from%40example.com/messages/draft-id/send'
     }
 
+    It 'does not send the draft when <Name> says that the upload is incomplete' -ForEach @(
+        @{ Name = 'a hashtable'; Answer = @{ nextExpectedRanges = @('0-') } }
+        @{ Name = 'an object'; Answer = [pscustomobject] @{ nextExpectedRanges = @('0-') } }
+    ) {
+        $script:mgGraphRequestCalls = [System.Collections.Generic.List[object]]::new()
+        $script:uploadAnswer = $Answer
+        function global:Invoke-MgGraphRequest {
+            param([string] $Method, [string] $Uri, [string] $ContentType, [object] $Body, [hashtable] $Headers)
+            $script:mgGraphRequestCalls.Add("$Method $Uri")
+            if ($Uri -like '*/mailfolders/drafts/messages') { return @{ id = 'draft-id' } }
+            if ($Uri -like '*/attachments/createUploadSession') { return @{ uploadUrl = 'https://outlook.office.com/session' } }
+            if ($Method -eq 'PUT') { return $script:uploadAnswer }
+        }
+        $file = Join-Path $TestDrive 'incomplete.bin'
+        [System.IO.File]::WriteAllBytes($file, (New-Object byte[] 4000001))
+
+        try {
+            $result = Send-EmailMessage -From 'from@example.com' -To 'to@example.com' -Subject 's' -Body 'b' -MgGraphRequest -Attachment $file -Confirm:$false -ErrorAction SilentlyContinue
+        } finally {
+            Remove-Item -Path function:global:Invoke-MgGraphRequest -ErrorAction SilentlyContinue
+        }
+
+        $result.Status | Should -BeFalse
+        $result.Error | Should -Match 'incomplete'
+        $script:mgGraphRequestCalls | Where-Object { $_ -like '*/send' } | Should -BeNullOrEmpty
+    }
+
     It 'uploads nothing to <Address>, outside the cloud of the draft' -ForEach @(
         @{ Address = 'https://upload.example/session' }
         @{ Address = 'https://outlook.office.com/session' }

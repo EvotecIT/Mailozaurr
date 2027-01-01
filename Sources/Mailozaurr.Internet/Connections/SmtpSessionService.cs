@@ -176,7 +176,7 @@ public static class SmtpSessionService {
         if (request.Dkim != null) smtp.Dkim = request.Dkim;
 
         var secureOptions = (request.SecurityMode?.ToMailKit() ?? request.SecureSocketOptions)
-            .ResolveEffective(request.UseSsl);
+            .ResolveEffective(request.UseSsl, request.Port);
         var connectFunc = request.ConnectWithCancellationAsync ??
             (request.ConnectAsync is { } legacyConnect
                 ? new Func<Smtp, CancellationToken, Task<SmtpResult>>((client, _) => legacyConnect(client))

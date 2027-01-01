@@ -448,7 +448,8 @@ public partial class Smtp {
             RejectedRecipients = sendResult.RejectedRecipients.Select(mailbox => mailbox.Address).ToArray()
         };
         await RecordPostSendErrorAsync(result, "Completion notification", () => {
-            LogVerbose($"Send-EmailMessage - Sent email to {SentTo}");
+            // Without Bcc, which nobody else may learn from a log.
+            LogVerbose($"Send-EmailMessage - Sent email to {string.Join(",", Message.To.Mailboxes.Concat(Message.Cc.Mailboxes).Select(mailbox => mailbox.Address))}");
             return Task.CompletedTask;
         }).ConfigureAwait(false);
         return await CompleteAcceptedSendAsync(result, cancellationToken).ConfigureAwait(false);

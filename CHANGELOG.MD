@@ -1,4 +1,22 @@
-﻿#### 4.0.0 - 2026.12.28
+﻿#### Unreleased
+
+- **Encryption:** `-UseSsl` on `Send-EmailMessage` always means that the message is encrypted or not sent. Together with `-SecureSocketOptions None` or `StartTlsWhenAvailable`, with `-SecureSocketOptions Auto`, or with a server given as `smtp://`, the message could go out without encryption. The same applies to `UseSsl` in saved profiles and in .NET.
+- **No email twice:** SendGrid, Mailgun, Amazon SES and Gmail no longer send again after a lost connection, a timeout or a server error, because the provider may already have the message. The result has `DeliveryUnknown` set and says so, and the message is not queued again. Gmail and `-ErrorAction Stop` throw `MailDeliveryUnknownException`. A queued message with an unknown delivery is held, as for SMTP and Microsoft Graph. Check with the provider before you send it again.
+- SendGrid, Mailgun and Amazon SES repeat a message only when the provider asks to slow down or the connection could not be made. They wait as long as the provider asks. After a request to wait more than five minutes they stop, and a queued message waits that long. `-RetryAlways` also repeats other refusals, but never an unknown delivery.
+- A failing webhook no longer makes SendGrid, Mailgun or Amazon SES send the message again.
+- **Hidden recipients:** `-SeparateTo` with SendGrid sends one email to each `-To` recipient, as its help says. Everyone was in one email before and could see the others. `-Cc` and `-Bcc` are ignored with a warning.
+- Verbose logs of SMTP and SendGrid no longer list Bcc recipients, and SendGrid no longer logs "Sent email" for a refused message.
+- Microsoft Graph in .NET stops before sending when an attached file is missing or can't be read. It sent the message without the file before.
+- Microsoft Graph does not send a message when the upload of a large attachment is incomplete. `Graph.SendAttachmentChunk` throws a `GraphApiException` when a part is refused; it only logged a warning before.
+- Graph profiles and Graph drafts keep linked images without a disposition, attached messages and named text files of a message. They refuse a signed or encrypted message, an invitation and a message with several separate text parts, which lost content before.
+- A queued Amazon SES template is sent as the template. It was sent with the plain text of the client before.
+- `Graph.RetryCount` and `Graph.RetryDelayMilliseconds` take effect in .NET, also `RetryCount = 0`. The default policy replaced them before. `MaxDelayMs` no longer shortens the wait that Microsoft Graph asks for.
+- A Gmail rate limit that comes as 403 no longer asks for another sign-in, and the message is queued like after other rate limits. Gmail messages that are refused for good are no longer queued.
+- Sending a large message through Gmail needs much less memory.
+- `-InlineAttachment` without `-HTML` adds the file as an ordinary attachment. It was left out before.
+- Long mail text that is cut when reading IMAP messages no longer ends with a broken character.
+
+#### 4.0.0 - 2026.12.28
 
 Mailozaurr 4.0.0 changes several defaults and the names of properties that commands return. Read **Check your scripts** before you update.
 

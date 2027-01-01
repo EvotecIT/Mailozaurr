@@ -123,7 +123,7 @@ public sealed class ApplicationGmailMailSendHandlerTests {
 
     private sealed class RejectingHandler : HttpMessageHandler {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new StringContent("rejected") });
+            Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)429) { Content = new StringContent("rejected") });
     }
 
     private static string CreateTemporaryDirectory() {

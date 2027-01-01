@@ -31,8 +31,7 @@ public partial class Graph {
         cancellationToken.ThrowIfCancellationRequested();
         string? attachmentPath = source.Path;
         if (attachmentPath != null && !File.Exists(attachmentPath)) {
-            LogMissingAttachmentWarning(attachmentPath);
-            throw new FileNotFoundException($"Send-EmailMessage - Attachment file not found: {attachmentPath}", attachmentPath);
+            throw MissingAttachment(attachmentPath);
         }
         var fileName = string.IsNullOrWhiteSpace(source.Descriptor?.FileName)
             ? Path.GetFileName(attachmentPath) ?? "attachment"
@@ -310,11 +309,7 @@ public partial class Graph {
             await UploadGraphAttachmentAsync(draftMessage, attachment, cancellationToken);
         }
         foreach (var source in EnumerateFileAttachmentSources()) {
-            try {
-                await UploadAttachmentWithRetryAsync(draftMessage, source, cancellationToken);
-            } catch (FileNotFoundException) {
-                // Already logged by CreateGraphAttachment.
-            }
+            await UploadAttachmentWithRetryAsync(draftMessage, source, cancellationToken);
         }
     }
 
@@ -341,15 +336,10 @@ public partial class Graph {
             AttachmentsPlaceHolders.Add(CreateGraphAttachment(attachment, preloadContent: true, cancellationToken));
         }
         foreach (var source in EnumerateFileAttachmentSources()) {
-            try {
-                var attachmentItemJson = await CreateGraphAttachment(
-                    source,
-                    cancellationToken,
-                    preloadContent: preloadFileAndDescriptorContent).ConfigureAwait(false);
-                AttachmentsPlaceHolders.Add(attachmentItemJson);
-            } catch (FileNotFoundException) {
-                // Already logged by CreateGraphAttachment.
-            }
+            AttachmentsPlaceHolders.Add(await CreateGraphAttachment(
+                source,
+                cancellationToken,
+                preloadContent: preloadFileAndDescriptorContent).ConfigureAwait(false));
         }
     }
 
@@ -478,7 +468,7 @@ public partial class Graph {
         }
 
         var bytes = DecodeGraphAttachmentContent(attachment);
-        var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
+        var policy = EffectivePolicy;
         var maxRetries = policy?.MaxRetries ?? RetryCount;
         var attempts = 0;
         do {
@@ -505,7 +495,9 @@ public partial class Graph {
     /// <param name="uploadUrl">The upload session URL.</param>
     /// <param name="byteArrayContent">The chunk to send.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
+    /// <exception cref="GraphApiException">Microsoft Graph did not take the chunk, or the attachment is incomplete after the last one.</exception>
     public async Task SendAttachmentChunk(string uploadUrl, StreamContent byteArrayContent, CancellationToken cancellationToken = default) {
+        ContentRangeHeaderValue? range = byteArrayContent.Headers.ContentRange;
         using var requestMessage = new HttpRequestMessage(HttpMethod.Put, MicrosoftCloudEndpoints.For(Cloud).RequireUpload(uploadUrl)) {
             Content = byteArrayContent
         };
@@ -513,16 +505,21 @@ public partial class Graph {
         await MicrosoftGraphUtils.ConcurrencySemaphore.WaitAsync(cancellationToken);
         try {
             using var uploadChunkResponse = await _client.SendAsync(requestMessage, cancellationToken);
-            if (!uploadChunkResponse.IsSuccessStatusCode) {
-                LogCollector.LogWarning(SuppressSensitiveDiagnostics ? "Microsoft Graph attachment upload failed." : uploadChunkResponse.ToString());
+            await EnsureChunkAcceptedAsync(uploadChunkResponse, IsLastChunk(range));
+        } catch (GraphApiException ex) {
+            if (SuppressSensitiveDiagnostics) {
+                LogCollector.LogWarning("Microsoft Graph attachment upload failed.");
+                throw new GraphApiException(ex.StatusCode, "Microsoft Graph attachment upload failed.", string.Empty, ex.RetryAfter);
             }
+            LogCollector.LogWarning(ex.Message);
+            throw;
         } finally {
             MicrosoftGraphUtils.ConcurrencySemaphore.Release();
         }
     }
 
     private async Task SendAttachmentChunkWithRetryAsync(string uploadUrl, byte[] chunk, long offset, long fileSize, CancellationToken cancellationToken) {
-        var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
+        var policy = EffectivePolicy;
         int attempts = 0;
         var maxRetries = policy?.MaxRetries ?? RetryCount;
         while (true) {
@@ -552,7 +549,7 @@ public partial class Graph {
             return;
         }
 
-        var policy = SendPolicy ?? MailozaurrOptions.DefaultGraphPolicy;
+        var policy = EffectivePolicy;
         int attempts = 0;
         var maxRetries = policy?.MaxRetries ?? RetryCount;
         while (true) {
@@ -591,43 +588,54 @@ public partial class Graph {
         await MicrosoftGraphUtils.ConcurrencySemaphore.WaitAsync(cancellationToken);
         try {
             using var uploadChunkResponse = await _client.SendAsync(requestMessage, cancellationToken);
-            if (!uploadChunkResponse.IsSuccessStatusCode) {
-                var responseContent = await uploadChunkResponse.Content.ReadAsStringAsync();
-                GraphApiError? error = null;
-                try {
-                    error = JsonSerializer.Deserialize(responseContent, GraphJsonContext.Default.GraphApiError);
-                } catch (JsonException) {
-                    // Non-JSON error response; fall back to raw content.
-                }
-                var errorMessage = (error == null || error.Error == null)
-                    ? $"Unknown error: {responseContent}"
-                    : $"Error code: {error.Error.Code}, message: {error.Error.Message}";
-                var retryAfter = GraphRetryHelper.ReadRetryAfter(uploadChunkResponse);
-                throw new GraphApiException(uploadChunkResponse.StatusCode, errorMessage, responseContent, retryAfter);
-            }
+            await EnsureChunkAcceptedAsync(uploadChunkResponse, offset + chunk.Length == fileSize);
         } finally {
             MicrosoftGraphUtils.ConcurrencySemaphore.Release();
         }
     }
 
-    private async Task DelayWithBackoffAsync(GraphSendPolicy? policy, int attempts, TimeSpan? retryAfter, Exception ex, CancellationToken cancellationToken) {
-        TimeSpan delay = TimeSpan.Zero;
-        if (policy != null) {
-            delay = GraphRetryHelper.CalculateDelay(policy, attempts);
-            if (GraphRetryHelper.IsThrottled(ex) && retryAfter.HasValue && retryAfter.Value > delay) {
-                delay = retryAfter.Value;
+    private static async Task EnsureChunkAcceptedAsync(HttpResponseMessage response, bool last) {
+        string content = await ProviderResponseParser.ReadContentAsync(response, CancellationToken.None);
+        if (!response.IsSuccessStatusCode) {
+            GraphApiError? error = null;
+            try {
+                error = JsonSerializer.Deserialize(content, GraphJsonContext.Default.GraphApiError);
+            } catch (JsonException) {
+                // Non-JSON error response; fall back to raw content.
             }
-            if (policy.MaxDelayMs > 0 && delay > TimeSpan.FromMilliseconds(policy.MaxDelayMs)) {
-                delay = TimeSpan.FromMilliseconds(policy.MaxDelayMs);
-            }
-        } else {
-            delay = RetryDelayCalculator.Calculate(
-                RetryDelayMilliseconds,
-                RetryDelayBackoff,
-                attempts,
-                0,
-                0);
+            var errorMessage = error?.Error == null
+                ? $"Unknown error: {content}"
+                : $"Error code: {error.Error.Code}, message: {error.Error.Message}";
+            throw new GraphApiException(response.StatusCode, errorMessage, content, GraphRetryHelper.ReadRetryAfter(response));
         }
+        if (last) ThrowIfUploadIncomplete(response.StatusCode, content);
+    }
+
+    /// <summary>Microsoft Graph names missing ranges after the last part when it does not have the complete attachment.</summary>
+    internal static void ThrowIfUploadIncomplete(HttpStatusCode status, string content) {
+        bool incomplete;
+        try {
+            using var json = JsonDocument.Parse(content);
+            incomplete = json.RootElement.ValueKind == JsonValueKind.Object &&
+                json.RootElement.TryGetProperty("nextExpectedRanges", out JsonElement ranges) &&
+                ranges.ValueKind == JsonValueKind.Array && ranges.GetArrayLength() > 0;
+        } catch (JsonException) {
+            // The answer to a complete upload can be empty.
+            incomplete = false;
+        }
+        if (incomplete) throw new GraphApiException(status, IncompleteUploadMessage, content);
+    }
+
+    internal const string IncompleteUploadMessage = "The attachment upload is incomplete, because Microsoft Graph still expects parts of the file. The message was not sent.";
+
+    internal static bool IsLastChunk(ContentRangeHeaderValue? range) => range is { HasLength: true, HasRange: true } && range.To + 1 == range.Length;
+
+    private async Task DelayWithBackoffAsync(GraphSendPolicy? policy, int attempts, TimeSpan? retryAfter, Exception ex, CancellationToken cancellationToken) {
+        TimeSpan delay = policy != null
+            ? GraphRetryHelper.CalculateDelay(policy, attempts)
+            : RetryDelayCalculator.Calculate(RetryDelayMilliseconds, RetryDelayBackoff, attempts, 0, 0);
+        // The maximum delay limits only the own backoff. An earlier request would be refused again.
+        if (retryAfter > delay) delay = retryAfter.Value;
 
         if (delay > TimeSpan.Zero) {
             var reason = GraphRetryHelper.IsThrottled(ex) ? "throttling" : "transient";

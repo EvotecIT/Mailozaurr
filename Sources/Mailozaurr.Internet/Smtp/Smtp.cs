@@ -596,12 +596,9 @@ public partial class Smtp {
     /// </summary>
     /// <param name="server"></param>
     /// <param name="port"></param>
-    /// <param name="secureSocketOptions">Options controlling SSL/TLS usage. If left
-    /// as <see cref="SecureSocketOptions.Auto"/> and <paramref name="useSsl"/> is
-    /// <c>true</c>, <see cref="SecureSocketOptions.StartTls"/> will be used.</param>
-    /// <param name="useSsl">Compatibility switch. Overrides
-    /// <paramref name="secureSocketOptions"/> only when set to <c>true</c> and the
-    /// option is left as <see cref="SecureSocketOptions.Auto"/>.</param>
+    /// <param name="secureSocketOptions">Options controlling SSL/TLS usage.</param>
+    /// <param name="useSsl">Makes encryption mandatory. StartTls is used
+    /// unless <paramref name="secureSocketOptions"/> is SslOnConnect, or Auto on port 465.</param>
     /// <returns></returns>
     public SmtpResult Connect(string server, int port, SecureSocketOptions secureSocketOptions = SecureSocketOptions.Auto, bool useSsl = false) {
         var oldServer = Server;
@@ -617,7 +614,7 @@ public partial class Smtp {
             }
             return new SmtpResult(false, EmailAction.Connect, SentTo, SentFrom, server ?? string.Empty, port, Stopwatch.Elapsed, "", message);
         }
-        var effectiveOptions = secureSocketOptions.ResolveEffective(useSsl);
+        var effectiveOptions = secureSocketOptions.ResolveEffective(useSsl, port);
         _activeUseSsl = useSsl;
         _activeSecureSocketOptions = effectiveOptions;
         if (DryRun) {
@@ -661,12 +658,9 @@ public partial class Smtp {
     /// </summary>
     /// <param name="server"></param>
     /// <param name="port"></param>
-    /// <param name="secureSocketOptions">Options controlling SSL/TLS usage. If left
-    /// as <see cref="SecureSocketOptions.Auto"/> and <paramref name="useSsl"/> is
-    /// <c>true</c>, <see cref="SecureSocketOptions.StartTls"/> will be used.</param>
-    /// <param name="useSsl">Compatibility switch. Overrides
-    /// <paramref name="secureSocketOptions"/> only when set to <c>true</c> and the
-    /// option is left as <see cref="SecureSocketOptions.Auto"/>.</param>
+    /// <param name="secureSocketOptions">Options controlling SSL/TLS usage.</param>
+    /// <param name="useSsl">Makes encryption mandatory. StartTls is used
+    /// unless <paramref name="secureSocketOptions"/> is SslOnConnect, or Auto on port 465.</param>
     /// <returns></returns>
     public Task<SmtpResult> ConnectAsync(
         string server,
@@ -681,12 +675,9 @@ public partial class Smtp {
     /// </summary>
     /// <param name="server"></param>
     /// <param name="port"></param>
-    /// <param name="secureSocketOptions">Options controlling SSL/TLS usage. If left
-    /// as <see cref="SecureSocketOptions.Auto"/> and <paramref name="useSsl"/> is
-    /// <c>true</c>, <see cref="SecureSocketOptions.StartTls"/> will be used.</param>
-    /// <param name="useSsl">Compatibility switch. Overrides
-    /// <paramref name="secureSocketOptions"/> only when set to <c>true</c> and the
-    /// option is left as <see cref="SecureSocketOptions.Auto"/>.</param>
+    /// <param name="secureSocketOptions">Options controlling SSL/TLS usage.</param>
+    /// <param name="useSsl">Makes encryption mandatory. StartTls is used
+    /// unless <paramref name="secureSocketOptions"/> is SslOnConnect, or Auto on port 465.</param>
     /// <param name="cancellationToken">Cancellation token for the connect operation.</param>
     /// <returns></returns>
     public async Task<SmtpResult> ConnectAsync(
@@ -709,7 +700,7 @@ public partial class Smtp {
             }
             return new SmtpResult(false, EmailAction.Connect, SentTo, SentFrom, server ?? string.Empty, port, Stopwatch.Elapsed, "", message);
         }
-        var effectiveOptions = secureSocketOptions.ResolveEffective(useSsl);
+        var effectiveOptions = secureSocketOptions.ResolveEffective(useSsl, port);
         _activeUseSsl = useSsl;
         _activeSecureSocketOptions = effectiveOptions;
         if (DryRun) {

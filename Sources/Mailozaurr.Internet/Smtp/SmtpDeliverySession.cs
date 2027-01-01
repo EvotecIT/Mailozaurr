@@ -173,7 +173,7 @@ public sealed class SmtpDeliverySession : IDisposable {
     private void Bind(SmtpSessionRequest request, SmtpDeliveryOptions options) {
         if (request.ConnectAsync != null || request.ConnectWithCancellationAsync != null)
             throw new ArgumentException("Connect callbacks cannot override multi-host selection.", nameof(request));
-        var endpoints = options.ResolveEndpoints((request.SecurityMode?.ToMailKit() ?? request.SecureSocketOptions).ResolveEffective(request.UseSsl));
+        var endpoints = options.ResolveEndpoints(request.SecurityMode?.ToMailKit() ?? request.SecureSocketOptions, request.UseSsl);
         var identity = GetTransportIdentity(request, endpoints);
         if (string.Equals(transportIdentity, identity, StringComparison.Ordinal)) return;
         foreach (var host in hosts) DropConnection(host);

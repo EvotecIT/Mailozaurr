@@ -185,8 +185,8 @@ public partial class ClientSmtp : SmtpClient {
         if (!string.IsNullOrWhiteSpace(TextBody)) {
             bodyBuilder.TextBody = TextBody;
         }
+        var seenPaths = AttachmentPathIdentity.CreateSet();
         if (Attachments != null) {
-            var seenPaths = AttachmentPathIdentity.CreateSet();
             foreach (var descriptor in Attachments) {
                 if (descriptor == null) {
                     continue;
@@ -207,7 +207,9 @@ public partial class ClientSmtp : SmtpClient {
             }
         }
         if (InlineAttachments != null) {
-            var seenInline = AttachmentPathIdentity.CreateSet();
+            // Only HTML can show an inline file. MimeKit would leave it out of a text message, so attach it there.
+            bool hasHtml = !string.IsNullOrWhiteSpace(HtmlBody);
+            var seenInline = hasHtml ? AttachmentPathIdentity.CreateSet() : seenPaths;
             foreach (var descriptor in InlineAttachments) {
                 if (descriptor == null) {
                     continue;
@@ -222,6 +224,11 @@ public partial class ClientSmtp : SmtpClient {
                     throw new FileNotFoundException(
                         $"Inline attachment '{fileDescriptor.FilePath}' was not found.",
                         fileDescriptor.FilePath);
+                }
+
+                if (!hasHtml) {
+                    bodyBuilder.Attachments.Add(descriptor.CreateMimeEntity(inline: false));
+                    continue;
                 }
 
                 var entity = descriptor.CreateMimeEntity(inline: true);

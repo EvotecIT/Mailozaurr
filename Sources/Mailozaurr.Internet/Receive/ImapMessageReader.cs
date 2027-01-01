@@ -103,8 +103,9 @@ public static class ImapMessageReader {
         }
 
         truncated = true;
-        var truncatedBytes = new byte[(int)Math.Min(maxBytes, int.MaxValue)];
-        Array.Copy(bytes, truncatedBytes, truncatedBytes.Length);
-        return Encoding.UTF8.GetString(truncatedBytes);
+        int length = (int)Math.Max(0, maxBytes);
+        // Step back to the start of a character that doesn't fit.
+        while (length > 0 && (bytes[length] & 0xC0) == 0x80) length--;
+        return Encoding.UTF8.GetString(bytes, 0, length);
     }
 }

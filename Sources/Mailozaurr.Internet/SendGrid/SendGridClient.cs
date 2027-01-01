@@ -1,5 +1,4 @@
 using Mailozaurr.Definitions;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 
 namespace Mailozaurr;
@@ -95,7 +94,8 @@ public sealed class SendGridClient : IDisposable {
     public MessagePriority Priority { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether to send separate emails to each recipient.
+    /// Gets or sets a value indicating whether each recipient in <see cref="To"/> gets a separate email.
+    /// <see cref="Cc"/> and <see cref="Bcc"/> are ignored then.
     /// </summary>
     public bool SeparateTo { get; set; }
 
@@ -153,15 +153,19 @@ public sealed class SendGridClient : IDisposable {
             if (To != null) {
                 addresses.AddRange(To.Select(ConvertToEmailObject).Where(x => x != null && seen.Add(x.Email)).Select(x => x!.Email));
             }
-            if (Cc != null) {
+            if (Cc != null && !SeparateTo) {
                 addresses.AddRange(Cc.Select(ConvertToEmailObject).Where(x => x != null && seen.Add(x.Email)).Select(x => x!.Email));
             }
-            if (Bcc != null) {
+            if (Bcc != null && !SeparateTo) {
                 addresses.AddRange(Bcc.Select(ConvertToEmailObject).Where(x => x != null && seen.Add(x.Email)).Select(x => x!.Email));
             }
             return string.Join(",", addresses);
         }
     }
+
+    // Without Bcc, for logs.
+    private string VisibleRecipients => string.Join(",", (To ?? new List<object>()).Concat(SeparateTo || Cc == null ? Enumerable.Empty<object>() : Cc)
+        .Select(ConvertToEmailObject).Where(address => address != null).Select(address => address!.Email));
 
     /// <summary>
     /// Gets the email address of the sender of the email.
@@ -335,29 +339,23 @@ public sealed class SendGridClient : IDisposable {
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var personalizations = new List<SendGridPersonalization>
-            {
-                new SendGridPersonalization
-                {
-                    To = To?.Where(t => t != null)
-                        .Select(ConvertToEmailObject)
-                        .Where(x => x != null && seen.Add(x.Email))
-                        .Select(x => x!)
-                        .ToList(),
-                    Cc = Cc?.Where(c => c != null)
-                        .Select(ConvertToEmailObject)
-                        .Where(x => x != null && seen.Add(x.Email))
-                        .Select(x => x!)
-                        .ToList(),
-                    Bcc = Bcc?.Where(b => b != null)
-                        .Select(ConvertToEmailObject)
-                        .Where(x => x != null && seen.Add(x.Email))
-                        .Select(x => x!)
-                        .ToList()
-                }
-            }
-            .Where(p => p.To != null || p.Cc != null || p.Bcc != null)
+        List<SendGridEmailAddress>? Convert(List<object>? addresses) => addresses?
+            .Select(ConvertToEmailObject)
+            .Where(x => x != null && seen.Add(x.Email))
+            .Select(x => x!)
             .ToList();
+
+        List<SendGridPersonalization> personalizations;
+        if (SeparateTo) {
+            if (Cc?.Count > 0 || Bcc?.Count > 0) LogCollector.LogWarning("Send-EmailMessage - Separate emails go only to the To recipients. Cc and Bcc are ignored.");
+            personalizations = (Convert(To) ?? new List<SendGridEmailAddress>())
+                .Select(address => new SendGridPersonalization { To = new List<SendGridEmailAddress> { address } })
+                .ToList();
+        } else {
+            personalizations = new List<SendGridPersonalization> { new() { To = Convert(To), Cc = Convert(Cc), Bcc = Convert(Bcc) } }
+                .Where(p => p.To != null || p.Cc != null || p.Bcc != null)
+                .ToList();
+        }
 
         var content = new List<SendGridContent> {
                 new SendGridContent { Type = "text/plain", Value = Text },
@@ -427,107 +425,38 @@ public sealed class SendGridClient : IDisposable {
             return credFail;
         }
 
-        int attempts = 0;
-        Exception? lastException = null;
-        string? lastContent = null;
-        while (true) {
-            try {
-                using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.sendgrid.com/v3/mail/send") {
-                    Content = new StringContent(MessageJson, Encoding.UTF8, "application/json")
-                };
-                request.Headers.Add("Authorization", $"Bearer {apiKey}");
+        string? content = null;
+        async Task<SmtpResult> PostAsync() {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.sendgrid.com/v3/mail/send") {
+                Content = new StringContent(MessageJson, Encoding.UTF8, "application/json")
+            };
+            request.Headers.Add("Authorization", $"Bearer {apiKey}");
 
-                using var requestTimeout =
-                    CancellationTokenSource.CreateLinkedTokenSource(
-                        cancellationToken);
-                requestTimeout.CancelAfter(RequestTimeout);
-                AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
-                using var response = await _client.SendAsync(
-                    request,
-                    requestTimeout.Token).ConfigureAwait(false);
-                lastContent = await ProviderResponseParser
-                    .ReadContentAsync(response, cancellationToken)
-                    .ConfigureAwait(false);
-                LogCollector.LogVerbose($"Send-EmailMessage - Sent email to {SentTo} using SendGrid");
-
-                if (response.IsSuccessStatusCode) {
-                    var okResult = new SmtpResult(true, EmailAction.Send, SentTo, SentFrom, "SendGridApi", 0, Stopwatch.Elapsed, response.StatusCode.ToString()) {
-                        MessageId = ProviderResponseParser
-                            .GetSendGridMessageId(response)
-                    };
-                    await Helpers.PostWebhookAsync(WebhookUrl, okResult, cancellationToken).ConfigureAwait(false);
-                    return okResult;
-                }
-
-                var message = $"Status code {response.StatusCode}: {lastContent}";
-                throw HttpRetryPolicy.CreateFailure(response.StatusCode, message);
-            } catch (HttpRequestException ex) {
-                lastException = ex;
-                LogCollector.LogWarning($"Send-EmailMessage - HTTP error during sending using SendGrid: {ex.Message}");
-                if (!HttpRetryPolicy.ShouldRetry(ex, attempts, RetryCount, RetryAlways)) {
-                    var queuedMessageId =
-                        await QueuePendingMessageAsync(
-                            apiKey,
-                            cancellationToken).ConfigureAwait(false);
-                    if (ErrorAction == ActionPreference.Stop) {
-                        throw;
-                    }
-                    var failResult = new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "SendGridApi", 0, Stopwatch.Elapsed, lastContent, ex.Message) {
-                        MessageId = queuedMessageId,
-                        Queued = queuedMessageId != null
-                    };
-                    HttpRetryPolicy.RecordFailure(failResult, ex);
-                    await Helpers.PostWebhookAsync(WebhookUrl, failResult, cancellationToken).ConfigureAwait(false);
-                    return failResult;
-                }
-
-                await HttpRetryPolicy.DelayAsync(
-                    RetryDelayMilliseconds,
-                    RetryDelayBackoff,
-                    attempts,
-                    MaxDelayMilliseconds,
-                    JitterMilliseconds,
-                    cancellationToken).ConfigureAwait(false);
-            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-                throw;
-            } catch (TaskCanceledException ex) {
-                lastException = ex;
-                LogCollector.LogWarning($"Send-EmailMessage - Request canceled: {ex.Message}");
-                if (!HttpRetryPolicy.ShouldRetry(
-                        ex,
-                        attempts,
-                        RetryCount,
-                        RetryAlways,
-                        isKnownTransient: true)) {
-                    var queuedMessageId =
-                        await QueuePendingMessageAsync(
-                            apiKey,
-                            cancellationToken).ConfigureAwait(false);
-                    if (ErrorAction == ActionPreference.Stop && lastException != null) {
-                        ExceptionDispatchInfo.Capture(lastException).Throw();
-                        throw new InvalidOperationException("The SendGrid failure could not be rethrown.");
-                    }
-                    var failResult = new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "SendGridApi", 0, Stopwatch.Elapsed, lastContent, lastException?.Message) {
-                        MessageId = queuedMessageId,
-                        Queued = queuedMessageId != null
-                    };
-                    HttpRetryPolicy.RecordFailure(failResult, ex);
-                    await Helpers.PostWebhookAsync(WebhookUrl, failResult, cancellationToken).ConfigureAwait(false);
-                    return failResult;
-                }
-                await HttpRetryPolicy.DelayAsync(
-                    RetryDelayMilliseconds,
-                    RetryDelayBackoff,
-                    attempts,
-                    MaxDelayMilliseconds,
-                    JitterMilliseconds,
-                    cancellationToken).ConfigureAwait(false);
+            using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            requestTimeout.CancelAfter(RequestTimeout);
+            AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
+            using var response = await _client.SendAsync(request, requestTimeout.Token).ConfigureAwait(false);
+            content = await ProviderResponseParser.ReadContentAsync(response, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) {
+                throw HttpRetryPolicy.CreateFailure(response, $"Status code {response.StatusCode}: {content}");
             }
-            attempts++;
+            LogCollector.LogVerbose($"Send-EmailMessage - Sent email to {VisibleRecipients} using SendGrid");
+            return new SmtpResult(true, EmailAction.Send, SentTo, SentFrom, "SendGridApi", 0, Stopwatch.Elapsed, response.StatusCode.ToString()) {
+                MessageId = ProviderResponseParser.GetSendGridMessageId(response)
+            };
         }
+
+        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(PostAsync, RetryCount, RetryAlways,
+            RetryDelayMilliseconds, RetryDelayBackoff, MaxDelayMilliseconds, JitterMilliseconds,
+            ex => LogCollector.LogWarning($"Send-EmailMessage - Error during sending using SendGrid: {ex.Message}"), cancellationToken).ConfigureAwait(false);
+        SmtpResult result = accepted ?? await HttpRetryPolicy.FailAsync(failure!, ErrorAction == ActionPreference.Stop,
+            wait => QueuePendingMessageAsync(apiKey, wait, cancellationToken),
+            error => new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "SendGridApi", 0, Stopwatch.Elapsed, content, error)).ConfigureAwait(false);
+        await Helpers.PostWebhookAsync(WebhookUrl, result, cancellationToken).ConfigureAwait(false);
+        return result;
     }
 
-    private async Task<string?> QueuePendingMessageAsync(string apiKey, CancellationToken cancellationToken) {
+    private async Task<string?> QueuePendingMessageAsync(string apiKey, TimeSpan wait, CancellationToken cancellationToken) {
         if (PendingMessageRepository == null) {
             return null;
         }
@@ -544,7 +473,7 @@ public sealed class SendGridClient : IDisposable {
         var record = new PendingMessageRecord {
             MessageId = Guid.NewGuid().ToString("N"),
             Timestamp = now,
-            NextAttemptAt = now,
+            NextAttemptAt = now + wait,
             Provider = EmailProvider.SendGrid
         };
         record.ProviderData[SendGridPendingMessageSender.MessageJsonKey] = MessageJson;

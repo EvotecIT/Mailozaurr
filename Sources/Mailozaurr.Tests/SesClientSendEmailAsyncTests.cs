@@ -102,9 +102,9 @@ public class SesClientSendEmailAsyncTests {
     }
 
     [Fact]
-    public async Task SendEmailAsync_RetriesFailedRequest() {
+    public async Task SendEmailAsync_RetriesThrottledRequest() {
         var handler = new RecordingHandler(
-            new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("fail") },
+            new HttpResponseMessage((HttpStatusCode)429) { Content = new StringContent("fail") },
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("ok") });
         using var client = CreateClient(handler);
         client.RetryCount = 1;
@@ -133,15 +133,15 @@ public class SesClientSendEmailAsyncTests {
     }
 
     [Fact]
-    public async Task SendEmailAsync_TimeoutRethrowPreservesProviderStack() {
+    public async Task SendEmailAsync_TimeoutIsUnknownAndKeepsProviderStack() {
         using var client = CreateClient(new TimeoutThrowingHandler());
         client.RetryCount = 0;
         client.ErrorAction = ActionPreference.Stop;
 
-        TaskCanceledException exception = await Assert.ThrowsAsync<TaskCanceledException>(
+        MailDeliveryUnknownException exception = await Assert.ThrowsAsync<MailDeliveryUnknownException>(
             () => client.SendEmailAsync());
 
-        Assert.Contains(nameof(TimeoutThrowingHandler.ThrowTimeout), exception.StackTrace);
+        Assert.Contains(nameof(TimeoutThrowingHandler.ThrowTimeout), Assert.IsType<TaskCanceledException>(exception.InnerException).StackTrace);
     }
 
     private sealed class TimeoutThrowingHandler : HttpMessageHandler {

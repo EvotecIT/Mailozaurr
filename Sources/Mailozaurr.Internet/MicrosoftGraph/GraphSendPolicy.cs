@@ -13,7 +13,7 @@ public sealed class GraphSendPolicy {
     /// <summary>Base delay in milliseconds for backoff calculation.</summary>
     public int BaseDelayMs { get; set; } = 1000;
 
-    /// <summary>Maximum delay in milliseconds between retries.</summary>
+    /// <summary>Maximum delay in milliseconds between retries. The wait is longer when Microsoft Graph asks for it.</summary>
     public int MaxDelayMs { get; set; } = 30000;
 
     /// <summary>Jitter window in milliseconds added to each delay.</summary>
@@ -27,4 +27,6 @@ public sealed class GraphSendPolicy {
 
     /// <summary>Returns a conservative default policy suitable for most workloads.</summary>
     public static GraphSendPolicy Default => new GraphSendPolicy();
+
+    internal GraphSendPolicy Clone() => (GraphSendPolicy)MemberwiseClone();
 }

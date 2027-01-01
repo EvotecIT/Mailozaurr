@@ -13,6 +13,9 @@ public sealed class SesPendingMessageSender : IPendingMessageSender {
     internal const string AccessKeyIdProtectedKey = "AccessKeyIdProtected";
     internal const string SecretAccessKeyProtectedKey = "SecretAccessKeyProtected";
     internal const string RegionKey = "Region";
+    /// <summary>The complete request of a template. SES fills in the template, so the MIME content of the record is not what it sends.</summary>
+    internal const string TemplateRequestKey = "TemplateRequest";
+    internal const string TemplateRequestStart = "Action=SendTemplatedEmail&";
 
     private readonly HttpClient httpClient;
     private readonly Func<DateTime> utcNow;
@@ -44,22 +47,17 @@ public sealed class SesPendingMessageSender : IPendingMessageSender {
             throw new PendingMessageRefusedException($"The message was not sent, because its record names the unknown Amazon SES region '{region}'. Correct '{RegionKey}' in the record.");
         }
 
-        var body = SesRequestFactory.CreateRawEmailBody(record.MimeMessage);
-        var request = SesRequestFactory.Create(accessKey, secretKey, region, body, utcNow());
-
-        using (request)
-        using (var response = await httpClient.SendAsync(request, ct).ConfigureAwait(false)) {
-            if (!response.IsSuccessStatusCode) {
-#if NET5_0_OR_GREATER
-                var error = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-#else
-                var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
-                throw HttpRetryPolicy.CreateFailure(
-                    response.StatusCode,
-                    $"SES returned {(int)response.StatusCode} ({response.StatusCode}): {error}");
-            }
+        string body;
+        if (!record.ProviderData.TryGetValue(TemplateRequestKey, out var templateRequest)) {
+            body = SesRequestFactory.CreateRawEmailBody(record.MimeMessage);
+        } else if (templateRequest.StartsWith(TemplateRequestStart, StringComparison.Ordinal)) {
+            body = templateRequest;
+        } else {
+            // The credentials could be allowed to do more than sending.
+            throw new PendingMessageRefusedException($"The message was not sent, because '{TemplateRequestKey}' in its record is not a request to send a template.");
         }
+        using var request = SesRequestFactory.Create(accessKey, secretKey, region, body, utcNow());
+        await HttpRetryPolicy.SubmitQueuedAsync(httpClient, request, "SES", ct).ConfigureAwait(false);
     }
 
     private static string ResolveAccessKey(Dictionary<string, string> providerData) {

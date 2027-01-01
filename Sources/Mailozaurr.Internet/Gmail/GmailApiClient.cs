@@ -101,6 +101,10 @@ public sealed partial class GmailApiClient : IDisposable {
     private async Task ThrowIfAuthErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken) {
         if (response.StatusCode == HttpStatusCode.Unauthorized ||
             response.StatusCode == HttpStatusCode.Forbidden) {
+            string content = await ProviderResponseParser.ReadContentAsync(response, cancellationToken).ConfigureAwait(false);
+            if (IsRateLimit(response.StatusCode, content)) {
+                throw new GmailApiException(response.StatusCode, "Gmail asks to slow down.", content);
+            }
             if (_refreshToken != null) {
                 string token = await _refreshToken(cancellationToken).ConfigureAwait(false);
                 _refreshedAccessToken = token;
@@ -108,14 +112,14 @@ public sealed partial class GmailApiClient : IDisposable {
                     _credential.AccessToken = token;
                 }
             }
-#if NET5_0_OR_GREATER
-            string content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-#else
-            string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
             throw new GmailAuthenticationException(response.StatusCode, content);
         }
     }
+
+    // Gmail answers some rate limits with 403. Another token does not help there.
+    internal static bool IsRateLimit(HttpStatusCode? status, string content) =>
+        (int?)status == 429 || status == HttpStatusCode.Forbidden &&
+        (content.IndexOf("rateLimitExceeded", StringComparison.OrdinalIgnoreCase) >= 0 || content.IndexOf("dailyLimitExceeded", StringComparison.OrdinalIgnoreCase) >= 0);
 
     private string? ResolveAccessToken() {
         var token = _credential?.AccessToken ?? _refreshedAccessToken;
@@ -157,7 +161,7 @@ public sealed partial class GmailApiClient : IDisposable {
         return await SendAuthorizedAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task QueuePendingMessageAsync(string userId, MimeMessage message, CancellationToken cancellationToken) {
+    private async Task QueuePendingMessageAsync(string userId, MimeMessage message, TimeSpan wait, CancellationToken cancellationToken) {
         if (PendingMessageRepository == null) {
             return;
         }
@@ -179,7 +183,7 @@ public sealed partial class GmailApiClient : IDisposable {
             MessageId = PreparedMessage.GetQueueId(message)!,
             MimeMessage = Convert.ToBase64String(stream.ToArray()),
             Timestamp = now,
-            NextAttemptAt = now,
+            NextAttemptAt = now + wait,
             Provider = EmailProvider.Gmail
         };
 
@@ -233,6 +237,7 @@ public sealed partial class GmailApiClient : IDisposable {
     /// <summary>
     /// Sends the specified MIME message via Gmail API.
     /// </summary>
+    /// <exception cref="MailDeliveryUnknownException">Gmail may have received the message, but its answer was lost. Check before sending it again.</exception>
     public Task<GmailMessage> SendAsync(string userId, MimeMessage message, CancellationToken cancellationToken = default) =>
         SendCoreAsync(userId, message, onTransportAttempt: null, cancellationToken);
 
@@ -257,53 +262,35 @@ public sealed partial class GmailApiClient : IDisposable {
         }
         using var ms = new MemoryStream();
         await message.WriteToAsync(ms, cancellationToken).ConfigureAwait(false);
-        var raw = Convert.ToBase64String(ms.ToArray())
-            .Replace('+', '-')
-            .Replace('/', '_')
-            .Replace("=", string.Empty);
-        var json = JsonSerializer.Serialize(new GmailRawRequest(raw), GmailJsonContext.Default.GmailRawRequest);
-        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var content = CreateRawContent(ms);
         onTransportAttempt?.Invoke();
-        using var response = await PostAuthorizedAsync($"users/{userId}/messages/send", content, cancellationToken).ConfigureAwait(false);
-        var queued = false;
+        HttpResponseMessage response;
         try {
-            await ThrowIfAuthErrorAsync(response, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) {
-#if NET5_0_OR_GREATER
-                var error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-#else
-                var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
-                await QueuePendingMessageAsync(userId, message, cancellationToken).ConfigureAwait(false);
-                queued = true;
-                throw new GmailSubmissionException(response.StatusCode, error);
-            }
-        } catch (GmailAuthenticationException) {
-            if (!queued) {
-                await QueuePendingMessageAsync(userId, message, cancellationToken).ConfigureAwait(false);
-                queued = true;
-            }
-            throw;
-        } catch (HttpRequestException) {
-            if (!queued) {
-                await QueuePendingMessageAsync(userId, message, cancellationToken).ConfigureAwait(false);
-                queued = true;
-            }
-            throw;
-        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-            throw;
-        } catch (TaskCanceledException) {
-            if (!queued) {
-                await QueuePendingMessageAsync(userId, message, cancellationToken).ConfigureAwait(false);
-                queued = true;
-            }
+            response = await PostAuthorizedAsync($"users/{userId}/messages/send", content, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (HttpRetryPolicy.IsTransportFailure(ex) && !cancellationToken.IsCancellationRequested) {
+            if (!HttpRetryPolicy.IsUnsubmitted(ex)) throw HttpRetryPolicy.CreateUnknown(ex);
+            await QueuePendingMessageAsync(userId, message, TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
             throw;
         }
-#if NET5_0_OR_GREATER
-        var resultJson = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-#else
-        var resultJson = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
+        using var ownedResponse = response;
+        string resultJson = await ProviderResponseParser.ReadContentAsync(response, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) {
+            bool throttled = IsRateLimit(response.StatusCode, resultJson);
+            if (!throttled) {
+                try {
+                    await ThrowIfAuthErrorAsync(response, cancellationToken).ConfigureAwait(false);
+                } catch (Exception) when (!cancellationToken.IsCancellationRequested) {
+                    await QueuePendingMessageAsync(userId, message, TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+                    throw;
+                }
+            }
+            var failure = HttpRetryPolicy.CreateFailure(response, $"Gmail returned {(int)response.StatusCode} ({response.StatusCode}): {resultJson}", throttled);
+            if (!HttpRetryPolicy.IsUnsubmitted(failure)) throw HttpRetryPolicy.CreateUnknown(failure);
+            if (throttled) {
+                await QueuePendingMessageAsync(userId, message, HttpRetryPolicy.GetRetryAfter(failure) ?? TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+            }
+            throw failure;
+        }
         GmailMessage? result;
         try {
             result = JsonSerializer.Deserialize(resultJson, GmailJsonContext.Default.GmailMessage);
@@ -316,6 +303,22 @@ public sealed partial class GmailApiClient : IDisposable {
         return result;
     }
 
-
-
+    // One buffer with the finished request. Separate strings for it took many times the size of the message.
+    private static ByteArrayContent CreateRawContent(MemoryStream mime) {
+        byte[] start = Encoding.ASCII.GetBytes("{\"raw\":\"");
+        byte[] body = new byte[start.Length + System.Buffers.Text.Base64.GetMaxEncodedToUtf8Length((int)mime.Length) + 2];
+        start.CopyTo(body, 0);
+        System.Buffers.Text.Base64.EncodeToUtf8(new ReadOnlySpan<byte>(mime.GetBuffer(), 0, (int)mime.Length), body.AsSpan(start.Length), out _, out int written);
+        int end = start.Length + written;
+        while (body[end - 1] == (byte)'=') end--;
+        for (int index = start.Length; index < end; index++) {
+            if (body[index] == (byte)'+') body[index] = (byte)'-';
+            else if (body[index] == (byte)'/') body[index] = (byte)'_';
+        }
+        body[end++] = (byte)'"';
+        body[end++] = (byte)'}';
+        var content = new ByteArrayContent(body, 0, end);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+        return content;
+    }
 }

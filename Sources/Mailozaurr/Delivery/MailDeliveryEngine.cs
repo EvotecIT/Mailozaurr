@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http;
 using System.Text.Json;
 
 namespace Mailozaurr;
@@ -199,10 +200,8 @@ public sealed partial class MailDeliveryEngine : IDisposable {
                 return new MailDeliveryAttempt(profile.Id, profile.Kind, MailDeliveryOutcome.Accepted, ProviderMessageId: sent.Id);
             } catch (GmailAuthenticationException) {
                 return Failure(profile, MailDeliveryOutcome.SafeToFallback, "gmail_rejected");
-            } catch (GmailSubmissionException exception) {
-                return (int)exception.SubmissionStatus is >= 400 and < 500 && (int)exception.SubmissionStatus != 408
-                    ? Failure(profile, MailDeliveryOutcome.SafeToFallback, "gmail_rejected", (int)exception.SubmissionStatus == 429)
-                    : Failure(profile, MailDeliveryOutcome.Unconfirmed, "delivery_unconfirmed");
+            } catch (HttpRequestException exception) when (HttpRetryPolicy.IsUnsubmitted(exception)) {
+                return Failure(profile, MailDeliveryOutcome.SafeToFallback, "gmail_rejected", HttpRetryPolicy.IsRetryable(exception));
             }
         }
     }

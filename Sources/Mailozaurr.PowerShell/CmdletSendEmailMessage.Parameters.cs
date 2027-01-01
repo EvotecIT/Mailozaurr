@@ -221,9 +221,9 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
     public MailKit.Security.SecureSocketOptions SecureSocketOptions { get; set; } = MailKit.Security.SecureSocketOptions.Auto;
 
     /// <summary>
-    /// <para>Enables the use of SSL/TLS for the SMTP connection. If
-    /// <see cref="SecureSocketOptions"/> remains <c>Auto</c>, this switch causes
-    /// <c>StartTls</c> to be used automatically.</para>
+    /// <para>Makes encryption mandatory for the SMTP connection. <c>StartTls</c> is used, unless
+    /// <see cref="SecureSocketOptions"/> is <c>SslOnConnect</c> or the port is 465. Nothing is sent
+    /// when the server doesn't offer encryption.</para>
     /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
     [Parameter(Mandatory = false, ParameterSetName = "SecureString")]

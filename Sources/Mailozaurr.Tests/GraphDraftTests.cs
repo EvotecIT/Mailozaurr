@@ -877,18 +877,6 @@ public class GraphDraftTests {
     }
 
     [Fact]
-    public async Task PrepareAttachments_MissingFile_SkipsPlaceholderAndLogs() {
-        string missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".txt");
-        using var graph = new Graph { Attachments = new object[] { missing } };
-
-        await graph.PrepareAttachments();
-
-        Assert.Empty(graph.AttachmentsPlaceHolders);
-        var warnings = graph.LogCollector.Logs.ToArray();
-        Assert.True(warnings.Count(entry => entry.Type == LogType.Warning && entry.Message.IndexOf(missing, StringComparison.OrdinalIgnoreCase) >= 0) >= 1);
-    }
-
-    [Fact]
     public void CreateDraft_SetsImportanceFromPriority() {
         using var graph = new Graph {
             From = "from@example.com",

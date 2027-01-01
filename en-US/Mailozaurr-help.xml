@@ -34523,9 +34523,9 @@ import. Supported inputs are .eml, .msg, .oft, .tnef, and winmail.dat. Accepts a
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>UseSsl</maml:name>
           <maml:description>
-            <maml:para>Enables the use of SSL/TLS for the SMTP connection. If&#xD;
-SecureSocketOptions remains Auto, this switch causes&#xD;
-StartTls to be used automatically.</maml:para>
+            <maml:para>Makes encryption mandatory for the SMTP connection. StartTls is used, unless&#xD;
+SecureSocketOptions is SslOnConnect or the port is 465. Nothing is sent&#xD;
+when the server doesn't offer encryption.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -35420,9 +35420,9 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>UseSsl</maml:name>
           <maml:description>
-            <maml:para>Enables the use of SSL/TLS for the SMTP connection. If&#xD;
-SecureSocketOptions remains Auto, this switch causes&#xD;
-StartTls to be used automatically.</maml:para>
+            <maml:para>Makes encryption mandatory for the SMTP connection. StartTls is used, unless&#xD;
+SecureSocketOptions is SslOnConnect or the port is 465. Nothing is sent&#xD;
+when the server doesn't offer encryption.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -36359,9 +36359,9 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>UseSsl</maml:name>
           <maml:description>
-            <maml:para>Enables the use of SSL/TLS for the SMTP connection. If&#xD;
-SecureSocketOptions remains Auto, this switch causes&#xD;
-StartTls to be used automatically.</maml:para>
+            <maml:para>Makes encryption mandatory for the SMTP connection. StartTls is used, unless&#xD;
+SecureSocketOptions is SslOnConnect or the port is 465. Nothing is sent&#xD;
+when the server doesn't offer encryption.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -37268,9 +37268,9 @@ StartTls to be used automatically.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>UseSsl</maml:name>
           <maml:description>
-            <maml:para>Enables the use of SSL/TLS for the SMTP connection. If&#xD;
-SecureSocketOptions remains Auto, this switch causes&#xD;
-StartTls to be used automatically.</maml:para>
+            <maml:para>Makes encryption mandatory for the SMTP connection. StartTls is used, unless&#xD;
+SecureSocketOptions is SslOnConnect or the port is 465. Nothing is sent&#xD;
+when the server doesn't offer encryption.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -40859,9 +40859,9 @@ StartTls to be used automatically.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>UseSsl</maml:name>
         <maml:description>
-          <maml:para>Enables the use of SSL/TLS for the SMTP connection. If&#xD;
-SecureSocketOptions remains Auto, this switch causes&#xD;
-StartTls to be used automatically.</maml:para>
+          <maml:para>Makes encryption mandatory for the SMTP connection. StartTls is used, unless&#xD;
+SecureSocketOptions is SslOnConnect or the port is 465. Nothing is sent&#xD;
+when the server doesn't offer encryption.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>

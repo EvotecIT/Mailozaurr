@@ -41,17 +41,7 @@ public sealed class SendGridPendingMessageSender : IPendingMessageSender {
         using var request = new HttpRequestMessage(HttpMethod.Post, address);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-        using var response = await httpClient.SendAsync(request, ct).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) {
-#if NET5_0_OR_GREATER
-            var error = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-#else
-            var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
-            throw HttpRetryPolicy.CreateFailure(
-                response.StatusCode,
-                $"SendGrid returned {(int)response.StatusCode} ({response.StatusCode}): {error}");
-        }
+        await HttpRetryPolicy.SubmitQueuedAsync(httpClient, request, "SendGrid", ct).ConfigureAwait(false);
     }
 
     private static string ResolveApiKey(Dictionary<string, string> providerData) {

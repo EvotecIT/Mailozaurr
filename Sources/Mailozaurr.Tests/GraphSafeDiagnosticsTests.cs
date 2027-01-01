@@ -114,7 +114,8 @@ public class GraphSafeDiagnosticsTests {
     public async Task Send_UploadChunkFailure_DoesNotLogResponseHeaders() {
         using var graph = Session(new FailureHandler(), true);
         using var content = new StreamContent(new MemoryStream(new byte[] { 1 }));
-        await graph.SendAttachmentChunk("https://outlook.office.com/session", content);
+        var error = await Assert.ThrowsAsync<GraphApiException>(() => graph.SendAttachmentChunk("https://outlook.office.com/session", content));
+        Assert.DoesNotContain(Marker, error.ToString());
         Assert.NotEmpty(graph.LogCollector.Logs);
         Assert.DoesNotContain(Marker, Diagnostics(graph));
     }

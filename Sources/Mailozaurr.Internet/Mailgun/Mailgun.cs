@@ -321,7 +321,7 @@ public class MailgunClient : IDisposable {
         add(descriptor, isInline);
     }
 
-    private async Task<string?> QueuePendingMessageAsync(CancellationToken cancellationToken) {
+    private async Task<string?> QueuePendingMessageAsync(TimeSpan wait, CancellationToken cancellationToken) {
         if (PendingMessageRepository == null) {
             return null;
         }
@@ -360,7 +360,7 @@ public class MailgunClient : IDisposable {
             MessageId = messageId,
             MimeMessage = Convert.ToBase64String(stream.ToArray()),
             Timestamp = now,
-            NextAttemptAt = now,
+            NextAttemptAt = now + wait,
             Provider = EmailProvider.Mailgun
         };
         record.ProviderData[MailgunPendingMessageSender.DomainKey] = domain;
@@ -412,63 +412,29 @@ public class MailgunClient : IDisposable {
             : new Uri($"https://api.mailgun.net/v3/{EmailDomain}/messages");
         var auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"api:{ApiKey}"));
 
-        int attempts = 0;
-        while (true) {
-            try {
-                using var content = await CreateContentAsync(cancellationToken).ConfigureAwait(false);
-                using var request = new HttpRequestMessage(HttpMethod.Post, url) {
-                    Content = content
-                };
-                request.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
-                AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
-                using var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                var responseContent = await ProviderResponseParser
-                    .ReadContentAsync(response, cancellationToken)
-                    .ConfigureAwait(false);
-                if (response.IsSuccessStatusCode) {
-                    var statusCode = response.StatusCode.ToString();
-                    var okResult = new SmtpResult(true, EmailAction.Send, SentTo, SentFrom, "MailgunApi", 0, Stopwatch.Elapsed, statusCode, "") {
-                        MessageId = ProviderResponseParser
-                            .GetJsonMessageId(responseContent)
-                    };
-                    await Helpers.PostWebhookAsync(WebhookUrl, okResult, cancellationToken).ConfigureAwait(false);
-                    return okResult;
-                }
-                throw HttpRetryPolicy.CreateFailure(
-                    response.StatusCode,
-                    responseContent);
-            } catch (Exception ex) when (
-                ex is HttpRequestException ||
-                ex is TaskCanceledException && !cancellationToken.IsCancellationRequested) {
-                LogCollector.LogWarning($"Send-EmailMessage - Error during sending using Mailgun: {ex.Message}");
-                if (!HttpRetryPolicy.ShouldRetry(
-                        ex,
-                        attempts,
-                        RetryCount,
-                        RetryAlways,
-                        isKnownTransient: ex is TaskCanceledException)) {
-                    var queuedMessageId =
-                        await QueuePendingMessageAsync(
-                            cancellationToken).ConfigureAwait(false);
-                    if (ErrorAction == ActionPreference.Stop) throw;
-                    var failResult = new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "MailgunApi", 0, Stopwatch.Elapsed, "", ex.Message) {
-                        MessageId = queuedMessageId,
-                        Queued = queuedMessageId != null
-                    };
-                    HttpRetryPolicy.RecordFailure(failResult, ex);
-                    await Helpers.PostWebhookAsync(WebhookUrl, failResult, cancellationToken).ConfigureAwait(false);
-                    return failResult;
-                }
-                await HttpRetryPolicy.DelayAsync(
-                    RetryDelayMilliseconds,
-                    RetryDelayBackoff,
-                    attempts,
-                    MaxDelayMilliseconds,
-                    JitterMilliseconds,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            attempts++;
+        async Task<SmtpResult> PostAsync() {
+            using var content = await CreateContentAsync(cancellationToken).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) {
+                Content = content
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
+            AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
+            using var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            var responseContent = await ProviderResponseParser.ReadContentAsync(response, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) throw HttpRetryPolicy.CreateFailure(response, responseContent);
+            return new SmtpResult(true, EmailAction.Send, SentTo, SentFrom, "MailgunApi", 0, Stopwatch.Elapsed, response.StatusCode.ToString(), "") {
+                MessageId = ProviderResponseParser.GetJsonMessageId(responseContent)
+            };
         }
+
+        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(PostAsync, RetryCount, RetryAlways,
+            RetryDelayMilliseconds, RetryDelayBackoff, MaxDelayMilliseconds, JitterMilliseconds,
+            ex => LogCollector.LogWarning($"Send-EmailMessage - Error during sending using Mailgun: {ex.Message}"), cancellationToken).ConfigureAwait(false);
+        SmtpResult result = accepted ?? await HttpRetryPolicy.FailAsync(failure!, ErrorAction == ActionPreference.Stop,
+            wait => QueuePendingMessageAsync(wait, cancellationToken),
+            error => new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "MailgunApi", 0, Stopwatch.Elapsed, "", error)).ConfigureAwait(false);
+        await Helpers.PostWebhookAsync(WebhookUrl, result, cancellationToken).ConfigureAwait(false);
+        return result;
     }
 
     /// <summary>

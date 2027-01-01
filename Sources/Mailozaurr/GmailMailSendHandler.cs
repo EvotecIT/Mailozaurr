@@ -58,6 +58,14 @@ public sealed class GmailMailSendHandler : IMailSendHandler {
             };
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
+        } catch (MailDeliveryUnknownException ex) {
+            return new SendResult {
+                ProfileId = profile.Id,
+                ProfileKind = profile.Kind,
+                DeliveryUnknown = true,
+                Code = "delivery_unconfirmed",
+                Message = ex.Message
+            };
         } catch (Exception ex) when (queueEnabled && !string.IsNullOrWhiteSpace(message.MessageId)) {
             var queued = await _pendingMessageRepository!.GetByMessageIdAsync(PreparedMessage.GetQueueId(message)!, cancellationToken).ConfigureAwait(false);
             if (queued != null) {

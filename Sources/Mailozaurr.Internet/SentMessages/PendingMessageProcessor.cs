@@ -167,12 +167,10 @@ public sealed class PendingMessageProcessor {
 
                 try {
                     var sender = senderFactory.GetSender(leasedRecord);
-                    if (leasedRecord.Provider is EmailProvider.None or EmailProvider.Graph) {
-                        // Persist the hold before submission. A crash or a later
-                        // storage failure must not turn an unconfirmed send into a retry.
-                        leasedRecord.DeliveryUnknownAt = clock();
-                        await SaveOwnedAsync(leasedRecord, leaseId, deliveryToken).ConfigureAwait(false);
-                    }
+                    // Persist the hold before submission. A crash or a later
+                    // storage failure must not turn an unconfirmed send into a retry.
+                    leasedRecord.DeliveryUnknownAt = clock();
+                    await SaveOwnedAsync(leasedRecord, leaseId, deliveryToken).ConfigureAwait(false);
                     await sender.SendAsync(leasedRecord, deliveryToken).ConfigureAwait(false);
                     stopwatch.Stop();
                 } catch (Exception ex) when (ex is SmtpDeliveryUnknownException or MailDeliveryUnknownException) {
@@ -243,6 +241,7 @@ public sealed class PendingMessageProcessor {
                     }
 
                     TimeSpan delay = GetRetryDelay(attempt);
+                    if (HttpRetryPolicy.GetRetryAfter(ex) is { } requested && requested > delay) delay = requested;
                     leasedRecord.NextAttemptAt = ApplyDelay(clock(), delay);
                     leasedRecord.ProcessingLeaseUntil = null;
                     leasedRecord.ProcessingLeaseId = null;

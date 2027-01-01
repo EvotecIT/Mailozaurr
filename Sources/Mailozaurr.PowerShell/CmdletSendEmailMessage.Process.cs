@@ -331,15 +331,7 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
 
         if (applyPolicy) {
             var p = defaultPolicy != null
-                ? new GraphSendPolicy {
-                    MaxConcurrency = defaultPolicy.MaxConcurrency,
-                    MaxRetries = defaultPolicy.MaxRetries,
-                    BaseDelayMs = defaultPolicy.BaseDelayMs,
-                    MaxDelayMs = defaultPolicy.MaxDelayMs,
-                    JitterMs = defaultPolicy.JitterMs,
-                    RetryOnTransient = defaultPolicy.RetryOnTransient,
-                    EnableSmtpFallback = defaultPolicy.EnableSmtpFallback
-                }
+                ? defaultPolicy.Clone()
                 : new GraphSendPolicy { MaxRetries = RetryCount };
             if (retryCountBound) p.MaxRetries = RetryCount;
             if (RetryDelayMilliseconds > 0 && this.MyInvocation.BoundParameters.ContainsKey(nameof(RetryDelayMilliseconds))) p.BaseDelayMs = RetryDelayMilliseconds;
@@ -577,7 +569,11 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
                 powerShell.AddParameters(parameters);
                 powerShell.AddParameter("ErrorAction", ActionPreference.Stop);
                 try {
-                    GraphRequestRoute.InvokeChecked(this, powerShell);
+                    var results = GraphRequestRoute.InvokeChecked(this, powerShell);
+                    if (Mailozaurr.Graph.IsLastChunk(contentRange) && results.Any(ExpectsMoreContent)) {
+                        WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", Mailozaurr.Graph.IncompleteUploadMessage));
+                        return false;
+                    }
                 } catch (RuntimeException ex) {
                     WriteGraphFailure(new GraphSmtpResult(false, action, sentTo, sentFrom, "GraphAPI", 0, elapsed, "", ex.Message) {
                         GraphError = GraphApiErrorParser.Parse(ex.Message)
@@ -688,6 +684,13 @@ public sealed partial class CmdletSendEmailMessage : PSCmdlet {
             }, ex);
             return false;
         }
+    }
+
+    private static bool ExpectsMoreContent(PSObject? result) {
+        object? ranges = result?.BaseObject is IDictionary dictionary
+            ? dictionary["nextExpectedRanges"]
+            : result?.Properties["nextExpectedRanges"]?.Value;
+        return LanguagePrimitives.GetEnumerable(ranges)?.Cast<object>().Any() ?? !string.IsNullOrEmpty(ranges?.ToString());
     }
 
     private static bool TryGetPowerShellResultValue(PSObject result, string propertyName, out string value) {

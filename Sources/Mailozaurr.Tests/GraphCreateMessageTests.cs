@@ -181,16 +181,6 @@ public class GraphCreateMessageTests {
     }
 
     [Fact]
-    public void CreateAttachments_WithMissingFile_SkipsAttachment() {
-        using var graph = new Graph {
-            Attachments = new object[] { "missing.file" }
-        };
-        graph.CreateAttachments();
-
-        Assert.Empty(graph.ConvertedAttachments);
-    }
-
-    [Fact]
     public void CreateAttachments_SmallFileDescriptor_PreservesMetadata() {
         string tmp = Path.GetTempFileName();
         File.WriteAllBytes(tmp, new byte[] { 1, 2, 3 });
