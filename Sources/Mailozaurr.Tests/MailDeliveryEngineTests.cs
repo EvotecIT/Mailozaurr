@@ -80,6 +80,63 @@ public sealed class MailDeliveryEngineTests {
         Assert.Equal(1, second.Accepted);
     }
 
+    [Fact]
+    public async Task ThrottledProfileIsTriedAgainOnlyAfterTheWaitItAsksForAndOthersGoFirst() {
+        await using var backup = new LoopbackSmtpServer(contentCode: 451);
+        var gmail = new ThrottledGmail(retryAfterSeconds: 2);
+        using var engine = ThrottledEngine(backup, gmail);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var result = await engine.SendAsync("reports", Message(), timeout.Token);
+
+        Assert.True(result.Accepted);
+        Assert.Equal(new[] { "gmail", "p0", "p0", "gmail" }, result.Attempts.Select(attempt => attempt.ProfileId));
+        Assert.InRange(watch.Elapsed, TimeSpan.FromMilliseconds(1950), TimeSpan.FromSeconds(25));
+    }
+
+    [Fact]
+    public async Task ProfileThatAsksForALongWaitIsNotRepeatedAndTheBackupStillIs() {
+        await using var backup = new LoopbackSmtpServer(contentCode: 451);
+        var gmail = new ThrottledGmail(retryAfterSeconds: 3600);
+        using var engine = ThrottledEngine(backup, gmail);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        var result = await engine.SendAsync("reports", Message(), timeout.Token);
+
+        Assert.Equal(new[] { "gmail", "p0", "p0" }, result.Attempts.Select(attempt => attempt.ProfileId));
+        Assert.False(result.Attempts[0].Retryable);
+        Assert.Equal(1, gmail.Requests);
+    }
+
+    private static MailDeliveryEngine ThrottledEngine(LoopbackSmtpServer backup, ThrottledGmail gmail) {
+        var configuration = Configuration(backup);
+        configuration.Profiles["gmail"] = new() {
+            Profile = new() { Kind = MailProfileKind.Gmail, DefaultSender = "sender@example.test" },
+            Credentials = new() { [MailSecretNames.AccessToken] = new("file", "token") }
+        };
+        configuration.Routes["reports"].Profiles.Insert(0, "gmail");
+        configuration.Routes["reports"].RetryCount = 1;
+        configuration.Routes["reports"].RetryDelay = TimeSpan.Zero;
+        return new MailDeliveryEngine(configuration, new FixedCredentialResolver()) {
+            ConnectGmailAsync = (request, _) => Task.FromResult(new GmailSession(
+                new GmailApiClient(new System.Net.Http.HttpClient(gmail), credential: request.Credential), request.UserId))
+        };
+    }
+
+    private sealed class ThrottledGmail(int retryAfterSeconds) : System.Net.Http.HttpMessageHandler {
+        internal int Requests { get; private set; }
+
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) {
+            bool throttled = ++Requests == 1;
+            var response = new System.Net.Http.HttpResponseMessage(throttled ? System.Net.HttpStatusCode.Forbidden : System.Net.HttpStatusCode.OK) {
+                Content = new System.Net.Http.StringContent(throttled ? "{\"error\":{\"code\":403,\"errors\":[{\"reason\":\"rateLimitExceeded\"}]}}" : "{\"id\":\"1\"}")
+            };
+            if (throttled) response.Headers.Add("Retry-After", retryAfterSeconds.ToString());
+            return Task.FromResult(response);
+        }
+    }
+
     [Theory]
     [InlineData(MailProfileKind.Graph, MailSecretNames.ClientSecret)]
     [InlineData(MailProfileKind.Gmail, MailSecretNames.AccessToken)]

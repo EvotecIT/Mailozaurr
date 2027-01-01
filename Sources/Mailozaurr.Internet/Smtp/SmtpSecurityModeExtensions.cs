@@ -28,9 +28,9 @@ internal static class SmtpSecurityModeExtensions {
     /// <summary>Makes encryption mandatory when the caller asks for it, whatever the other option says.</summary>
     internal static SecureSocketOptions ResolveEffective(this SecureSocketOptions secureSocketOptions, bool useSsl, int port = 0) => secureSocketOptions switch {
         _ when !useSsl => secureSocketOptions,
-        SecureSocketOptions.SslOnConnect => SecureSocketOptions.SslOnConnect,
+        SecureSocketOptions.SslOnConnect or SecureSocketOptions.StartTls => secureSocketOptions,
         // This port starts with TLS, as MailKit's Auto also knows.
-        SecureSocketOptions.Auto when port == 465 => SecureSocketOptions.SslOnConnect,
+        _ when port == 465 => SecureSocketOptions.SslOnConnect,
         _ => SecureSocketOptions.StartTls
     };
 }

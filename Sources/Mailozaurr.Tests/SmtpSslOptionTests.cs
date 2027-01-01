@@ -22,6 +22,9 @@ public class SmtpSslOptionTests {
     [InlineData(25, SecureSocketOptions.StartTlsWhenAvailable, SecureSocketOptions.StartTls)]
     [InlineData(25, SecureSocketOptions.SslOnConnect, SecureSocketOptions.SslOnConnect)]
     [InlineData(465, SecureSocketOptions.Auto, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, SecureSocketOptions.None, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, SecureSocketOptions.StartTlsWhenAvailable, SecureSocketOptions.SslOnConnect)]
+    [InlineData(465, SecureSocketOptions.StartTls, SecureSocketOptions.StartTls)]
     public async Task Connect_WithUseSsl_AlwaysRequiresEncryption(int port, SecureSocketOptions given, SecureSocketOptions used) {
         foreach (bool asynchronous in new[] { false, true }) {
             var smtp = new Smtp();

@@ -10,7 +10,9 @@ public class GraphApiClientTests {
     [InlineData(HttpStatusCode.Accepted)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
     public async System.Threading.Tasks.Task DirectMimeSendPostsOnceToSendMailAndPreservesAttachments(HttpStatusCode status) {
-        using var handler = new RecordingHandler(new HttpResponseMessage(status));
+        var answer = new HttpResponseMessage(status);
+        answer.Headers.Add("Retry-After", "60");
+        using var handler = new RecordingHandler(answer);
         using var http = new HttpClient(handler);
         using var client = new GraphApiClient(http, credential: new OAuthCredential { AccessToken = "synthetic" });
         using var mime = new MimeKit.MimeMessage { Subject = "Weekly report" };
@@ -21,7 +23,7 @@ public class GraphApiClientTests {
         body.Attachments.Add("report.xlsx", new byte[] { 1, 2, 3 });
         mime.Body = body.ToMessageBody();
 
-        Assert.Equal(status, await client.SendMimeMessageAsync(mime, "sender@example.test", CancellationToken.None));
+        Assert.Equal((status, TimeSpan.FromSeconds(60)), await client.SendMimeMessageAsync(mime, "sender@example.test", CancellationToken.None));
 
         using HttpRequestMessage request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);

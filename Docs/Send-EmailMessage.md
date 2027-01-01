@@ -1501,9 +1501,9 @@ Accept wildcard characters: False
 ```
 
 ### -UseSsl
-Makes encryption mandatory for the SMTP connection. StartTls is used, unless
-SecureSocketOptions is SslOnConnect or the port is 465. Nothing is sent
-when the server doesn't offer encryption.
+Makes encryption mandatory for the SMTP connection. StartTls and SslOnConnect in
+SecureSocketOptions are used as given. With any other value, port 465 uses SslOnConnect
+and every other port StartTls. Nothing is sent when the server doesn't offer encryption.
 
 ```yaml
 Type: SwitchParameter

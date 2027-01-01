@@ -426,12 +426,15 @@ public sealed class SendGridClient : IDisposable {
         }
 
         string? content = null;
-        async Task<SmtpResult> PostAsync() {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.sendgrid.com/v3/mail/send") {
+        Task<HttpRequestMessage> PrepareAsync() {
+            var request = new HttpRequestMessage(HttpMethod.Post, "https://api.sendgrid.com/v3/mail/send") {
                 Content = new StringContent(MessageJson, Encoding.UTF8, "application/json")
             };
             request.Headers.Add("Authorization", $"Bearer {apiKey}");
+            return Task.FromResult(request);
+        }
 
+        async Task<SmtpResult> PostAsync(HttpRequestMessage request) {
             using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             requestTimeout.CancelAfter(RequestTimeout);
             AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
@@ -446,7 +449,7 @@ public sealed class SendGridClient : IDisposable {
             };
         }
 
-        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(PostAsync, RetryCount, RetryAlways,
+        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(PrepareAsync, PostAsync, RetryCount, RetryAlways,
             RetryDelayMilliseconds, RetryDelayBackoff, MaxDelayMilliseconds, JitterMilliseconds,
             ex => LogCollector.LogWarning($"Send-EmailMessage - Error during sending using SendGrid: {ex.Message}"), cancellationToken).ConfigureAwait(false);
         SmtpResult result = accepted ?? await HttpRetryPolicy.FailAsync(failure!, ErrorAction == ActionPreference.Stop,

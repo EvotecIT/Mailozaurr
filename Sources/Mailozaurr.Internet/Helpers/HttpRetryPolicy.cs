@@ -11,9 +11,11 @@ namespace Mailozaurr;
 /// </summary>
 internal static class HttpRetryPolicy {
     /// <summary>Sends until the provider accepts the message or it must not be sent again.</summary>
+    /// <remarks>Each attempt prepares its own request. Nothing was sent when that fails, so its error goes to the caller as it is.</remarks>
     /// <returns>The accepted result, or the last failure.</returns>
     internal static async Task<(SmtpResult? Accepted, Exception? Failure)> SubmitAsync(
-        Func<Task<SmtpResult>> send,
+        Func<Task<HttpRequestMessage>> prepare,
+        Func<HttpRequestMessage, Task<SmtpResult>> send,
         int retryCount,
         bool retryAlways,
         int baseDelayMilliseconds,
@@ -24,8 +26,9 @@ internal static class HttpRetryPolicy {
         CancellationToken cancellationToken) {
         for (int attempt = 0; ; attempt++) {
             Exception failure;
+            using HttpRequestMessage request = await prepare().ConfigureAwait(false);
             try {
-                return (await send().ConfigureAwait(false), null);
+                return (await send(request).ConfigureAwait(false), null);
             } catch (Exception ex) when (IsTransportFailure(ex) && !cancellationToken.IsCancellationRequested) {
                 failure = ex;
             }
@@ -58,6 +61,7 @@ internal static class HttpRetryPolicy {
         result.DeliveryUnknown = unknown;
         result.DeliveryRejected = !unknown;
         result.IsTransient = IsRetryable(failure);
+        result.RetryAfter = retryAfter;
         return result;
     }
 

@@ -33,6 +33,22 @@ public sealed class DeliveryResultTests : IDisposable {
         Assert.Empty(await RecordsAsync(queue));
     }
 
+    [Fact]
+    public async Task FileThatCannotBeReadBeforeTheRequest_KeepsItsErrorAndSendsNothing() {
+        var handler = new ScriptedHandler();
+        FilePendingMessageRepository queue = Queue();
+        using var client = new MailgunClient(handler) {
+            Credentials = new NetworkCredential("api", "synthetic"), From = "sender@contoso.com", To = new List<object> { "a@contoso.com" },
+            Subject = "subject", Text = "body", RetryCount = 1, PendingMessageRepository = queue,
+            Attachments = new List<AttachmentDescriptor> { new FileAttachmentDescriptor(Path.Combine(_folder, "missing.pdf")) }
+        };
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => client.SendEmailAsync());
+
+        Assert.Empty(handler.Requests);
+        Assert.Empty(await RecordsAsync(queue));
+    }
+
     [Theory]
     [MemberData(nameof(Providers))]
     public async Task ConnectionRefused_IsRepeated(EmailProvider provider) {
@@ -56,6 +72,16 @@ public sealed class DeliveryResultTests : IDisposable {
         Assert.True(result.Status);
         Assert.Equal(2, handler.Bodies.Count);
         Assert.InRange(watch.Elapsed, TimeSpan.FromMilliseconds(950), TimeSpan.FromSeconds(20));
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Throttling_KeepsTheWaitForTheDeliveryRoute(EmailProvider provider) {
+        SmtpResult result = await SendAsync(provider, new ScriptedHandler(_ => Throttled(60)), queue: null, retryCount: 0);
+
+        SendResult forRoute = ProviderMailSendHandlerSupport.ToResult(new MailProfile { Id = "primary" }, result);
+        Assert.True(forRoute.IsTransient);
+        Assert.Equal(TimeSpan.FromSeconds(60), forRoute.RetryAfter);
     }
 
     [Fact]
@@ -284,14 +310,50 @@ public sealed class DeliveryResultTests : IDisposable {
         Assert.Equal("data.bin", attachments[2].GetProperty("name").GetString());
     }
 
+    [Fact]
+    public async Task GraphMime_KeepsProtectedFilesByteForByte() {
+        byte[] encrypted = { 0x30, 0x80, 0x0D, 0x0A, 0x00, 0xFF };
+        byte[] signed = System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n", "From: sender@contoso.com", "Subject:  Signed   report",
+            "Content-Type: multipart/signed; boundary=b; protocol=\"application/pkcs7-signature\"", "", "--b", "Content-Type: text/plain", "",
+            "exact  text ", "--b", "Content-Type: application/pkcs7-signature; name=smime.p7s", "Content-Transfer-Encoding: base64", "", "AQID", "--b--", ""));
+        MimeMessage message = CreateMessage(new Multipart("mixed") {
+            new TextPart("plain") { Text = "body" },
+            CreateProtectedFile(encrypted),
+            new MessagePart { Message = MimeMessage.Load(new MemoryStream(signed)) }
+        });
+        var handler = new ScriptedHandler(_ => Answer(HttpStatusCode.Created, "{\"id\":\"draft\"}"), _ => Answer(HttpStatusCode.Accepted));
+        using var http = new HttpClient(handler);
+        using var client = new GraphApiClient(http, credential: new OAuthCredential { AccessToken = "synthetic" });
+
+        await GraphMimeMessageSender.SendAsync(client, "me", message);
+
+        using JsonDocument json = JsonDocument.Parse(handler.Bodies[0]);
+        JsonElement[] attachments = json.RootElement.GetProperty("attachments").EnumerateArray().ToArray();
+        Assert.Equal(2, attachments.Length);
+        Assert.Equal("report.p7m", attachments[0].GetProperty("name").GetString());
+        Assert.Equal(encrypted, attachments[0].GetProperty("contentBytes").GetBytesFromBase64());
+        Assert.Equal(signed, attachments[1].GetProperty("contentBytes").GetBytesFromBase64());
+    }
+
+    [Fact]
+    public void SendGrid_AcceptsAMessageWithAProtectedFile() {
+        using var client = new SendGridClient { From = "sender@contoso.com" };
+
+        client.UseMessage(PreparedMessage.FromMimeMessage(CreateMessage(new Multipart("mixed") { new TextPart("plain") { Text = "body" }, CreateProtectedFile(new byte[] { 1 }) })));
+
+        Assert.Equal("report.p7m", Assert.Single(client.Attachments!).FileName);
+    }
+
     [Theory]
     [InlineData("calendar")]
+    [InlineData("encrypted")]
     [InlineData("signed")]
     [InlineData("second text")]
     public async Task GraphMime_RefusesContentItWouldLose(string content) {
         var body = new TextPart("plain") { Text = "body" };
         MimeEntity entity = content switch {
             "calendar" => new MultipartAlternative { body, new TextPart("calendar") { Text = "BEGIN:VCALENDAR" } },
+            "encrypted" => CreateProtectedFile(new byte[] { 1 }),
             "signed" => new Multipart("signed") { body, new MimePart("application", "pkcs7-signature") { FileName = "smime.p7s", Content = new MimeContent(new MemoryStream(new byte[] { 1 })) } },
             _ => new Multipart("mixed") { body, new TextPart("plain") { Text = "footer" } }
         };
@@ -432,6 +494,11 @@ public sealed class DeliveryResultTests : IDisposable {
         message.To.Add(MailboxAddress.Parse("a@contoso.com"));
         return message;
     }
+
+    private static MimePart CreateProtectedFile(byte[] content) => new("application", "pkcs7-mime") {
+        FileName = "report.p7m", ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+        ContentTransferEncoding = ContentEncoding.Base64, Content = new MimeContent(new MemoryStream(content))
+    };
 
     private static HttpResponseMessage Answer(HttpStatusCode status, string content = "{}") => new(status) { Content = new StringContent(content) };
 

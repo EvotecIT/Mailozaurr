@@ -253,8 +253,7 @@ public class SesClient : IDisposable {
             LogCollector.LogVerbose("Send-EmailMessage - DryRun enabled, skipping SES send.");
             return new SmtpResult(false, EmailAction.Send, SentTo, SentFrom, "SESApi", 0, Stopwatch.Elapsed, string.Empty, "Email not sent (WhatIf)");
         }
-        async Task<SmtpResult> PostAsync() {
-            using HttpRequestMessage request = CreateRequest(body, DateTime.UtcNow);
+        async Task<SmtpResult> PostAsync(HttpRequestMessage request) {
             AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
             using HttpResponseMessage response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
             string content = await ProviderResponseParser.ReadContentAsync(response, cancellationToken).ConfigureAwait(false);
@@ -264,7 +263,7 @@ public class SesClient : IDisposable {
             };
         }
 
-        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(PostAsync, RetryCount, RetryAlways,
+        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(() => Task.FromResult(CreateRequest(body, DateTime.UtcNow)), PostAsync, RetryCount, RetryAlways,
             RetryDelayMilliseconds, RetryDelayBackoff, MaxDelayMilliseconds, JitterMilliseconds,
             ex => LogCollector.LogWarning($"Send-EmailMessage - Error during sending using SES: {ex.Message}"), cancellationToken).ConfigureAwait(false);
         SmtpResult result = accepted ?? await HttpRetryPolicy.FailAsync(failure!, ErrorAction == ActionPreference.Stop,

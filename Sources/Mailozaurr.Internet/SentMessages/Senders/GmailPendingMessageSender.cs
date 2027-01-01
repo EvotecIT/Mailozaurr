@@ -104,7 +104,7 @@ public sealed class GmailPendingMessageSender : IPendingMessageSender {
             } catch (GmailAuthenticationException) when (!retryAttempted && refresher != null) {
                 retryAttempted = true;
                 continue;
-            } catch (Exception ex) when (ex is GmailApiException or InvalidDataException || submitted && ex is OperationCanceledException) {
+            } catch (Exception ex) when (submitted && (ex is GmailApiException or InvalidDataException or OperationCanceledException)) {
                 // Gmail took the message but its answer can't be read, or the caller canceled before the answer.
                 throw HttpRetryPolicy.CreateUnknown(ex);
             }

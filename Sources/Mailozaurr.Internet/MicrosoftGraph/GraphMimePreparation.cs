@@ -311,7 +311,10 @@ public sealed class DecodedMimeAttachment : IDisposable {
         try {
             using var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
             if (entity is MessagePart { Message: { } attached }) {
-                attached.WriteTo(fs);
+                // With the line ends of mail on every system, so a signature in it stays valid.
+                FormatOptions format = FormatOptions.Default.Clone();
+                format.NewLineFormat = NewLineFormat.Dos;
+                attached.WriteTo(format, fs);
             } else if (entity is MimePart { Content: { } content }) {
                 content.DecodeTo(fs);
             } else {

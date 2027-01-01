@@ -24,7 +24,7 @@ public sealed partial class GraphApiClient {
         await SubmitAsync(request, "Graph send failed", cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<HttpStatusCode> SendMimeMessageAsync(
+    internal async Task<(HttpStatusCode Status, TimeSpan? RetryAfter)> SendMimeMessageAsync(
         MimeKit.MimeMessage message, string userId, CancellationToken cancellationToken) {
         ThrowIfDisposed();
         using var mime = new MemoryStream();
@@ -35,6 +35,6 @@ public sealed partial class GraphApiClient {
         };
         ApplyAuthHeader(request);
         using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        return response.StatusCode;
+        return (response.StatusCode, HttpRetryPolicy.ReadRetryAfter(response));
     }
 }

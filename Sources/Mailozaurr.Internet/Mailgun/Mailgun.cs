@@ -412,12 +412,15 @@ public class MailgunClient : IDisposable {
             : new Uri($"https://api.mailgun.net/v3/{EmailDomain}/messages");
         var auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"api:{ApiKey}"));
 
-        async Task<SmtpResult> PostAsync() {
-            using var content = await CreateContentAsync(cancellationToken).ConfigureAwait(false);
-            using var request = new HttpRequestMessage(HttpMethod.Post, url) {
-                Content = content
+        async Task<HttpRequestMessage> PrepareAsync() {
+            var request = new HttpRequestMessage(HttpMethod.Post, url) {
+                Content = await CreateContentAsync(cancellationToken).ConfigureAwait(false)
             };
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
+            return request;
+        }
+
+        async Task<SmtpResult> PostAsync(HttpRequestMessage request) {
             AttachmentDescriptorLifetime.MarkSendAttempted(Attachments, InlineAttachments);
             using var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
             var responseContent = await ProviderResponseParser.ReadContentAsync(response, cancellationToken).ConfigureAwait(false);
@@ -427,7 +430,7 @@ public class MailgunClient : IDisposable {
             };
         }
 
-        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(PostAsync, RetryCount, RetryAlways,
+        var (accepted, failure) = await HttpRetryPolicy.SubmitAsync(PrepareAsync, PostAsync, RetryCount, RetryAlways,
             RetryDelayMilliseconds, RetryDelayBackoff, MaxDelayMilliseconds, JitterMilliseconds,
             ex => LogCollector.LogWarning($"Send-EmailMessage - Error during sending using Mailgun: {ex.Message}"), cancellationToken).ConfigureAwait(false);
         SmtpResult result = accepted ?? await HttpRetryPolicy.FailAsync(failure!, ErrorAction == ActionPreference.Stop,
